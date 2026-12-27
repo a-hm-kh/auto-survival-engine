@@ -3,10 +3,10 @@
 A local-first desktop automation workspace for the Auto Survival YouTube channel.
 
 ## Current foundation
-- React + TypeScript dashboard, packaged in a Tauri 2 Windows desktop shell.
-- FastAPI local service and SQLite persistence for settings, jobs, and content projects.
-- Packaged desktop app starts its bundled local API executable and stops it when the app exits.
-- Dashboard API connection status and persistent automation pause preference.
+- React + TypeScript dashboard in a Tauri 2 Windows desktop shell.
+- FastAPI local service and SQLite persistence for settings, projects, and jobs.
+- Packaged desktop app is configured to start its bundled local API executable and stop it on exit.
+- Persistent job lifecycle with cancellation, retry, and recovery of interrupted running records after restart.
 - GitHub Actions workflow for backend tests and frontend build.
 
 ## Development
@@ -25,21 +25,23 @@ Frontend (from frontend/):
 
 ## Local API endpoints
 - `GET /api/health` — service health and version.
-- `GET /api/dashboard` — current project/job counts; YouTube metrics remain unavailable until OAuth integration.
-- `GET/POST /api/automation/pause` — read and persist the automation pause preference.
-- `GET/POST /api/projects` — list and create content project records.
-- `GET/POST /api/jobs` — list and enqueue persistent job records.
-- `POST /api/jobs/{job_id}/status` — update a job's lifecycle state.
+- `GET /api/dashboard` — local project/job counts; YouTube metrics require OAuth integration.
+- `GET/POST /api/automation/pause` — read and persist the pause preference.
+- `GET/POST /api/projects` — list and create projects (`short`, `long`, `series`).
+- `GET/POST /api/jobs` — list and enqueue work records.
+- `POST /api/jobs/{job_id}/status` — update lifecycle state (administrative/testing endpoint).
+- `POST /api/jobs/{job_id}/cancel` — mark queued or active records cancelled.
+- `POST /api/jobs/{job_id}/retry` — reset failed/cancelled records to queued.
 
-Projects currently support `short`, `long`, and `series` formats. Job kinds currently support `research`, `script`, `images`, `voiceover`, `video`, and `publish`. Job records are persistent queue entries only: a background worker that claims and executes them has not been implemented yet. The status endpoint is currently an administrative/testing hook, not an execution engine.
+Job kinds are currently `research`, `script`, `images`, `voiceover`, `video`, and `publish`. The queue is persistent, but there is not yet a worker that executes these jobs or AI handlers that create content. A running record found on startup is returned to queued with a recovery note; this is record recovery, not proof that interrupted work can resume from its last internal step.
 
 ## Windows installer
-See backend/BUILD_WINDOWS.md. Build backend/dist/ase-api.exe with PyInstaller on Windows before running the Tauri installer build. A Windows installer build has not been verified in CI.
+See backend/BUILD_WINDOWS.md. Build backend/dist/ase-api.exe with PyInstaller on Windows before running the Tauri installer build. A Windows installer build has not been verified.
 
 ## Current limitations
-- Dashboard channel figures are placeholders until YouTube OAuth and YouTube Analytics API integration is implemented.
-- Pause currently persists a preference and prevents new jobs from being queued through the API. There is no worker engine yet, so it cannot pause or stop active content-generation work.
-- Competitor research, story generation, media generation, FFmpeg assembly, YouTube upload, and analytics learning are not implemented yet.
-- Publishing should remain manual-approval by default until upload and safety checks are implemented.
-- The app runs locally only while the computer is powered on, awake, and the desktop app is open. Sleep, hibernation, or shutdown stops automation.
+- Dashboard channel metrics are placeholders until YouTube OAuth and YouTube Analytics API integration.
+- Pause prevents new jobs from being queued and blocks retries; it cannot pause an active process because the execution worker is not implemented.
+- Competitor research, story generation, media generation, FFmpeg assembly, YouTube upload, and analytics learning are not implemented.
+- Publishing should remain manual-approval by default.
+- The app runs locally only while the computer is powered on, awake, and the desktop app is open.
 - Never commit OAuth tokens, API keys, or other credentials.
