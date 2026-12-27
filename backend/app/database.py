@@ -17,8 +17,13 @@ def connect() -> sqlite3.Connection:
     return connection
 
 
+def _columns(connection: sqlite3.Connection, table: str) -> set[str]:
+    return {row["name"] for row in connection.execute(f"PRAGMA table_info({table})")}
+
+
 def initialize_database() -> None:
     with connect() as connection:
+        connection.execute("PRAGMA journal_mode = WAL")
         connection.executescript(
             """
             CREATE TABLE IF NOT EXISTS app_settings (
@@ -40,8 +45,18 @@ def initialize_database() -> None:
             );
             """
         )
+        columns = _columns(connection, "jobs")
+        if "attempts" not in columns:
+            connection.execute("ALTER TABLE jobs ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
+        if "max_attempts" not in columns:
+            connection.execute("ALTER TABLE jobs ADD COLUMN max_attempts INTEGER NOT NULL DEFAULT 3")
         connection.execute(
             "INSERT OR IGNORE INTO app_settings (key, value) VALUES ('automation_paused', 'false')"
+        )
+        # A running job has no live worker after a process restart. Return it to the queue.
+        connection.execute(
+            """UPDATE jobs SET status='queued', error_message='Recovered after application restart',
+            updated_at=CURRENT_TIMESTAMP WHERE status='running'"""
         )
 
 
@@ -64,8 +79,10 @@ def set_setting(key: str, value: str) -> None:
 def fetch_jobs(limit: int = 20) -> list[dict]:
     with connect() as connection:
         rows = connection.execute(
-            """SELECT id, kind, title, status, progress, created_at, updated_at, error_message
-            FROM jobs ORDER BY created_at DESC LIMIT ?""", (limit,)
+            """SELECT id, kind, title, status, progress, attempts, max_attempts,
+            created_at, updated_at, error_message FROM jobs
+            ORDER BY CASE status WHEN 'running' THEN 0 WHEN 'queued' THEN 1 ELSE 2 END,
+            created_at DESC LIMIT ?""", (limit,)
         ).fetchall()
     return [dict(row) for row in rows]
 
@@ -101,8 +118,8 @@ def create_job(kind: str, title: str) -> dict:
             (job_id, kind, title.strip()),
         )
         row = connection.execute(
-            """SELECT id, kind, title, status, progress, created_at, updated_at, error_message
-            FROM jobs WHERE id = ?""", (job_id,)
+            """SELECT id, kind, title, status, progress, attempts, max_attempts,
+            created_at, updated_at, error_message FROM jobs WHERE id = ?""", (job_id,)
         ).fetchone()
     return dict(row)
 
@@ -125,7 +142,35 @@ def update_job_status(job_id: str, status: str, progress: int | None = None,
                 (status, progress, error_message, job_id),
             )
         row = connection.execute(
-            """SELECT id, kind, title, status, progress, created_at, updated_at, error_message
-            FROM jobs WHERE id = ?""", (job_id,)
+            """SELECT id, kind, title, status, progress, attempts, max_attempts,
+            created_at, updated_at, error_message FROM jobs WHERE id = ?""", (job_id,)
         ).fetchone()
     return dict(row)
+
+
+def cancel_job(job_id: str) -> dict | None:
+    with connect() as connection:
+        connection.execute(
+            """UPDATE jobs SET status='cancelled', error_message=NULL,
+            updated_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('queued','paused','running')""",
+            (job_id,),
+        )
+        row = connection.execute(
+            """SELECT id, kind, title, status, progress, attempts, max_attempts,
+            created_at, updated_at, error_message FROM jobs WHERE id=?""", (job_id,)
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def retry_job(job_id: str) -> dict | None:
+    with connect() as connection:
+        connection.execute(
+            """UPDATE jobs SET status='queued', progress=0, attempts=0, error_message=NULL,
+            updated_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('failed','cancelled')""",
+            (job_id,),
+        )
+        row = connection.execute(
+            """SELECT id, kind, title, status, progress, attempts, max_attempts,
+            created_at, updated_at, error_message FROM jobs WHERE id=?""", (job_id,)
+        ).fetchone()
+    return dict(row) if row else None
