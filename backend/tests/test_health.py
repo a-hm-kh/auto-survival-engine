@@ -39,9 +39,7 @@ def test_projects_and_jobs_are_persisted(client: TestClient) -> None:
     project = client.post("/api/projects", json={"title": "100 Days Survival", "format": "series"})
     assert project.status_code == 201
     assert project.json()["status"] == "idea"
-    projects = client.get("/api/projects").json()
-    assert projects["total"] == 1
-
+    assert client.get("/api/projects").json()["total"] == 1
     job = client.post("/api/jobs", json={"kind": "script", "title": "Write day one"})
     assert job.status_code == 201
     assert job.json()["status"] == "queued"
@@ -57,3 +55,27 @@ def test_projects_and_jobs_are_persisted(client: TestClient) -> None:
 def test_invalid_project_format_is_rejected(client: TestClient) -> None:
     response = client.post("/api/projects", json={"title": "Bad format", "format": "movie"})
     assert response.status_code == 422
+
+
+def test_cancel_and_retry_job(client: TestClient) -> None:
+    created = client.post("/api/jobs", json={"kind": "script", "title": "Retry me"}).json()
+    cancelled = client.post(f"/api/jobs/{created['id']}/cancel")
+    assert cancelled.status_code == 200
+    assert cancelled.json()["status"] == "cancelled"
+    retried = client.post(f"/api/jobs/{created['id']}/retry")
+    assert retried.status_code == 200
+    assert retried.json()["status"] == "queued"
+    assert retried.json()["progress"] == 0
+
+
+def test_running_jobs_are_recovered_after_restart(tmp_path, monkeypatch) -> None:
+    from app import database
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "recovery.sqlite3")
+    database.initialize_database()
+    database.create_job("script", "Interrupted script")
+    with database.connect() as connection:
+        connection.execute("UPDATE jobs SET status='running'")
+    database.initialize_database()
+    job = database.fetch_jobs()[0]
+    assert job["status"] == "queued"
+    assert "restart" in job["error_message"]
