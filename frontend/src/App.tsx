@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Activity, AlertCircle, ArrowDownRight, ArrowUpRight, Bell, BookOpen,
   CalendarDays, CheckCircle2, ChevronDown, CircleHelp, Clock3, Command,
@@ -44,8 +44,47 @@ function App() {
   const [active, setActive] = useState("Overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [apiConnected, setApiConnected] = useState(false);
   const [notice, setNotice] = useState("");
   const groups = [...new Set(navItems.map((item) => item.group))];
+
+  useEffect(() => {
+    let active = true;
+    const loadLocalState = async () => {
+      try {
+        const [healthResponse, automationResponse] = await Promise.all([
+          fetch("http://127.0.0.1:8765/api/health"),
+          fetch("http://127.0.0.1:8765/api/automation"),
+        ]);
+        if (!healthResponse.ok || !automationResponse.ok) throw new Error("Local API unavailable");
+        const automation = await automationResponse.json() as { paused: boolean };
+        if (active) {
+          setApiConnected(true);
+          setPaused(automation.paused);
+        }
+      } catch {
+        if (active) setApiConnected(false);
+      }
+    };
+    void loadLocalState();
+    return () => { active = false; };
+  }, []);
+
+  const toggleAutomation = async () => {
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/automation/pause", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paused: !paused }),
+      });
+      if (!response.ok) throw new Error("Could not update automation state");
+      const result = await response.json() as { paused: boolean };
+      setPaused(result.paused);
+      setNotice(result.paused ? "Automation paused and saved locally." : "Automation resumed. No production jobs are active yet.");
+    } catch {
+      setNotice("Local API is not running. Start the backend service before changing automation settings.");
+    }
+  };
 
   const selectNav = (label: string) => {
     setActive(label);
@@ -96,7 +135,7 @@ function App() {
           {notice && <div className="notice"><AlertCircle size={16} /><span>{notice}</span><button onClick={() => setNotice("")}>Dismiss</button></div>}
           <section className="welcome-row">
             <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR CHANNEL COMMAND CENTER</div><h1>Good to see you<span className="accent">.</span></h1><p className="welcome-sub">Everything happening with Auto Survival, in one place.</p></div>
-            <div className="welcome-actions"><button className={`secondary-button ${paused ? "paused" : ""}`} onClick={() => setPaused(!paused)}>{paused ? <Play size={15} /> : <Pause size={15} />}{paused ? "Resume automation" : "Pause automation"}</button><button className="primary-button" onClick={() => selectNav("Content Studio")}><Plus size={17} /> Create content</button></div>
+            <div className="welcome-actions"><button className={`secondary-button ${paused ? "paused" : ""}`} onClick={() => void toggleAutomation()}>{paused ? <Play size={15} /> : <Pause size={15} />}{paused ? "Resume automation" : "Pause automation"}</button><button className="primary-button" onClick={() => selectNav("Content Studio")}><Plus size={17} /> Create content</button></div>
           </section>
 
           <section className="status-banner">
@@ -158,9 +197,9 @@ function App() {
             </section>
 
             <section className="panel system-panel">
-              <div className="panel-heading"><div><h2>System status</h2><p>Local services and integrations.</p></div><span className="system-badge"><span /> INITIALIZING</span></div>
-              <div className="system-list">{jobs.map((job) => <div className="system-row" key={job.name}><span className={`system-dot ${job.dot}`} /><div className="system-copy"><strong>{job.name}</strong><span>{job.detail}</span></div><small>{job.status}</small></div>)}</div>
-              <div className="system-footer"><Gauge size={15} /><span>Resource monitoring will activate with the desktop runtime.</span></div>
+              <div className="panel-heading"><div><h2>System status</h2><p>Local services and integrations.</p></div><span className="system-badge"><span /> {apiConnected ? "API CONNECTED" : "API OFFLINE"}</span></div>
+              <div className="system-list">{jobs.map((job) => <div className="system-row" key={job.name}><span className={`system-dot ${job.dot}`} /><div className="system-copy"><strong>{job.name}</strong><span>{job.detail}</span></div><small>{job.name === "Local API" ? (apiConnected ? "Connected" : "Not running") : job.status}</small></div>)}</div>
+              <div className="system-footer"><Gauge size={15} /><span>{apiConnected ? "Local API is responding. Resource monitoring comes next." : "Start the local API to enable desktop controls."}</span></div>
             </section>
           </div>
 
