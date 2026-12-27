@@ -10,17 +10,7 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [
-      {
-        "title": "Auto Survival Engine",
-        "width": 1440,
-        "height": 920,
-        "minWidth": 980,
-        "minHeight": 680,
-        "center": true,
-        "resizable": true
-      }
-    ],
+    "windows": [{ "title": "Auto Survival Engine", "width": 1440, "height": 920, "minWidth": 980, "minHeight": 680, "center": true, "resizable": true }],
     "security": {
       "csp": "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' asset: http://asset.localhost data:; connect-src ipc: http://127.0.0.1:8765 http://127.0.0.1:5173 ws://127.0.0.1:5173"
     }
@@ -28,11 +18,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
-    "windows": {
-      "nsis": {
-        "displayLanguageSelector": false,
-        "installMode": "currentUser"
-      }
-    }
+    "resources": { "../../backend/dist/ase-api.exe": "ase-api.exe" },
+    "windows": { "nsis": { "displayLanguageSelector": false, "installMode": "currentUser" } }
   }
 }
