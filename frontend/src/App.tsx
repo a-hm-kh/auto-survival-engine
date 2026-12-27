@@ -198,7 +198,7 @@ function App() {
 
             <section className="panel system-panel">
               <div className="panel-heading"><div><h2>System status</h2><p>Local services and integrations.</p></div><span className="system-badge"><span /> {apiConnected ? "API CONNECTED" : "API OFFLINE"}</span></div>
-              <div className="system-list">{jobs.map((job) => <div className="system-row" key={job.name}><span className={`system-dot ${job.dot}`} /><div className="system-copy"><strong>{job.name}</strong><span>{job.detail}</span></div><small>{job.name === "Local API" ? (apiConnected ? "Connected" : "Not running") : job.status}</small></div>)}</div>
+              <div className="system-list">{jobs.map((job) => <div className="system-row" key={job.name}><span className={`system-dot ${job.name === "Local API" ? (apiConnected ? "green" : "muted") : job.dot}`} /><div className="system-copy"><strong>{job.name}</strong><span>{job.detail}</span></div><small>{job.name === "Local API" ? (apiConnected ? "Connected" : "Not running") : job.status}</small></div>)}</div>
               <div className="system-footer"><Gauge size={15} /><span>{apiConnected ? "Local API is responding. Resource monitoring comes next." : "Start the local API to enable desktop controls."}</span></div>
             </section>
           </div>
