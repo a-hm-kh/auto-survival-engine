@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import sqlite3
 from pathlib import Path
+from uuid import uuid4
 
 DEFAULT_DATA_DIR = Path.home() / "AppData" / "Local" / "AutoSurvivalEngine"
 DB_PATH = Path(os.environ.get("ASE_DATABASE_PATH", DEFAULT_DATA_DIR / "engine.sqlite3"))
@@ -67,3 +68,64 @@ def fetch_jobs(limit: int = 20) -> list[dict]:
             FROM jobs ORDER BY created_at DESC LIMIT ?""", (limit,)
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+def create_project(title: str, format: str) -> dict:
+    project_id = str(uuid4())
+    with connect() as connection:
+        connection.execute(
+            "INSERT INTO content_projects (id, title, format) VALUES (?, ?, ?)",
+            (project_id, title.strip(), format),
+        )
+        row = connection.execute(
+            """SELECT id, title, format, status, created_at, updated_at
+            FROM content_projects WHERE id = ?""", (project_id,)
+        ).fetchone()
+    return dict(row)
+
+
+def fetch_projects(limit: int = 50) -> list[dict]:
+    with connect() as connection:
+        rows = connection.execute(
+            """SELECT id, title, format, status, created_at, updated_at
+            FROM content_projects ORDER BY created_at DESC LIMIT ?""", (limit,)
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def create_job(kind: str, title: str) -> dict:
+    job_id = str(uuid4())
+    with connect() as connection:
+        connection.execute(
+            "INSERT INTO jobs (id, kind, title, status) VALUES (?, ?, ?, 'queued')",
+            (job_id, kind, title.strip()),
+        )
+        row = connection.execute(
+            """SELECT id, kind, title, status, progress, created_at, updated_at, error_message
+            FROM jobs WHERE id = ?""", (job_id,)
+        ).fetchone()
+    return dict(row)
+
+
+def update_job_status(job_id: str, status: str, progress: int | None = None,
+                      error_message: str | None = None) -> dict | None:
+    with connect() as connection:
+        existing = connection.execute("SELECT id FROM jobs WHERE id = ?", (job_id,)).fetchone()
+        if not existing:
+            return None
+        if progress is None:
+            connection.execute(
+                """UPDATE jobs SET status = ?, error_message = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE id = ?""", (status, error_message, job_id)
+            )
+        else:
+            connection.execute(
+                """UPDATE jobs SET status = ?, progress = ?, error_message = ?,
+                updated_at = CURRENT_TIMESTAMP WHERE id = ?""",
+                (status, progress, error_message, job_id),
+            )
+        row = connection.execute(
+            """SELECT id, kind, title, status, progress, created_at, updated_at, error_message
+            FROM jobs WHERE id = ?""", (job_id,)
+        ).fetchone()
+    return dict(row)
