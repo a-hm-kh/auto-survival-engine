@@ -132,11 +132,11 @@ async def stop_job(job_id: str) -> dict:
 
 @app.post("/api/jobs/{job_id}/retry", tags=["jobs"])
 async def requeue_job(job_id: str) -> dict:
+    if get_setting("automation_paused", "false") == "true":
+        raise HTTPException(status_code=409, detail="Automation is paused.")
     job = retry_job(job_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Job not found.")
     if job["status"] != "queued":
         raise HTTPException(status_code=409, detail="Only failed or cancelled jobs can be retried.")
-    if get_setting("automation_paused", "false") == "true":
-        raise HTTPException(status_code=409, detail="Automation is paused.")
     return job
