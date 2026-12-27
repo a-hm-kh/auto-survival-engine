@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Query
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from app.database import fetch_jobs, get_setting, initialize_database, set_setting
@@ -15,6 +16,19 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Auto Survival Engine API", version="0.2.0",
               description="Local API for the Auto Survival Engine desktop application.",
               lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://127.0.0.1:5173",
+        "http://localhost:5173",
+        "http://tauri.localhost",
+        "https://tauri.localhost",
+    ],
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
 
 
 class AutomationState(BaseModel):
