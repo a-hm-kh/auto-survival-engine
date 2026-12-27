@@ -1,0 +1,175 @@
+import { useState } from "react";
+import {
+  Activity, AlertCircle, ArrowDownRight, ArrowUpRight, Bell, BookOpen,
+  CalendarDays, CheckCircle2, ChevronDown, CircleHelp, Clock3, Command,
+  Compass, Film, Gauge, LayoutDashboard, Lightbulb, ListVideo, Menu,
+  MoreHorizontal, Pause, Play, Plus, Radio, Search, Settings2, ShieldCheck,
+  Sparkles, Target, TrendingUp, UploadCloud, Users, Video, WandSparkles,
+  Youtube, Zap
+} from "lucide-react";
+
+type NavItem = { label: string; icon: typeof LayoutDashboard; group: string };
+const navItems: NavItem[] = [
+  { label: "Overview", icon: LayoutDashboard, group: "WORKSPACE" },
+  { label: "Content Studio", icon: WandSparkles, group: "WORKSPACE" },
+  { label: "Content Calendar", icon: CalendarDays, group: "WORKSPACE" },
+  { label: "Competitor Research", icon: Compass, group: "INTELLIGENCE" },
+  { label: "Analytics & Learning", icon: TrendingUp, group: "INTELLIGENCE" },
+  { label: "Publishing Queue", icon: UploadCloud, group: "CHANNEL" },
+  { label: "Media Library", icon: Film, group: "CHANNEL" },
+  { label: "Automation", icon: Zap, group: "SYSTEM" },
+  { label: "Settings", icon: Settings2, group: "SYSTEM" },
+];
+
+const metrics = [
+  { label: "Total views", value: "—", change: "Connect channel", icon: Activity, tone: "violet" },
+  { label: "Subscribers", value: "—", change: "Connect channel", icon: Users, tone: "blue" },
+  { label: "Watch time", value: "—", change: "Connect channel", icon: Clock3, tone: "orange" },
+  { label: "Videos published", value: "0", change: "No uploads yet", icon: Video, tone: "green" },
+];
+
+const chartValues = [22, 29, 25, 37, 32, 44, 40, 51, 47, 58, 53, 66, 61, 73, 68, 82, 75, 89, 84, 96, 90, 100, 94, 108];
+const tasks = [
+  { title: "Connect your YouTube channel", detail: "Authorize read and publishing access", state: "ACTION REQUIRED", icon: Youtube, color: "red" },
+  { title: "Create your first story project", detail: "Set up the 100-day survival story bible", state: "NOT STARTED", icon: BookOpen, color: "violet" },
+  { title: "Configure production providers", detail: "Choose local or cloud generation tools", state: "NOT STARTED", icon: Sparkles, color: "orange" },
+];
+const jobs = [
+  { name: "Local API", detail: "Backend service", status: "Not connected", dot: "muted" },
+  { name: "Production pipeline", detail: "No active jobs", status: "Idle", dot: "green" },
+  { name: "YouTube connection", detail: "Channel authorization", status: "Disconnected", dot: "muted" },
+];
+
+function App() {
+  const [active, setActive] = useState("Overview");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [notice, setNotice] = useState("");
+  const groups = [...new Set(navItems.map((item) => item.group))];
+
+  const selectNav = (label: string) => {
+    setActive(label);
+    setSidebarOpen(false);
+    if (label !== "Overview") setNotice(label + " workspace is being built. The overview is the current preview.");
+    else setNotice("");
+  };
+
+  return (
+    <div className="app-shell">
+      <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
+        <div className="brand">
+          <div className="brand-mark"><span>S</span><i /></div>
+          <div><div className="brand-name">AUTO SURVIVAL</div><div className="brand-sub">ENGINE <span>•</span> LOCAL WORKSPACE</div></div>
+        </div>
+        <div className="workspace-switch">
+          <div className="workspace-avatar">AS</div>
+          <div className="workspace-copy"><strong>Auto Survival</strong><span>YouTube channel</span></div>
+          <ChevronDown size={15} />
+        </div>
+        <nav className="nav">
+          {groups.map((group) => (
+            <div className="nav-group" key={group}>
+              <div className="nav-label">{group}</div>
+              {navItems.filter((item) => item.group === group).map((item) => {
+                const Icon = item.icon;
+                return <button key={item.label} className={`nav-item ${active === item.label ? "active" : ""}`} onClick={() => selectNav(item.label)}>
+                  <Icon size={17} strokeWidth={1.8} /><span>{item.label}</span>
+                  {item.label === "Publishing Queue" && <b className="nav-count">0</b>}
+                </button>;
+              })}
+            </div>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="help-card"><div className="help-icon"><CircleHelp size={16} /></div><strong>Need a hand?</strong><p>Get help setting up your channel workspace.</p><button onClick={() => setNotice("Setup guide will be available in a later build.")}>Open setup guide <span>↗</span></button></div>
+          <div className="profile"><div className="profile-avatar">A</div><div><strong>Workspace owner</strong><span>Local administrator</span></div><MoreHorizontal size={18} /></div>
+        </div>
+      </aside>
+
+      <main className="main-area">
+        <header className="topbar">
+          <div className="top-left"><button className="mobile-menu" onClick={() => setSidebarOpen(!sidebarOpen)}><Menu size={20} /></button><div className="breadcrumb">Workspace <span>/</span> <strong>{active}</strong></div></div>
+          <div className="top-actions"><div className="local-pill"><span className="pulse-dot" /> LOCAL MODE</div><button className="icon-button" aria-label="Search" onClick={() => setNotice("Search will be enabled as project data is added.")}><Search size={18} /></button><button className="icon-button notification" aria-label="Notifications" onClick={() => setNotice("You're all caught up. No notifications yet.")}><Bell size={18} /><i /></button><div className="top-avatar">A</div></div>
+        </header>
+
+        <div className="page-content">
+          {notice && <div className="notice"><AlertCircle size={16} /><span>{notice}</span><button onClick={() => setNotice("")}>Dismiss</button></div>}
+          <section className="welcome-row">
+            <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR CHANNEL COMMAND CENTER</div><h1>Good to see you<span className="accent">.</span></h1><p className="welcome-sub">Everything happening with Auto Survival, in one place.</p></div>
+            <div className="welcome-actions"><button className={`secondary-button ${paused ? "paused" : ""}`} onClick={() => setPaused(!paused)}>{paused ? <Play size={15} /> : <Pause size={15} />}{paused ? "Resume automation" : "Pause automation"}</button><button className="primary-button" onClick={() => selectNav("Content Studio")}><Plus size={17} /> Create content</button></div>
+          </section>
+
+          <section className="status-banner">
+            <div className="status-symbol"><ShieldCheck size={19} /></div>
+            <div className="status-copy"><strong>{paused ? "Automation is paused" : "Your workspace is ready for setup"}</strong><span>{paused ? "No new background tasks will be started in this preview." : "Connect your YouTube channel and configure the production pipeline to get started."}</span></div>
+            <button onClick={() => selectNav("Settings")}>View setup <span>→</span></button>
+          </section>
+
+          <section className="section-block">
+            <div className="section-heading"><div><h2>Channel performance</h2><p>Your channel metrics will appear here after connection.</p></div><button className="range-select" onClick={() => setNotice("Date range controls will be available after analytics integration.")}>Last 28 days <ChevronDown size={14} /></button></div>
+            <div className="metric-grid">
+              {metrics.map((metric) => { const Icon = metric.icon; return <article className="metric-card" key={metric.label}>
+                <div className="metric-top"><span>{metric.label}</span><div className={`metric-icon ${metric.tone}`}><Icon size={17} /></div></div>
+                <div className="metric-value">{metric.value}</div><div className="metric-foot"><span className="metric-neutral">{metric.change}</span></div>
+              </article>; })}
+            </div>
+          </section>
+
+          <div className="dashboard-grid">
+            <section className="panel performance-panel">
+              <div className="panel-heading"><div><h2>Views over time</h2><p>Analytics will populate after YouTube is connected.</p></div><button className="more-button" aria-label="More options"><MoreHorizontal size={19} /></button></div>
+              <div className="chart-placeholder">
+                <div className="chart-y-labels"><span>—</span><span>—</span><span>—</span><span>—</span></div>
+                <div className="chart-main">
+                  <div className="chart-gridlines"><i /><i /><i /><i /></div>
+                  <svg viewBox="0 0 720 190" preserveAspectRatio="none" className="chart-svg" aria-label="Empty analytics chart">
+                    <defs><linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#8b75ff" stopOpacity=".22" /><stop offset="100%" stopColor="#8b75ff" stopOpacity="0" /></linearGradient></defs>
+                    <path d={chartValues.map((v, i) => `${i === 0 ? "M" : "L"} ${i * 31} ${175 - v * 1.35}`).join(" ") + " L 713 190 L 0 190 Z"} fill="url(#chartFill)" opacity=".35" />
+                    <path d={chartValues.map((v, i) => `${i === 0 ? "M" : "L"} ${i * 31} ${175 - v * 1.35}`).join(" ")} fill="none" stroke="#8874ef" strokeWidth="2.5" strokeDasharray="5 7" opacity=".5" />
+                  </svg>
+                  <div className="chart-empty"><div className="chart-empty-icon"><Activity size={19} /></div><strong>Waiting for your data</strong><span>Connect YouTube to unlock channel insights.</span></div>
+                  <div className="chart-x-labels"><span>28 days ago</span><span>14 days ago</span><span>Today</span></div>
+                </div>
+              </div>
+              <div className="chart-legend"><span><i /> Views</span><small>Illustrative placeholder — not real channel data</small></div>
+            </section>
+
+            <section className="panel setup-panel">
+              <div className="panel-heading"><div><h2>Getting started</h2><p>Your first steps to full automation.</p></div><span className="progress-count">0 / 3</span></div>
+              <div className="setup-progress"><span /></div>
+              <div className="setup-list">
+                {tasks.map((task, i) => { const Icon = task.icon; return <button className="setup-item" key={task.title} onClick={() => setNotice(task.title + " — setup flow will be implemented next.")}>
+                  <div className={`setup-icon ${task.color}`}><Icon size={17} /></div><div className="setup-text"><strong>{task.title}</strong><span>{task.detail}</span><small>{task.state}</small></div><span className="setup-arrow">↗</span>
+                </button>; })}
+              </div>
+            </section>
+          </div>
+
+          <div className="dashboard-grid lower-grid">
+            <section className="panel pipeline-panel">
+              <div className="panel-heading"><div><h2>Content pipeline</h2><p>Track every piece from idea to published video.</p></div><button className="text-link" onClick={() => selectNav("Content Studio")}>Open studio <span>→</span></button></div>
+              <div className="pipeline-stages">
+                {[["Ideas","0",Lightbulb],["In production","0",WandSparkles],["Ready to publish","0",CheckCircle2],["Published","0",Radio]].map(([label, count, Icon]) => {
+                  const StageIcon = Icon as typeof Lightbulb;
+                  return <div className="pipeline-stage" key={label as string}><div className="stage-icon"><StageIcon size={17} /></div><strong>{count as string}</strong><span>{label as string}</span></div>;
+                })}
+              </div>
+              <div className="empty-inline"><ListVideo size={17} /><span>Your content will show up here once you create a project.</span></div>
+            </section>
+
+            <section className="panel system-panel">
+              <div className="panel-heading"><div><h2>System status</h2><p>Local services and integrations.</p></div><span className="system-badge"><span /> INITIALIZING</span></div>
+              <div className="system-list">{jobs.map((job) => <div className="system-row" key={job.name}><span className={`system-dot ${job.dot}`} /><div className="system-copy"><strong>{job.name}</strong><span>{job.detail}</span></div><small>{job.status}</small></div>)}</div>
+              <div className="system-footer"><Gauge size={15} /><span>Resource monitoring will activate with the desktop runtime.</span></div>
+            </section>
+          </div>
+
+          <footer className="footer"><div><span className="footer-mark">S</span> AUTO SURVIVAL ENGINE <span className="footer-divider">/</span> <span>LOCAL-FIRST CREATOR OS</span></div><div><span className="footer-status"><i /> UI PREVIEW</span><span>Version 0.1.0</span></div></footer>
+        </div>
+      </main>
+      {sidebarOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} />}
+    </div>
+  );
+}
+
+export default App;
