@@ -47,7 +47,7 @@ type Bible = { setting: string; protagonist: string; survival_rules: string; ton
 const emptyBible: Bible = { setting: "", protagonist: "", survival_rules: "", tone_and_style: "", continuity_notes: "" };
 
 function ContentStudio({ apiConnected, workerReady, voiceoverReady, onNotice }: {
-  apiConnected: boolean; workerReady: boolean; voiceoverReady: boolean; onNotice: (message: string) => void;
+  apiConnected: boolean; workerReady: boolean; voiceoverReady: boolean; soundEffectsReady: boolean; onNotice: (message: string) => void;
 }) {
   const [projects, setProjects] = useState<StudioProject[]>([]);
   const [projectId, setProjectId] = useState("");
@@ -182,6 +182,22 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, onNotice }: 
     finally { setBusy(false); }
   };
 
+  const generateSoundEffects = async () => {
+    if (!projectId) return;
+    setBusy(true);
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/projects/" + projectId + "/sound-effects?batch=" + batch, { method: "POST" });
+      const data = await response.json() as { detail?: string; job?: { id: string; status: string; progress: number; error_message: string | null } };
+      if (!response.ok) throw new Error(data.detail || "Could not queue sound design");
+      if (data.job) {
+        setActiveJobId(data.job.id);
+        setJobState({ status: data.job.status, progress: data.job.progress, error_message: data.job.error_message });
+      }
+      onNotice("Sound design queued. Voice stays at 100%; effects start at 18% and are ducked under speech.");
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Could not queue sound effects."); }
+    finally { setBusy(false); }
+  };
+
   const generateBatch = async () => {
     if (!projectId) return;
     setBusy(true);
@@ -225,7 +241,7 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, onNotice }: 
             ] as const).map(([key, label, placeholder]) => <label className="studio-field" key={key}><span>{label}</span><textarea value={bible[key]} placeholder={placeholder} onChange={(event) => setBible((current) => ({ ...current, [key]: event.target.value }))} rows={key === "continuity_notes" ? 3 : 2} /></label>)}
           </section>
           <section className="studio-panel">
-            <div className="studio-panel-heading"><div><h2>100-day production</h2><p>Each batch contains ten days. Drafts are saved individually.</p></div><div className="studio-actions"><button className="studio-generate" disabled={busy || !workerReady || !apiConnected} onClick={() => void generateBatch()}><Sparkles size={15} /> Generate batch {batch}</button><button className="studio-voice" disabled={busy || !voiceoverReady || days.length !== 10 || days.some((day) => day.status !== "approved")} onClick={() => void generateVoiceover()}>Create voiceover</button></div></div>
+            <div className="studio-panel-heading"><div><h2>100-day production</h2><p>Each batch contains ten days. Drafts are saved individually.</p></div><div className="studio-actions"><button className="studio-generate" disabled={busy || !workerReady || !apiConnected} onClick={() => void generateBatch()}><Sparkles size={15} /> Generate batch {batch}</button><button className="studio-voice" disabled={busy || !voiceoverReady || days.length !== 10 || days.some((day) => day.status !== "approved")} onClick={() => void generateVoiceover()}>Create voiceover</button><button className="studio-voice" disabled={busy || !soundEffectsReady || !voiceoverReady || days.length !== 10 || days.some((day) => day.status !== "approved")} onClick={() => void generateSoundEffects()}>Add sound effects</button></div></div>
             <div className="batch-grid">{Array.from({ length: 10 }, (_, index) => index + 1).map((number) => <button key={number} className={batch === number ? "batch-button active" : "batch-button"} onClick={() => setBatch(number)}>Batch {number}<small>Days {(number - 1) * 10 + 1}–{number * 10}</small></button>)}</div>
             {jobState && <div className="studio-job"><div><strong>Generation job</strong><span>{jobState.status} · {jobState.progress}%</span></div><div className="studio-job-track"><i style={{ width: jobState.progress + "%" }} /></div>{jobState.error_message && <small>{jobState.error_message}</small>}</div>}
             <div className="studio-days">{days.map((day) => <article className="studio-day" key={day.day_number}><div><span>DAY {String(day.day_number).padStart(2, "0")}</span><strong>{day.title || "Untitled day"}</strong><small>{day.status} · {day.visual_prompts.length} visual prompts</small><button className="studio-review" disabled={busy} onClick={() => void setDayStatus(day, day.status === "approved" ? "review" : "approved")}>{day.status === "approved" ? "Undo approval" : "Approve"}</button></div><p>{day.narration}</p></article>)}{!days.length && <div className="studio-muted">No saved days in this batch yet. Complete the Story Bible, save it, then generate.</div>}</div>
@@ -334,7 +350,7 @@ function App() {
 
         <div className="page-content">
           {notice && <div className="notice"><AlertCircle size={16} /><span>{notice}</span><button onClick={() => setNotice("")}>Dismiss</button></div>}
-          {active === "Content Studio" ? <ContentStudio apiConnected={apiConnected} workerReady={Boolean(workerState?.registered_handlers.includes("script"))} voiceoverReady={Boolean(workerState?.registered_handlers.includes("voiceover"))} onNotice={setNotice} /> : <>
+          {active === "Content Studio" ? <ContentStudio apiConnected={apiConnected} workerReady={Boolean(workerState?.registered_handlers.includes("script"))} voiceoverReady={Boolean(workerState?.registered_handlers.includes("voiceover"))} soundEffectsReady={Boolean(workerState?.registered_handlers.includes("sound_effects"))} onNotice={setNotice} /> : <>
           <section className="welcome-row">
             <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR CHANNEL COMMAND CENTER</div><h1>Good to see you<span className="accent">.</span></h1><p className="welcome-sub">Everything happening with Auto Survival, in one place.</p></div>
             <div className="welcome-actions"><button className={`secondary-button ${paused ? "paused" : ""}`} onClick={() => void toggleAutomation()}>{paused ? <Play size={15} /> : <Pause size={15} />}{paused ? "Resume automation" : "Pause automation"}</button><button className="primary-button" onClick={() => selectNav("Content Studio")}><Plus size={17} /> Create content</button></div>
