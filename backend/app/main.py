@@ -303,7 +303,7 @@ async def queue_batch_images(
 async def get_project_image(
     project_id: str, image_name: str, batch: int = Query(default=1, ge=1, le=10)
 ):
-    if not re.fullmatch(r"day-\\d{3}-shot-\\d{2}\\.(png|jpg)", image_name):
+    if not re.fullmatch(r"day-\d{3}-shot-\d{2}\.(png|jpg)", image_name):
         raise HTTPException(status_code=400, detail="Invalid image asset name.")
     if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
         raise HTTPException(status_code=404, detail="Project not found.")
