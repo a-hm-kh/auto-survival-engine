@@ -152,3 +152,12 @@ After connecting the channel, open **Analytics & Learning** and select 7, 28, or
 - Competitor data remains public-only. Public competitor view counts are not directly compared with your own channel's private watch metrics because channel size, age, and publication timing differ.
 
 This workspace does not automatically rewrite scripts, upload, or publish videos. The next step is to let you review a learning brief and deliberately choose whether to apply it to a new story batch.
+
+
+### Opt-in learning-guided story batches
+
+After running **Analytics & Learning**, and optionally **Competitor Research**, the Content Studio offers an unchecked option: **Use latest Analytics & Learning brief**.
+
+When explicitly enabled, `POST /api/projects/{project_id}/generate-batch?batch=1&use_learning_brief=true` adds a deterministic brief from the latest locally saved channel analytics snapshot and latest public competitor research run to the story-generation prompt. It includes examples and creative hypotheses while preserving Story Bible continuity and anti-copying constraints. If no analytics snapshot exists, the job is rejected with a clear error instead of silently generating without evidence.
+
+The brief does not fetch fresh metrics, does not alter the Story Bible, and does not guarantee growth. The checkbox is off by default; existing story generation remains unchanged unless the user opts in.
