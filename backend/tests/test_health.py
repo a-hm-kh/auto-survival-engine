@@ -646,3 +646,50 @@ def test_editorial_short_queue_requires_approved_batch(client: TestClient, monke
     assert response.status_code == 409
     assert "ten story days" in response.json()["detail"]
     worker.handlers.pop("short_script", None)
+
+
+@pytest.mark.asyncio
+async def test_editorial_voiceover_is_saved_and_resumes_when_script_is_unchanged(tmp_path, monkeypatch) -> None:
+    import json
+    from app import editorial_voiceover
+
+    monkeypatch.setattr(
+        editorial_voiceover, "read_editorial_script",
+        lambda project_id, batch=None: {"narration": "You follow the signal through the frozen valley.", "word_count": 9},
+    )
+    monkeypatch.setattr(
+        editorial_voiceover, "_editorial_dir",
+        lambda project_id, script_type, batch: tmp_path / ("short" if script_type == "short" else "long"),
+    )
+    calls = []
+
+    class FakeCommunicate:
+        def __init__(self, text, voice, rate, pitch):
+            assert voice == "en-US-GuyNeural"
+            calls.append(text)
+
+        async def save(self, path):
+            from pathlib import Path
+            Path(path).write_bytes(b"editorial-mp3")
+
+    monkeypatch.setattr(editorial_voiceover.edge_tts, "Communicate", FakeCommunicate)
+    job = {"payload": {"project_id": "project-1", "script_type": "short", "batch_number": 2}}
+    progress = []
+    await editorial_voiceover.generate_editorial_voiceover(job, progress.append, lambda: False)
+    await editorial_voiceover.generate_editorial_voiceover(job, progress.append, lambda: False)
+    output = tmp_path / "short"
+    assert (output / "short-voice.mp3").read_bytes() == b"editorial-mp3"
+    manifest = json.loads((output / "voiceover-manifest.json").read_text(encoding="utf-8"))
+    assert manifest["script_type"] == "short"
+    assert manifest["batch_number"] == 2
+    assert len(calls) == 1
+    assert editorial_voiceover.editorial_voiceover_status("project-1", "short", 2)["status"] == "generated"
+
+
+def test_editorial_voiceover_queue_requires_saved_script(client: TestClient, monkeypatch) -> None:
+    from app import main
+    project = client.post("/api/projects", json={"title": "Editorial voice gate", "format": "series"}).json()
+    monkeypatch.setattr(main, "read_editorial_script", lambda project_id, batch=None: None)
+    response = client.post(f"/api/projects/{project['id']}/editorial/short-voiceover?batch=1")
+    assert response.status_code == 409
+    assert "script first" in response.json()["detail"]
