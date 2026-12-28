@@ -55,3 +55,10 @@
 .studio-job-track { height:5px; margin-top:9px; background:#2b2939; border-radius:99px; overflow:hidden; }
 .studio-job-track i { display:block; height:100%; background:#8b75ff; border-radius:99px; transition:width .25s ease; }
 .studio-job small { display:block; margin-top:8px; font-size:10px; }
+
+
+.studio-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.studio-voice,.studio-review { border:1px solid #3d806f; background:rgba(61,128,111,.14); color:#9de0ca; border-radius:8px; padding:9px 11px; font-size:11px; cursor:pointer; white-space:nowrap; }
+.studio-voice:disabled,.studio-review:disabled { opacity:.4; cursor:not-allowed; }
+.studio-review { margin-left:auto; padding:5px 9px; font-size:10px; }
+@media (max-width: 520px) { .studio-actions { width:100%; } .studio-actions button { flex:1; } }
