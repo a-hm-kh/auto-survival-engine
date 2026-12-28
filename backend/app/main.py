@@ -20,12 +20,14 @@ from app.video_rendering import render_video_batch
 from app.editorial import generate_batch_short_script, generate_long_script, read_editorial_script
 from app.editorial_voiceover import generate_editorial_voiceover, editorial_voiceover_status
 from app.editorial_video import render_editorial_video
-from app import youtube_integration\nfrom app.competitor_research import research_competitors
+from app import youtube_integration
+from app.competitor_research import research_competitors
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
     fetch_story_bible, fetch_story_days, initialize_database, retry_job, save_story_bible,
     save_story_day, set_setting, update_job_status, save_scene_plan, fetch_scene_plans,
+    fetch_research_runs,
 )
 
 
@@ -101,7 +103,12 @@ class SoundEffectsRequest(BaseModel):
     effects_gain: float = Field(default=0.18, ge=0.02, le=0.35)
 
 
-class CompetitorResearchRequest(BaseModel):\n    queries: list[str] = Field(min_length=1, max_length=3)\n    max_results: int = Field(default=20, ge=5, le=25)\n\n\nclass StoryDayUpdate(BaseModel):
+class CompetitorResearchRequest(BaseModel):
+    queries: list[str] = Field(min_length=1, max_length=3)
+    max_results: int = Field(default=20, ge=5, le=25)
+
+
+class StoryDayUpdate(BaseModel):
     title: str = Field(default="", max_length=300)
     narration: str = Field(default="", max_length=30000)
     visual_prompts: list[str] = Field(default_factory=list, max_length=40)
