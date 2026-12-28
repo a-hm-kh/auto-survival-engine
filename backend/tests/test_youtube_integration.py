@@ -6,7 +6,7 @@ def test_begin_authorization_stores_single_pending_flow(monkeypatch):
         redirect_uri = None
 
         @classmethod
-        def from_client_config(cls, config, scopes):
+        def from_client_config(cls, config, scopes, state=None):
             assert config["installed"]["client_id"] == "client-id"
             assert scopes == youtube_integration.SCOPES
             return cls()
