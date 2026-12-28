@@ -108,7 +108,8 @@ async def worker_status() -> dict:
         **worker.status(),
         "story_generation_configured": "script" in worker.handlers,
         "voiceover_configured": "voiceover" in worker.handlers,
-        "sound_effects_configured": "sound_effects" in worker.handlers,\n        "image_generation_configured": "images" in worker.handlers,
+        "sound_effects_configured": "sound_effects" in worker.handlers,
+        "image_generation_configured": "images" in worker.handlers,
     }
 
 
