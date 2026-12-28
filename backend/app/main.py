@@ -322,7 +322,7 @@ async def queue_video_render(project_id: str, batch: int = Query(default=1, ge=1
         for scene in plan["scenes"]:
             image_name = scene.get("image_file", "")
             if scene.get("asset_status") != "generated" or not re.fullmatch(
-                r"day-\\d{3}-shot-\\d{2}\\.(png|jpg)", image_name
+                r"day-\d{3}-shot-\d{2}\.(png|jpg)", image_name
             ):
                 raise HTTPException(status_code=409, detail="Generate all shot images before rendering.")
     if get_setting("automation_paused", "false") == "true":
@@ -349,7 +349,7 @@ async def list_rendered_videos(project_id: str, batch: int = Query(default=1, ge
 @app.get("/api/projects/{project_id}/videos/{video_name}", tags=["media"])
 async def get_rendered_video(project_id: str, video_name: str,
                              batch: int = Query(default=1, ge=1, le=10)):
-    if not re.fullmatch(r"day-\\d{3}-vertical\\.mp4", video_name):
+    if not re.fullmatch(r"day-\d{3}-vertical\.mp4", video_name):
         raise HTTPException(status_code=400, detail="Invalid video asset name.")
     if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
         raise HTTPException(status_code=404, detail="Project not found.")
