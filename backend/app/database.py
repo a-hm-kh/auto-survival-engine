@@ -196,7 +196,7 @@ def retry_job(job_id: str) -> dict | None:
             (job_id,),
         )
         row = connection.execute(
-            """SELECT id, kind, title, status, progress, attempts, max_attempts,
+            """SELECT id, kind, title, payload, status, progress, attempts, max_attempts,
             created_at, updated_at, error_message FROM jobs WHERE id=?""", (job_id,)
         ).fetchone()
     return dict(row) if row else None
