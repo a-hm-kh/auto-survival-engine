@@ -47,3 +47,11 @@
 .studio-empty strong { color:inherit; font-size:13px; }
 @media (max-width: 850px) { .studio-layout { grid-template-columns:1fr; } .studio-heading { align-items:flex-start; flex-direction:column; } }
 @media (max-width: 520px) { .batch-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .studio-panel { padding:14px; } .studio-panel-heading { align-items:flex-start; flex-direction:column; } }
+
+
+.studio-job { margin-top:14px; border:1px solid var(--border,#303044); background:#10101a; border-radius:9px; padding:12px; }
+.studio-job > div:first-child { display:flex; justify-content:space-between; gap:10px; font-size:11px; }
+.studio-job > div:first-child span,.studio-job small { color:var(--muted,#9294a7); }
+.studio-job-track { height:5px; margin-top:9px; background:#2b2939; border-radius:99px; overflow:hidden; }
+.studio-job-track i { display:block; height:100%; background:#8b75ff; border-radius:99px; transition:width .25s ease; }
+.studio-job small { display:block; margin-top:8px; font-size:10px; }
