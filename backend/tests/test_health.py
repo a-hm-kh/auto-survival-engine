@@ -485,7 +485,7 @@ async def test_image_generation_saves_scene_assets_and_resumes(tmp_path, monkeyp
     calls = []
     async def fake_image(prompt: str) -> bytes:
         calls.append(prompt)
-        return b"\\x89PNG\\r\\n\\x1a\\n" + b"fake-png-data"
+        return b"\x89PNG\r\n\x1a\n" + b"fake-png-data"
     monkeypatch.setattr(image_generation, "_generate_image", fake_image)
     job = {"payload": {"project_id": project["id"], "batch_number": 1}}
     progress = []
