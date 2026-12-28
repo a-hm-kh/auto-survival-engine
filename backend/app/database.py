@@ -79,6 +79,10 @@ def initialize_database() -> None:
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY(project_id, day_number)
             );
+            CREATE TABLE IF NOT EXISTS analytics_snapshots (
+                id TEXT PRIMARY KEY, start_date TEXT NOT NULL, end_date TEXT NOT NULL,
+                report_json TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
             """
         )
         columns = _columns(connection, "jobs")
@@ -426,3 +430,26 @@ def fetch_research_runs(limit: int = 20) -> list[dict]:
         "result": json.loads(row["result_json"]),
         "created_at": row["created_at"],
     } for row in rows]
+
+
+def save_analytics_snapshot(start_date: str, end_date: str, report: dict) -> str:
+    snapshot_id = str(uuid4())
+    with connect() as connection:
+        connection.execute(
+            "INSERT INTO analytics_snapshots (id, start_date, end_date, report_json) VALUES (?, ?, ?, ?)",
+            (snapshot_id, start_date, end_date, json.dumps(report, ensure_ascii=False)),
+        )
+        connection.execute(
+            """DELETE FROM analytics_snapshots WHERE id NOT IN
+            (SELECT id FROM analytics_snapshots ORDER BY created_at DESC LIMIT 30)"""
+        )
+    return snapshot_id
+
+
+def fetch_analytics_snapshots(limit: int = 8) -> list[dict]:
+    with connect() as connection:
+        rows = connection.execute(
+            """SELECT id, start_date, end_date, created_at FROM analytics_snapshots
+            ORDER BY created_at DESC LIMIT ?""", (limit,)
+        ).fetchall()
+    return [dict(row) for row in rows]
