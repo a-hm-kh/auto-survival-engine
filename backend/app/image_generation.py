@@ -58,7 +58,7 @@ def _request_image(prompt: str) -> bytes:
         raise ImageConfigurationError("ASE_IMAGE_API_KEY is required for the configured image provider.")
     url = base_url if base_url.endswith("/images/generations") else f"{base_url}/images/generations"
     body = {"model": model, "prompt": prompt, "n": 1, "size": "1024x1024",
-            "response_format": "b64_json"}
+            }
     request = urllib.request.Request(
         url, data=json.dumps(body).encode("utf-8"),
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
@@ -114,7 +114,7 @@ def _compose_prompt(scene: dict[str, Any], bible: dict[str, Any]) -> str:
         "detailed environment, strong readable composition, no text, no logos."
     )
     return (
-        f"Create one cinematic 16:9 storyboard frame. Scene: {scene['visual_prompt']} "
+        f"Create one cinematic storyboard frame. Scene: {scene['visual_prompt']} "
         f"Action and context: {scene['narration_segment']} "
         f"Recurring protagonist identity: {protagonist} "
         f"World and setting: {setting} Visual direction: {style} "
