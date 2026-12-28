@@ -70,7 +70,7 @@ See backend/BUILD_WINDOWS.md. Build backend/dist/ase-api.exe with PyInstaller on
 - The 10-batch story structure, editorial Short/film scripts, voiceovers, and final video assembly are implemented; actual production still requires configured providers and generated source assets.
 - Dashboard overview metrics remain placeholders; the Settings screen can now connect YouTube read-only and fetch a real 28-day analytics summary.
 - Pause prevents new jobs from being queued, retried, or claimed by the worker. It does not forcibly stop an already-running handler; handlers must check the cancellation callback.
-- Competitor research, YouTube upload, and analytics-driven strategy learning are not implemented. Image generation and FFmpeg assembly are implemented but require configured providers and local FFmpeg.
+- Public YouTube competitor research is implemented: query-based video discovery, public video/channel statistics, title-term frequency, views-per-day estimates, and locally saved research history. YouTube upload and analytics-driven strategy learning are not implemented yet. Image generation and FFmpeg assembly require configured providers and local FFmpeg.
 - Publishing should remain manual-approval by default.
 - The app runs locally only while the computer is powered on, awake, and the desktop app is open.
 - Never commit OAuth tokens, API keys, or other credentials.
@@ -121,3 +121,20 @@ The local API now supports a read-only Google OAuth connection. It requests only
 OAuth tokens are stored through the operating system keyring (Windows Credential Manager on Windows), not in the project database or repository. Disconnect with `DELETE /api/youtube/connection`. The app needs internet access. Google may require OAuth verification or test-user configuration before wider distribution. Analytics are returned only after a real account connection; no demo values are presented as actual channel data.
 
 This first integration does not upload videos, research competitors, or automatically change the content strategy. Those are separate stages. YouTube Analytics can also have reporting delays and does not guarantee every metric is available for every channel/date range.
+
+
+## Competitor research
+
+Open **Competitor Research** in the dashboard after connecting YouTube in Settings. Enter one to three search phrases (one per line) and run research. The service uses the authorized YouTube Data API read-only connection to:
+
+- Find public videos ranked by view count for each search phrase.
+- Enrich results with public view/like/comment counts, duration, publish date, channel metadata, and thumbnail URL.
+- Calculate views per day and an engagement ratio only when both likes and comments are publicly available.
+- Summarize the result set with median views and frequent title terms.
+- Save the latest 30 research runs in the local SQLite database so the results remain available after restart.
+
+Endpoints:
+- `POST /api/research/competitors` — body: `{"queries":["survival story","post apocalyptic survival"],"max_results":20}`; 1–3 phrases, 5–25 results per phrase.
+- `GET /api/research/competitors?limit=10` — list saved research runs.
+
+This is public competitor research, not access to competitor YouTube Studio. Competitor retention, CTR, revenue, watch time, and subscriber gains are private and are not retrieved. Search requests consume YouTube Data API quota (the search endpoint is quota-intensive); keep research runs focused and avoid repeatedly searching the same phrases. Research is manual/on-demand and does not yet automatically alter scripts or upload strategy. The app does not upload, edit, or publish videos.
