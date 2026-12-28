@@ -455,3 +455,57 @@ def test_scene_plan_rejects_unapproved_days(client: TestClient) -> None:
     response = client.post(f"/api/projects/{project['id']}/scene-plans?batch=1")
     assert response.status_code == 409
     assert "Approve all ten" in response.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_image_generation_saves_scene_assets_and_resumes(tmp_path, monkeypatch) -> None:
+    import json
+    from pathlib import Path
+    from app import database, image_generation
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "image-test.sqlite3")
+    database.initialize_database()
+    project = database.create_project("Image batch", "series")
+    database.save_story_bible(project["id"], {
+        "setting": "A flooded mountain valley", "protagonist": "A thin stick-man in a red jacket",
+        "survival_rules": "", "tone_and_style": "Moody cinematic survival realism",
+        "continuity_notes": "",
+    })
+    for number in range(1, 11):
+        day = database.save_story_day(
+            project["id"], number, f"Day {number}",
+            "You cross the flooded valley. Rain begins to fall.",
+            ["Wide establishing shot of the flooded valley"],
+            status="approved",
+        )
+        plan = image_generation.build_scene_plan(day)
+        database.save_scene_plan(project["id"], number, plan)
+    output = tmp_path / "images"
+    monkeypatch.setattr(image_generation, "_output_dir", lambda project_id, batch: output)
+    monkeypatch.setattr(image_generation, "image_is_configured", lambda: True)
+    calls = []
+    async def fake_image(prompt: str) -> bytes:
+        calls.append(prompt)
+        return b"\\x89PNG\\r\\n\\x1a\\n" + b"fake-png-data"
+    monkeypatch.setattr(image_generation, "_generate_image", fake_image)
+    job = {"payload": {"project_id": project["id"], "batch_number": 1}}
+    progress = []
+    await image_generation.generate_images_batch(job, progress.append, lambda: False)
+    assert len(calls) == 10
+    assert len(list(output.glob("*.png"))) == 10
+    manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["total_images"] == 10
+    assert all(item["status"] == "generated" for item in manifest["items"])
+    saved_plans = database.fetch_scene_plans(project["id"], 1)
+    assert all(plan["scenes"][0]["asset_status"] == "generated" for plan in saved_plans)
+    await image_generation.generate_images_batch(job, progress.append, lambda: False)
+    assert len(calls) == 10
+
+
+def test_image_queue_requires_configured_provider(client: TestClient, monkeypatch) -> None:
+    from app import main
+    monkeypatch.setattr(main, "worker", main.worker)
+    main.worker.handlers.pop("images", None)
+    project = client.post("/api/projects", json={"title": "Image provider gate", "format": "series"}).json()
+    response = client.post(f"/api/projects/{project['id']}/images?batch=1")
+    assert response.status_code == 503
+    assert "ASE_IMAGE_MODEL" in response.json()["detail"]
