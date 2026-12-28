@@ -79,7 +79,7 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
 
   useEffect(() => {
     if (!apiConnected || !projectId) {
-      setBible(emptyBible); setDays([]); return;
+      setBible(emptyBible); setDays([]); setScenePlans([]); return;
     }
     let active = true;
     const load = async () => {
