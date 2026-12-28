@@ -10,11 +10,12 @@ from app.providers import llm_is_configured
 from app.story_generation import generate_story_batch
 from app.voiceover import generate_voiceover_batch
 from app.sound_effects import generate_sound_effects_batch
+from app.scene_planner import build_scene_plan
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
     fetch_story_bible, fetch_story_days, initialize_database, retry_job, save_story_bible,
-    save_story_day, set_setting, update_job_status,
+    save_story_day, set_setting, update_job_status, save_scene_plan, fetch_scene_plans,
 )
 
 
@@ -221,6 +222,48 @@ async def queue_sound_effects(project_id: str, settings: SoundEffectsRequest = S
                       "voice_gain": settings.voice_gain, "effects_gain": settings.effects_gain})
     return {"job": job, "batch": batch, "effects_gain": settings.effects_gain,
             "voice_gain": settings.voice_gain, "ducking": True}
+
+
+@app.post("/api/projects/{project_id}/scene-plans", tags=["production"])
+async def create_batch_scene_plans(
+    project_id: str, batch: int = Query(default=1, ge=1, le=10)
+) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    days = fetch_story_days(project_id, batch)
+    expected = list(range((batch - 1) * 10 + 1, batch * 10 + 1))
+    by_number = {day["day_number"]: day for day in days}
+    if any(number not in by_number for number in expected):
+        raise HTTPException(status_code=409, detail="Generate all ten story days before building shot lists.")
+    if any(by_number[number]["status"] != "approved" for number in expected):
+        raise HTTPException(status_code=409, detail="Approve all ten story days before building shot lists.")
+    plans = []
+    for number in expected:
+        try:
+            plan = build_scene_plan(by_number[number])
+        except ValueError as error:
+            raise HTTPException(status_code=409, detail=f"Day {number}: {error}") from error
+        saved = save_scene_plan(project_id, number, plan)
+        if saved is not None:
+            plans.append(saved)
+    return {
+        "project_id": project_id, "batch": batch,
+        "days_planned": len(plans),
+        "scene_count": sum(plan["scene_count"] for plan in plans),
+        "estimated_duration_seconds": round(sum(plan["estimated_duration_seconds"] for plan in plans), 1),
+        "plans": plans,
+    }
+
+
+@app.get("/api/projects/{project_id}/scene-plans", tags=["production"])
+async def list_scene_plans(
+    project_id: str, batch: int | None = Query(default=None, ge=1, le=10)
+) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    items = fetch_scene_plans(project_id, batch)
+    return {"items": items, "total_days": len(items),
+            "scene_count": sum(item["scene_count"] for item in items)}
 
 
 @app.get("/api/projects/{project_id}/story-days", tags=["story"])
