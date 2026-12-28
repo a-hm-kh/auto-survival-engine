@@ -621,6 +621,92 @@ function AnalyticsLearning({ apiConnected, onNotice }: { apiConnected: boolean; 
   </section>;
 }
 
+
+type PublishingDraft = { id: string; project_id: string; content_type: "short" | "long"; batch_number: number | null; title: string; description: string; status: string; created_at: string };
+function PublishingQueue({ apiConnected, onNotice }: { apiConnected: boolean; onNotice: (message: string) => void }) {
+  const [projects, setProjects] = useState<StudioProject[]>([]);
+  const [projectId, setProjectId] = useState("");
+  const [batch, setBatch] = useState(1);
+  const [title, setTitle] = useState("Auto Survival — Batch 1");
+  const [description, setDescription] = useState("");
+  const [drafts, setDrafts] = useState<PublishingDraft[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState("");
+  const base = "http://127.0.0.1:8765";
+
+  const load = async () => {
+    const [projectResponse, draftResponse] = await Promise.all([
+      fetch(base + "/api/projects"), fetch(base + "/api/publishing/drafts")
+    ]);
+    if (!projectResponse.ok || !draftResponse.ok) throw new Error("Could not load publishing data");
+    const projectData = await projectResponse.json() as { items: StudioProject[] };
+    const draftData = await draftResponse.json() as { items: PublishingDraft[] };
+    setProjects(projectData.items); setDrafts(draftData.items);
+    if (!projectId && projectData.items.length) setProjectId(projectData.items[0].id);
+  };
+
+  useEffect(() => {
+    if (!apiConnected) return;
+    void load().catch(() => onNotice("Could not load the publishing queue."));
+  }, [apiConnected]);
+
+  const createDraft = async (contentType: "short" | "long") => {
+    if (!projectId || !title.trim()) { onNotice("Choose a project and enter a title first."); return; }
+    setBusy(true);
+    try {
+      const response = await fetch(base + "/api/publishing/drafts", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ project_id: projectId, content_type: contentType, batch_number: contentType === "short" ? batch : null, title, description })
+      });
+      const data = await response.json() as { draft?: PublishingDraft; detail?: string };
+      if (!response.ok || !data.draft) throw new Error(data.detail || "Could not create the draft");
+      setDrafts((items) => [data.draft!, ...items]);
+      onNotice("Draft added to review. Nothing has been uploaded to YouTube.");
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Draft creation failed."); }
+    finally { setBusy(false); }
+  };
+
+  const review = async (draft: PublishingDraft, status: "approved_for_manual_upload" | "rejected") => {
+    setBusy(true);
+    try {
+      const response = await fetch(base + "/api/publishing/drafts/" + draft.id + "/status", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status })
+      });
+      const data = await response.json() as { draft?: PublishingDraft; detail?: string };
+      if (!response.ok || !data.draft) throw new Error(data.detail || "Could not update draft");
+      setDrafts((items) => items.map((item) => item.id === draft.id ? data.draft! : item));
+      onNotice(status === "approved_for_manual_upload" ? "Approved for manual upload. The app did not publish it." : "Draft rejected.");
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Review action failed."); }
+    finally { setBusy(false); }
+  };
+
+  return <section className="section-block publishing-workspace">
+    <div className="section-heading"><div><h2>Publishing queue</h2><p>Prepare, inspect and approve finished videos before you upload them yourself.</p></div><span className="system-badge"><span /> MANUAL UPLOAD ONLY</span></div>
+    {!apiConnected ? <div className="empty-inline">Start the local API to manage publishing drafts.</div> : <>
+      <div className="panel publishing-create">
+        <div className="panel-heading"><div><h2>Create a review draft</h2><p>Only already-rendered final MP4 files can enter this queue.</p></div></div>
+        <div className="publishing-fields">
+          <label>Project<select value={projectId} onChange={(event) => setProjectId(event.target.value)}><option value="">Choose project</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
+          <label>Short batch<select value={batch} onChange={(event) => setBatch(Number(event.target.value))}>{Array.from({ length: 10 }, (_, index) => <option key={index + 1} value={index + 1}>Batch {index + 1}</option>)}</select></label>
+          <label className="publishing-wide">YouTube title<input value={title} maxLength={100} onChange={(event) => setTitle(event.target.value)} /></label>
+          <label className="publishing-wide">Description<textarea value={description} maxLength={5000} rows={4} onChange={(event) => setDescription(event.target.value)} placeholder="Description, context and links..." /></label>
+        </div>
+        <div className="publishing-actions"><button className="primary-button" disabled={busy || !projectId} onClick={() => void createDraft("short")}>Add batch Short</button><button className="secondary-button" disabled={busy || !projectId} onClick={() => void createDraft("long")}>Add 8–10 min film</button></div>
+        <p className="publishing-warning"><ShieldCheck size={15} /> Approval here is not a YouTube upload. No upload permission is requested or used.</p>
+      </div>
+      <div className="publishing-list">
+        <div className="panel-heading"><div><h2>Review queue</h2><p>{drafts.length} saved draft{drafts.length === 1 ? "" : "s"}</p></div><button className="text-link" onClick={() => void load().catch(() => onNotice("Could not refresh drafts."))}>Refresh</button></div>
+        {drafts.length === 0 ? <div className="empty-inline"><UploadCloud size={18} /><span>No publishing drafts yet. Assemble a final video first, then add it above.</span></div> : drafts.map((draft) => <article className="publishing-draft" key={draft.id}>
+          <div className="publishing-draft-main"><div><strong>{draft.title}</strong><span>{draft.content_type === "short" ? "Batch " + draft.batch_number + " Short" : "Long-form film"} · {draft.created_at}</span></div><span className={"publishing-status " + draft.status}>{draft.status.replaceAll("_", " ")}</span></div>
+          <p>{draft.description || "No description provided."}</p>
+          <div className="publishing-actions"><button className="secondary-button" onClick={() => setPreviewUrl(base + "/api/publishing/drafts/" + draft.id + "/video")}>Preview video</button>{draft.status === "pending_review" && <><button className="primary-button" disabled={busy} onClick={() => void review(draft, "approved_for_manual_upload")}>Approve for manual upload</button><button className="secondary-button" disabled={busy} onClick={() => void review(draft, "rejected")}>Reject</button></>}</div>
+        </article>)}
+      </div>
+      {previewUrl && <div className="panel publishing-preview"><div className="panel-heading"><div><h2>Video preview</h2><p>Local file preview only.</p></div><button className="text-link" onClick={() => setPreviewUrl("")}>Close</button></div><video controls preload="metadata" src={previewUrl} /></div>}
+    </>}
+  </section>;
+}
+
 function App() {
   const [active, setActive] = useState("Overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -718,7 +804,7 @@ function App() {
 
         <div className="page-content">
           {notice && <div className="notice"><AlertCircle size={16} /><span>{notice}</span><button onClick={() => setNotice("")}>Dismiss</button></div>}
-          {active === "Competitor Research" ? <CompetitorResearch apiConnected={apiConnected} onNotice={setNotice} /> : active === "Analytics & Learning" ? <AnalyticsLearning apiConnected={apiConnected} onNotice={setNotice} /> : active === "Settings" ? <YouTubeSettings apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Studio" ? <ContentStudio apiConnected={apiConnected} workerReady={Boolean(workerState?.registered_handlers.includes("script"))} voiceoverReady={Boolean(workerState?.registered_handlers.includes("voiceover"))} soundEffectsReady={Boolean(workerState?.registered_handlers.includes("sound_effects"))} imageGenerationReady={Boolean(workerState?.registered_handlers.includes("images"))} videoReady={Boolean(workerState?.registered_handlers.includes("video"))} editorialReady={Boolean(workerState?.registered_handlers.includes("short_script") && workerState?.registered_handlers.includes("long_script"))} videoAssemblyReady={Boolean(workerState?.registered_handlers.includes("editorial_video"))} onNotice={setNotice} /> : <>
+          {active === "Competitor Research" ? <CompetitorResearch apiConnected={apiConnected} onNotice={setNotice} /> : active === "Analytics & Learning" ? <AnalyticsLearning apiConnected={apiConnected} onNotice={setNotice} /> : active === "Settings" ? <YouTubeSettings apiConnected={apiConnected} onNotice={setNotice} /> : active === "Publishing Queue" ? <PublishingQueue apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Studio" ? <ContentStudio apiConnected={apiConnected} workerReady={Boolean(workerState?.registered_handlers.includes("script"))} voiceoverReady={Boolean(workerState?.registered_handlers.includes("voiceover"))} soundEffectsReady={Boolean(workerState?.registered_handlers.includes("sound_effects"))} imageGenerationReady={Boolean(workerState?.registered_handlers.includes("images"))} videoReady={Boolean(workerState?.registered_handlers.includes("video"))} editorialReady={Boolean(workerState?.registered_handlers.includes("short_script") && workerState?.registered_handlers.includes("long_script"))} videoAssemblyReady={Boolean(workerState?.registered_handlers.includes("editorial_video"))} onNotice={setNotice} /> : <>
           <section className="welcome-row">
             <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR CHANNEL COMMAND CENTER</div><h1>Good to see you<span className="accent">.</span></h1><p className="welcome-sub">Everything happening with Auto Survival, in one place.</p></div>
             <div className="welcome-actions"><button className={`secondary-button ${paused ? "paused" : ""}`} onClick={() => void toggleAutomation()}>{paused ? <Play size={15} /> : <Pause size={15} />}{paused ? "Resume automation" : "Pause automation"}</button><button className="primary-button" onClick={() => selectNav("Content Studio")}><Plus size={17} /> Create content</button></div>
