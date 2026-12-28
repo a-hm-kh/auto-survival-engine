@@ -68,6 +68,8 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
   const [renderedVideos, setRenderedVideos] = useState<RenderedVideo[]>([]);
   const [shortScript, setShortScript] = useState<EditorialScript | null>(null);
   const [longScript, setLongScript] = useState<EditorialScript | null>(null);
+  const [shortVoiceUrl, setShortVoiceUrl] = useState("");
+  const [longVoiceUrl, setLongVoiceUrl] = useState("");
   const [allDaysApproved, setAllDaysApproved] = useState(false);
 
   const loadProjects = async () => {
@@ -85,7 +87,7 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
 
   useEffect(() => {
     if (!apiConnected || !projectId) {
-      setBible(emptyBible); setDays([]); setScenePlans([]); setShortScript(null); setLongScript(null); setAllDaysApproved(false); return;
+      setBible(emptyBible); setDays([]); setScenePlans([]); setShortScript(null); setLongScript(null); setShortVoiceUrl(""); setLongVoiceUrl(""); setAllDaysApproved(false); return;
     }
     let active = true;
     const load = async () => {
@@ -121,6 +123,18 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
       if (longScriptResponse.ok) {
         const data = await longScriptResponse.json() as { script: EditorialScript | null };
         if (active) setLongScript(data.script);
+      }
+      const [shortVoiceResponse, longVoiceResponse] = await Promise.all([
+        fetch(base + "/editorial/short-voiceover?batch=" + batch),
+        fetch(base + "/editorial/long-voiceover"),
+      ]);
+      if (shortVoiceResponse.ok) {
+        const data = await shortVoiceResponse.json() as { audio_url: string | null };
+        if (active) setShortVoiceUrl(data.audio_url ? "http://127.0.0.1:8765" + data.audio_url : "");
+      }
+      if (longVoiceResponse.ok) {
+        const data = await longVoiceResponse.json() as { audio_url: string | null };
+        if (active) setLongVoiceUrl(data.audio_url ? "http://127.0.0.1:8765" + data.audio_url : "");
       }
       const videosResponse = await fetch(base + "/videos?batch=" + batch);
       if (videosResponse.ok) {
@@ -300,6 +314,24 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
     finally { setBusy(false); }
   };
 
+  const queueEditorialVoiceover = async (kind: "short" | "long") => {
+    if (!projectId) return;
+    setBusy(true);
+    try {
+      const url = "http://127.0.0.1:8765/api/projects/" + projectId + "/editorial/" +
+        (kind === "short" ? "short-voiceover?batch=" + batch : "long-voiceover");
+      const response = await fetch(url, { method: "POST" });
+      const data = await response.json() as { detail?: string; job?: { id: string; status: string; progress: number; error_message: string | null } };
+      if (!response.ok) throw new Error(data.detail || "Could not queue editorial voiceover");
+      if (data.job) {
+        setActiveJobId(data.job.id);
+        setJobState({ status: data.job.status, progress: data.job.progress, error_message: data.job.error_message });
+      }
+      onNotice(kind === "short" ? "Batch Short voiceover queued." : "Long-form film voiceover queued.");
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Could not queue editorial voiceover."); }
+    finally { setBusy(false); }
+  };
+
   const generateBatch = async () => {
     if (!projectId) return;
     setBusy(true);
@@ -349,8 +381,8 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
             {scenePlans.length > 0 && <div className="studio-scene-plans"><div className="studio-scene-heading"><strong>Shot lists · Batch {batch}</strong><span>{scenePlans.reduce((sum, plan) => sum + plan.scene_count, 0)} scenes planned</span></div>{scenePlans.map((plan) => <details key={plan.day_number}><summary>Day {String(plan.day_number).padStart(2, "0")} · {plan.title} <small>{plan.scene_count} shots · {Math.round(plan.estimated_duration_seconds)} sec</small></summary><div className="studio-scene-list">{plan.scenes.map((scene) => <article key={scene.scene_id}><div><b>Shot {scene.scene_number} · {scene.shot_type}</b><small>{scene.duration_seconds}s · {scene.sound_cue} · {scene.transition} · {scene.asset_status === "generated" ? "image ready" : "image pending"}</small></div>{scene.image_file && <img className="studio-scene-image" src={"http://127.0.0.1:8765/api/projects/" + projectId + "/images/" + scene.image_file + "?batch=" + batch} alt={"Generated image for " + scene.scene_id} loading="lazy" />}<p>{scene.visual_prompt}</p><p className="studio-scene-narration">{scene.narration_segment}</p></article>)}</div></details>)}</div>}
             {renderedVideos.length > 0 && <div className="studio-scene-plans"><div className="studio-scene-heading"><strong>Rendered vertical clips · Batch {batch}</strong><span>{renderedVideos.length} / 10 ready</span></div>{renderedVideos.map((item) => <article className="studio-video-item" key={item.day_number}><strong>Day {String(item.day_number).padStart(2, "0")} · {Math.round(item.duration_seconds || 0)} sec</strong><video controls preload="none" src={"http://127.0.0.1:8765/api/projects/" + projectId + "/videos/" + item.video_file + "?batch=" + batch} /><a href={"http://127.0.0.1:8765/api/projects/" + projectId + "/videos/" + item.video_file + "?batch=" + batch} target="_blank" rel="noreferrer">Open MP4</a><small>Subtitle file: {item.subtitle_file}</small></article>)}</div>}
             {(shortScript || longScript) && <div className="studio-editorial-grid">
-              {shortScript && <article className="studio-editorial-card"><div className="studio-scene-heading"><strong>Batch {batch} · Short script</strong><span>{shortScript.word_count} words · ~{shortScript.estimated_duration_seconds}s</span></div><h3>{shortScript.title}</h3><p>{shortScript.narration}</p><details><summary>Visual beats ({shortScript.visual_beats.length})</summary><ul>{shortScript.visual_beats.map((beat, index) => <li key={index}>{beat}</li>)}</ul></details></article>}
-              {longScript && <article className="studio-editorial-card"><div className="studio-scene-heading"><strong>Full 100-day film script</strong><span>{longScript.word_count} words · ~{Math.round(longScript.estimated_duration_seconds / 60)} min</span></div><h3>{longScript.title}</h3><p>{longScript.narration}</p><details><summary>Visual beats ({longScript.visual_beats.length})</summary><ul>{longScript.visual_beats.map((beat, index) => <li key={index}>{beat}</li>)}</ul></details></article>}
+              {shortScript && <article className="studio-editorial-card"><div className="studio-scene-heading"><strong>Batch {batch} · Short script</strong><span>{shortScript.word_count} words · ~{shortScript.estimated_duration_seconds}s</span></div><h3>{shortScript.title}</h3><p>{shortScript.narration}</p><details><summary>Visual beats ({shortScript.visual_beats.length})</summary><ul>{shortScript.visual_beats.map((beat, index) => <li key={index}>{beat}</li>)}</ul></details><button className="studio-voice" disabled={busy} onClick={() => void queueEditorialVoiceover("short")}>Generate Short voiceover</button>{shortVoiceUrl && <audio controls preload="none" src={shortVoiceUrl} />}</article>}
+              {longScript && <article className="studio-editorial-card"><div className="studio-scene-heading"><strong>Full 100-day film script</strong><span>{longScript.word_count} words · ~{Math.round(longScript.estimated_duration_seconds / 60)} min</span></div><h3>{longScript.title}</h3><p>{longScript.narration}</p><details><summary>Visual beats ({longScript.visual_beats.length})</summary><ul>{longScript.visual_beats.map((beat, index) => <li key={index}>{beat}</li>)}</ul></details><button className="studio-voice" disabled={busy} onClick={() => void queueEditorialVoiceover("long")}>Generate film voiceover</button>{longVoiceUrl && <audio controls preload="none" src={longVoiceUrl} />}</article>}
             </div>}
             <div className="studio-audio-controls">
               <div><label htmlFor="voice-gain">Narration level <strong>{Math.round(voiceGain * 100)}%</strong></label><input id="voice-gain" type="range" min="0.5" max="1.25" step="0.05" value={voiceGain} onChange={(event) => { const value = Number(event.target.value); setVoiceGain(value); setEffectsGain((current) => Math.min(current, Math.round(value * 0.35 * 100) / 100)); }} /></div>
