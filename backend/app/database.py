@@ -33,6 +33,7 @@ def initialize_database() -> None:
             );
             CREATE TABLE IF NOT EXISTS jobs (
                 id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL,
+                payload TEXT NOT NULL DEFAULT '{}',
                 status TEXT NOT NULL, progress INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -70,6 +71,8 @@ def initialize_database() -> None:
             """
         )
         columns = _columns(connection, "jobs")
+        if "payload" not in columns:
+            connection.execute("ALTER TABLE jobs ADD COLUMN payload TEXT NOT NULL DEFAULT '{}'")
         if "attempts" not in columns:
             connection.execute("ALTER TABLE jobs ADD COLUMN attempts INTEGER NOT NULL DEFAULT 0")
         if "max_attempts" not in columns:
@@ -133,12 +136,12 @@ def fetch_projects(limit: int = 50) -> list[dict]:
     return [dict(row) for row in rows]
 
 
-def create_job(kind: str, title: str) -> dict:
+def create_job(kind: str, title: str, payload: dict | None = None) -> dict:
     job_id = str(uuid4())
     with connect() as connection:
         connection.execute(
-            "INSERT INTO jobs (id, kind, title, status) VALUES (?, ?, ?, 'queued')",
-            (job_id, kind, title.strip()),
+            "INSERT INTO jobs (id, kind, title, payload, status) VALUES (?, ?, ?, ?, 'queued')",
+            (job_id, kind, title.strip(), json.dumps(payload or {}, ensure_ascii=False)),
         )
         row = connection.execute(
             """SELECT id, kind, title, status, progress, attempts, max_attempts,
@@ -179,7 +182,7 @@ def cancel_job(job_id: str) -> dict | None:
             (job_id,),
         )
         row = connection.execute(
-            """SELECT id, kind, title, status, progress, attempts, max_attempts,
+            """SELECT id, kind, title, payload, status, progress, attempts, max_attempts,
             created_at, updated_at, error_message FROM jobs WHERE id=?""", (job_id,)
         ).fetchone()
     return dict(row) if row else None
