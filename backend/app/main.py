@@ -5,7 +5,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from app.database import (
+from app.worker import JobWorker\n\nfrom app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
     fetch_story_bible, fetch_story_days, initialize_database, retry_job, save_story_bible,
     save_story_day, set_setting, update_job_status,
@@ -18,7 +18,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Auto Survival Engine API", version="0.5.0",
+worker = JobWorker()  # No handlers are registered until a real provider is configured.\n\napp = FastAPI(title="Auto Survival Engine API", version="0.5.0",
               description="Local API for the Auto Survival Engine desktop application.",
               lifespan=lifespan)
 
@@ -80,7 +80,7 @@ class StoryDayUpdate(BaseModel):
     status: Literal["draft", "review", "approved"] = "draft"
 
 
-@app.get("/api/health", tags=["system"])
+@app.get("/api/worker", tags=["system"])\nasync def worker_status() -> dict:\n    return worker.status()\n\n\n@app.get("/api/health", tags=["system"])
 async def health() -> dict[str, str]:
     return {"status": "ok", "service": "auto-survival-engine", "version": "0.5.0"}
 
