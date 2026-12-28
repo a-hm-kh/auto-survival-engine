@@ -43,7 +43,7 @@ Frontend (from frontend/):
 - `POST /api/jobs/{job_id}/cancel` — mark queued or active records cancelled.
 - `POST /api/jobs/{job_id}/retry` — reset failed/cancelled records to queued.
 
-Job kinds are currently `research`, `script`, `images`, `voiceover`, `video`, and `publish`. The worker currently has story-generation and voiceover handlers. Research, image generation, video assembly, and publishing job kinds remain unhandled and will stay queued rather than being falsely marked complete. Handler failures are recorded as failed and require an explicit retry. A running record found on startup is returned to queued with a recovery note; this is record recovery, not proof that interrupted work can resume from its last internal step.
+Job kinds include `research`, `script`, `short_script`, `long_script`, `images`, `voiceover`, `sound_effects`, `video`, `editorial_voiceover`, and `publish`. Handlers are registered only for implemented/configured workflows; unavailable provider-backed jobs remain unavailable rather than being falsely marked complete. Handler failures are recorded as failed and require an explicit retry. A running record found on startup is returned to queued with a recovery note; this is record recovery, not proof that interrupted work can resume from its last internal step.
 
 ## Configure story generation
 
@@ -74,3 +74,18 @@ See backend/BUILD_WINDOWS.md. Build backend/dist/ase-api.exe with PyInstaller on
 - Publishing should remain manual-approval by default.
 - The app runs locally only while the computer is powered on, awake, and the desktop app is open.
 - Never commit OAuth tokens, API keys, or other credentials.
+
+
+## Editorial scripts and dedicated voiceovers
+
+After approving the ten source days, generate a 105–125 word batch recap or, after approving all 100 days, generate the 1,050–1,250 word long-form film narration. The editor saves the script and its visual beats separately from the daily narration.
+
+- `POST /api/projects/{project_id}/editorial/short-script?batch=1` and `GET` create/read a batch Short script.
+- `POST /api/projects/{project_id}/editorial/long-script` and `GET` create/read the 8–10 minute film script.
+- Review the saved script before requesting its dedicated voiceover.
+- `POST /api/projects/{project_id}/editorial/short-voiceover?batch=1` generates `short-voice.mp3`.
+- `POST /api/projects/{project_id}/editorial/long-voiceover` generates `long-voice.mp3`.
+- Corresponding GET endpoints return the current voiceover manifest and an audio preview URL. The preview is considered current only while its source narration hash matches the saved script.
+- Editorial voiceovers use the same online Edge TTS voice as daily narration. They are resumable and regenerated when the script text changes.
+
+These endpoints generate audio only. They do not yet assemble the ten batch Shorts or the final 8–10 minute film, and they do not upload or publish anything to YouTube.
