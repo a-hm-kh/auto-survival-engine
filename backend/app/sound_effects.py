@@ -100,7 +100,7 @@ def _probe_duration(path: Path) -> float:
     return duration
 
 
-def _mix_day(voice_path: Path, output_path: Path, effects_path: Path) -> dict[str, Any]:
+def _mix_day(voice_path: Path, output_path: Path, effects_path: Path, voice_gain: float = 1.0, effects_gain: float = 0.18) -> dict[str, Any]:
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         raise SoundEffectsError("FFmpeg is missing. Install FFmpeg and add its bin folder to PATH.")
@@ -108,8 +108,8 @@ def _mix_day(voice_path: Path, output_path: Path, effects_path: Path) -> dict[st
     command = [
         ffmpeg, "-y", "-i", str(voice_path), "-i", str(effects_path),
         "-filter_complex",
-        f"[0:a]volume={VOICE_GAIN}[voice];"
-        f"[1:a]volume={SFX_GAIN}[sfxlow];"
+        f"[0:a]volume={voice_gain}[voice];"
+        f"[1:a]volume={effects_gain}[sfxlow];"
         "[sfxlow][voice]sidechaincompress=threshold=0.025:ratio=8:attack=15:release=300[sfxduck];"
         "[voice][sfxduck]amix=inputs=2:duration=first:dropout_transition=2,"
         "alimiter=limit=0.95[out]",
@@ -121,8 +121,8 @@ def _mix_day(voice_path: Path, output_path: Path, effects_path: Path) -> dict[st
     except subprocess.CalledProcessError as error:
         detail = (error.stderr or error.stdout or "Unknown FFmpeg error")[-1200:]
         raise SoundEffectsError(f"Audio mixing failed: {detail}") from error
-    return {"duration_seconds": round(duration, 2), "voice_gain": VOICE_GAIN,
-            "effects_gain": SFX_GAIN, "ducking": True, "limiter": 0.95}
+    return {"duration_seconds": round(duration, 2), "voice_gain": voice_gain,
+            "effects_gain": effects_gain, "ducking": True, "limiter": 0.95}
 
 
 async def generate_sound_effects_batch(job: dict[str, Any], report_progress, cancelled) -> None:
@@ -131,6 +131,12 @@ async def generate_sound_effects_batch(job: dict[str, Any], report_progress, can
         payload = json.loads(payload)
     project_id = payload.get("project_id")
     batch_number = payload.get("batch_number")
+    voice_gain = float(payload.get("voice_gain", VOICE_GAIN))
+    effects_gain = float(payload.get("effects_gain", SFX_GAIN))
+    if not 0.5 <= voice_gain <= 1.25 or not 0.02 <= effects_gain <= 0.35:
+        raise SoundEffectsError("Audio levels are outside the supported range.")
+    if effects_gain > voice_gain * 0.35:
+        raise SoundEffectsError("Effects must remain at least 9 dB below the narration level.");
     if not project_id or not isinstance(batch_number, int) or not 1 <= batch_number <= 10:
         raise SoundEffectsError("Job payload must contain project_id and batch_number (1-10).")
 
@@ -170,7 +176,7 @@ async def generate_sound_effects_batch(job: dict[str, Any], report_progress, can
             duration = _probe_duration(voice_path)
             _write_effect_track(effects_path, duration, profile, day_number * 7919 + batch_number)
         if not mixed_path.is_file():
-            settings = await asyncio.to_thread(_mix_day, voice_path, mixed_path, effects_path)
+            settings = await asyncio.to_thread(_mix_day, voice_path, mixed_path, effects_path, voice_gain, effects_gain)
         else:
             settings = previous.get(day_number, {})
         completed.append({"day_number": day_number, "profile": profile,
@@ -178,7 +184,7 @@ async def generate_sound_effects_batch(job: dict[str, Any], report_progress, can
                           "mixed_file": mixed_path.name, **settings})
         manifest_path.write_text(json.dumps({
             "project_id": project_id, "batch_number": batch_number,
-            "mix_policy": "Voice is primary; effects start at 18% gain and are ducked under speech; peak limiter at -0.45 dBFS.",
+            "mix_policy": "Voice is primary; effects are kept at least 9 dB below voice and ducked under speech; peak limiter at -0.45 dBFS.",
             "items": completed,
         }, ensure_ascii=False, indent=2), encoding="utf-8")
         report_progress(int((index + 1) / 10 * 95))
