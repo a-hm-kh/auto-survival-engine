@@ -433,6 +433,74 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
 }
 
 
+
+function YouTubeSettings({ apiConnected, onNotice }: { apiConnected: boolean; onNotice: (message: string) => void }) {
+  const [channel, setChannel] = useState<{ id: string; title: string; views: number; subscribers: number; videos: number } | null>(null);
+  const [connected, setConnected] = useState(false);
+  const [analytics, setAnalytics] = useState<{ views: number; watch_time_hours: number; subscribers_gained: number; start_date: string; end_date: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const refresh = async () => {
+    if (!apiConnected) return;
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/youtube/status");
+      const data = await response.json() as { connected: boolean; channel: typeof channel };
+      if (!response.ok) throw new Error("YouTube status unavailable");
+      setConnected(data.connected); setChannel(data.channel);
+    } catch { onNotice("Could not read YouTube connection status."); }
+  };
+  useEffect(() => { void refresh(); }, [apiConnected]);
+
+  const connect = async () => {
+    setBusy(true);
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/youtube/connect", { method: "POST" });
+      const data = await response.json() as { authorization_url?: string; detail?: string };
+      if (!response.ok || !data.authorization_url) throw new Error(data.detail || "Could not start Google authorization");
+      window.open(data.authorization_url, "_blank", "noopener,noreferrer");
+      onNotice("Google authorization opened. Approve read-only access, then return here and refresh status.");
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Could not connect YouTube."); }
+    finally { setBusy(false); }
+  };
+  const loadAnalytics = async () => {
+    setBusy(true);
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/youtube/analytics?days=28");
+      const data = await response.json() as typeof analytics & { detail?: string };
+      if (!response.ok) throw new Error(data.detail || "Analytics unavailable");
+      setAnalytics(data);
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Could not load analytics."); }
+    finally { setBusy(false); }
+  };
+  const disconnect = async () => {
+    if (!window.confirm("Remove the saved YouTube authorization from this computer?")) return;
+    setBusy(true);
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/youtube/connection", { method: "DELETE" });
+      if (!response.ok) throw new Error("Disconnect failed");
+      setConnected(false); setChannel(null); setAnalytics(null);
+      onNotice("YouTube authorization removed from this computer.");
+    } catch { onNotice("Could not remove the saved YouTube authorization."); }
+    finally { setBusy(false); }
+  };
+
+  return <section className="studio-panel">
+    <div className="studio-panel-heading"><div><h2>YouTube account</h2><p>Connect your channel to read channel details and analytics.</p></div><span className="system-badge"><span /> {connected ? "CONNECTED" : "NOT CONNECTED"}</span></div>
+    {!apiConnected ? <p className="studio-muted">Start the local API before connecting your channel.</p> : <>
+      <p className="studio-muted">This version requests read-only access only. It cannot upload, edit, or publish videos.</p>
+      {channel && <div className="studio-editorial-card"><h3>{channel.title}</h3><p>Channel ID: {channel.id}</p><p>Lifetime public totals: {channel.views.toLocaleString()} views · {channel.subscribers.toLocaleString()} subscribers · {channel.videos.toLocaleString()} videos</p></div>}
+      <div className="studio-actions">
+        {!connected && <button className="studio-generate" disabled={busy} onClick={() => void connect()}><Youtube size={15} /> Connect Google account</button>}
+        <button className="studio-voice" disabled={busy} onClick={() => void refresh()}>Refresh status</button>
+        {connected && <button className="studio-voice" disabled={busy} onClick={() => void loadAnalytics()}>Load last 28 days</button>}
+        {connected && <button className="studio-voice" disabled={busy} onClick={() => void disconnect()}>Disconnect</button>}
+      </div>
+      {analytics && <div className="studio-editorial-grid"><article className="studio-editorial-card"><strong>Last 28 days · {analytics.start_date} to {analytics.end_date}</strong><h3>{analytics.views.toLocaleString()} views</h3><p>{analytics.watch_time_hours.toLocaleString()} estimated watch hours · {analytics.subscribers_gained.toLocaleString()} subscribers gained</p></article></div>}
+      <small className="studio-muted">Setup: Google Cloud project → enable YouTube Data API v3 and YouTube Analytics API → create Desktop app OAuth credentials → add the client ID and secret to the private .env file → restart the app. Tokens are stored in the operating-system keyring.</small>
+    </>}
+  </section>;
+}
+
 function App() {
   const [active, setActive] = useState("Overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -530,7 +598,7 @@ function App() {
 
         <div className="page-content">
           {notice && <div className="notice"><AlertCircle size={16} /><span>{notice}</span><button onClick={() => setNotice("")}>Dismiss</button></div>}
-          {active === "Content Studio" ? <ContentStudio apiConnected={apiConnected} workerReady={Boolean(workerState?.registered_handlers.includes("script"))} voiceoverReady={Boolean(workerState?.registered_handlers.includes("voiceover"))} soundEffectsReady={Boolean(workerState?.registered_handlers.includes("sound_effects"))} imageGenerationReady={Boolean(workerState?.registered_handlers.includes("images"))} videoReady={Boolean(workerState?.registered_handlers.includes("video"))} editorialReady={Boolean(workerState?.registered_handlers.includes("short_script") && workerState?.registered_handlers.includes("long_script"))} videoAssemblyReady={Boolean(workerState?.registered_handlers.includes("editorial_video"))} onNotice={setNotice} /> : <>
+          {active === "Settings" ? <YouTubeSettings apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Studio" ? <ContentStudio apiConnected={apiConnected} workerReady={Boolean(workerState?.registered_handlers.includes("script"))} voiceoverReady={Boolean(workerState?.registered_handlers.includes("voiceover"))} soundEffectsReady={Boolean(workerState?.registered_handlers.includes("sound_effects"))} imageGenerationReady={Boolean(workerState?.registered_handlers.includes("images"))} videoReady={Boolean(workerState?.registered_handlers.includes("video"))} editorialReady={Boolean(workerState?.registered_handlers.includes("short_script") && workerState?.registered_handlers.includes("long_script"))} videoAssemblyReady={Boolean(workerState?.registered_handlers.includes("editorial_video"))} onNotice={setNotice} /> : <>
           <section className="welcome-row">
             <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR CHANNEL COMMAND CENTER</div><h1>Good to see you<span className="accent">.</span></h1><p className="welcome-sub">Everything happening with Auto Survival, in one place.</p></div>
             <div className="welcome-actions"><button className={`secondary-button ${paused ? "paused" : ""}`} onClick={() => void toggleAutomation()}>{paused ? <Play size={15} /> : <Pause size={15} />}{paused ? "Resume automation" : "Pause automation"}</button><button className="primary-button" onClick={() => selectNav("Content Studio")}><Plus size={17} /> Create content</button></div>
