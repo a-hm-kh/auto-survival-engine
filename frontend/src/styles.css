@@ -103,3 +103,8 @@
 .studio-editorial-card p { color:var(--muted,#a4a3b4); font-size:12px; line-height:1.7; white-space:pre-wrap; }
 .studio-editorial-card details { margin-top:10px; color:#c5b7ff; font-size:11px; }
 .studio-editorial-card li { margin:6px 0; color:var(--muted,#a4a3b4); line-height:1.5; }
+
+
+.studio-final-video { display:block; width:100%; max-height:520px; margin-top:12px; border:1px solid var(--border,#303044); border-radius:9px; background:#08080d; }
+.studio-download-link { display:inline-block; margin-top:9px; color:#b9a4ff; font-size:11px; text-decoration:none; }
+.studio-download-link:hover { text-decoration:underline; }
