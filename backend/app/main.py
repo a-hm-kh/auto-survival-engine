@@ -116,7 +116,8 @@ async def worker_status() -> dict:
         "sound_effects_configured": "sound_effects" in worker.handlers,
         "image_generation_configured": "images" in worker.handlers,
         "editorial_configured": "short_script" in worker.handlers and "long_script" in worker.handlers,
-        "editorial_voiceover_configured": "editorial_voiceover" in worker.handlers,\n        "editorial_video_configured": "editorial_video" in worker.handlers,
+        "editorial_voiceover_configured": "editorial_voiceover" in worker.handlers,
+        "editorial_video_configured": "editorial_video" in worker.handlers,
     }
 
 
