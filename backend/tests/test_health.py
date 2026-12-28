@@ -737,7 +737,7 @@ def test_editorial_slideshow_builds_vertical_or_horizontal_ffmpeg_command(tmp_pa
     command = captured["command"]
     assert "scale=1080:1920:force_original_aspect_ratio=increase" in command[command.index("-filter_complex") + 1]
     second_map = command.index("-map", command.index("-map") + 1)
-    assert command[second_map + 1] == "4:a:0"
+    assert command[second_map + 1] == "3:a:0"
     assert result["resolution"] == "1080x1920"
     assert subtitles.is_file()
     assert "You find shelter." in subtitles.read_text(encoding="utf-8-sig")
