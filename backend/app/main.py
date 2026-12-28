@@ -85,6 +85,11 @@ class StoryBibleUpdate(BaseModel):
     continuity_notes: str = Field(default="", max_length=20000)
 
 
+class SoundEffectsRequest(BaseModel):
+    voice_gain: float = Field(default=1.0, ge=0.5, le=1.25)
+    effects_gain: float = Field(default=0.18, ge=0.02, le=0.35)
+
+
 class StoryDayUpdate(BaseModel):
     title: str = Field(default="", max_length=300)
     narration: str = Field(default="", max_length=30000)
@@ -194,7 +199,7 @@ async def queue_voiceover(project_id: str, batch: int = Query(default=1, ge=1, l
 
 
 @app.post("/api/projects/{project_id}/sound-effects", status_code=202, tags=["media"])
-async def queue_sound_effects(project_id: str, batch: int = Query(default=1, ge=1, le=10)) -> dict:
+async def queue_sound_effects(project_id: str, settings: SoundEffectsRequest, batch: int = Query(default=1, ge=1, le=10)) -> dict:
     if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
         raise HTTPException(status_code=404, detail="Project not found.")
     days = fetch_story_days(project_id, batch)
@@ -209,9 +214,13 @@ async def queue_sound_effects(project_id: str, batch: int = Query(default=1, ge=
         raise HTTPException(status_code=409, detail="Generate the voiceover batch before adding sound effects.")
     if get_setting("automation_paused", "false") == "true":
         raise HTTPException(status_code=409, detail="Automation is paused.")
+    if settings.effects_gain > settings.voice_gain * 0.35:
+        raise HTTPException(status_code=422, detail="Effects must remain at least 9 dB below the narration level.")
     job = create_job("sound_effects", f"Design sound effects for batch {batch}",
-                     {"project_id": project_id, "batch_number": batch})
-    return {"job": job, "batch": batch, "effects_gain": 0.18, "voice_gain": 1.0, "ducking": True}
+                     {"project_id": project_id, "batch_number": batch,
+                      "voice_gain": settings.voice_gain, "effects_gain": settings.effects_gain})
+    return {"job": job, "batch": batch, "effects_gain": settings.effects_gain,
+            "voice_gain": settings.voice_gain, "ducking": True}
 
 
 @app.get("/api/projects/{project_id}/story-days", tags=["story"])
