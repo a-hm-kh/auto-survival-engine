@@ -1,0 +1,187 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import math
+import random
+import shutil
+import struct
+import subprocess
+import wave
+from pathlib import Path
+from typing import Any
+
+from app import database
+
+VOICE_GAIN = 1.0
+SFX_GAIN = 0.18  # Effects begin about 15 dB below narration.
+SAMPLE_RATE = 22050
+
+
+class SoundEffectsError(RuntimeError):
+    pass
+
+
+def _output_dir(project_id: str, batch_number: int) -> Path:
+    return Path.home() / "AppData" / "Local" / "AutoSurvivalEngine" / "projects" / project_id / f"batch-{batch_number:02d}" / "voice"
+
+
+def _effect_profile(narration: str) -> str:
+    text = narration.lower()
+    for keywords, profile in [
+        (("rain", "storm", "downpour", "thunder"), "rain"),
+        (("fire", "flame", "burn", "campfire"), "fire"),
+        (("water", "river", "creek", "splash", "ocean"), "water"),
+        (("footstep", "walk", "running", "boots"), "steps"),
+        (("wind", "gust", "howl", "blizzard", "snow"), "wind"),
+        (("impact", "crash", "slam", "break", "hit"), "impact"),
+        (("heartbeat", "pulse", "fear", "panic"), "heartbeat"),
+    ]:
+        if any(word in text for word in keywords):
+            return profile
+    return "wind"
+
+
+def _write_effect_track(path: Path, duration: float, profile: str, seed: int) -> None:
+    """Create a lightweight procedural ambience/effect bed; no model download or GPU required."""
+    frames = max(SAMPLE_RATE, int(duration * SAMPLE_RATE))
+    rng = random.Random(seed)
+    phase = 0.0
+    previous = 0.0
+    samples = bytearray()
+    for index in range(frames):
+        t = index / SAMPLE_RATE
+        noise = rng.uniform(-1.0, 1.0)
+        if profile in {"rain", "water", "wind"}:
+            cutoff = {"rain": 0.18, "water": 0.08, "wind": 0.035}[profile]
+            previous += cutoff * (noise - previous)
+            value = previous * (0.17 if profile == "wind" else 0.13)
+            if profile == "rain":
+                value += noise * (0.025 if rng.random() > 0.985 else 0.008)
+        elif profile == "fire":
+            previous += 0.12 * (noise - previous)
+            crackle = noise * (0.10 if rng.random() > 0.997 else 0.012)
+            value = previous * 0.08 + crackle
+        elif profile == "steps":
+            beat = max(0.0, math.sin(2 * math.pi * 1.7 * t)) ** 24
+            value = noise * 0.012 + beat * math.sin(2 * math.pi * 72 * t) * 0.12
+        elif profile == "heartbeat":
+            beat = max(0.0, math.sin(2 * math.pi * 1.25 * t)) ** 18
+            value = noise * 0.006 + beat * math.sin(2 * math.pi * 48 * t) * 0.16
+        else:  # impacts: sparse, soft low-frequency thuds under the voice
+            beat = max(0.0, math.sin(2 * math.pi * 0.22 * t)) ** 36
+            value = noise * 0.008 + beat * math.sin(2 * math.pi * 55 * t) * 0.14
+        # Fade the bed at both ends to avoid clicks.
+        fade = min(1.0, index / (SAMPLE_RATE * 0.6), (frames - index - 1) / (SAMPLE_RATE * 0.8))
+        value = max(-0.8, min(0.8, value * max(0.0, fade)))
+        samples.extend(struct.pack("<h", int(value * 32767)))
+    with wave.open(str(path), "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(SAMPLE_RATE)
+        wav.writeframes(samples)
+
+
+def _probe_duration(path: Path) -> float:
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        raise SoundEffectsError("FFprobe is missing. Install FFmpeg and add its bin folder to PATH.")
+    result = subprocess.run(
+        [ffprobe, "-v", "error", "-show_entries", "format=duration",
+         "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+        capture_output=True, text=True, check=True, timeout=30,
+    )
+    try:
+        duration = float(result.stdout.strip())
+    except ValueError as error:
+        raise SoundEffectsError(f"Could not read voiceover duration for {path.name}.") from error
+    if duration <= 0:
+        raise SoundEffectsError(f"Voiceover has invalid duration: {path.name}.")
+    return duration
+
+
+def _mix_day(voice_path: Path, output_path: Path, effects_path: Path) -> dict[str, Any]:
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise SoundEffectsError("FFmpeg is missing. Install FFmpeg and add its bin folder to PATH.")
+    duration = _probe_duration(voice_path)
+    profile = _effect_profile(voice_path.stem)
+    # The effect track is already generated from the day's narration by the caller.
+    command = [
+        ffmpeg, "-y", "-i", str(voice_path), "-i", str(effects_path),
+        "-filter_complex",
+        f"[0:a]volume={VOICE_GAIN}[voice];"
+        f"[1:a]volume={SFX_GAIN}[sfxlow];"
+        "[sfxlow][voice]sidechaincompress=threshold=0.025:ratio=8:attack=15:release=300[sfxduck];"
+        "[voice][sfxduck]amix=inputs=2:duration=first:dropout_transition=2,"
+        "alimiter=limit=0.95[out]",
+        "-map", "[out]", "-c:a", "libmp3lame", "-b:a", "160k",
+        "-t", f"{duration:.3f}", str(output_path),
+    ]
+    try:
+        subprocess.run(command, capture_output=True, text=True, check=True, timeout=max(120, int(duration * 4)))
+    except subprocess.CalledProcessError as error:
+        detail = (error.stderr or error.stdout or "Unknown FFmpeg error")[-1200:]
+        raise SoundEffectsError(f"Audio mixing failed: {detail}") from error
+    return {"duration_seconds": round(duration, 2), "voice_gain": VOICE_GAIN,
+            "effects_gain": SFX_GAIN, "ducking": True, "limiter": 0.95}
+
+
+async def generate_sound_effects_batch(job: dict[str, Any], report_progress, cancelled) -> None:
+    payload = job.get("payload", {})
+    if isinstance(payload, str):
+        payload = json.loads(payload)
+    project_id = payload.get("project_id")
+    batch_number = payload.get("batch_number")
+    if not project_id or not isinstance(batch_number, int) or not 1 <= batch_number <= 10:
+        raise SoundEffectsError("Job payload must contain project_id and batch_number (1-10).")
+
+    output_dir = _output_dir(project_id, batch_number)
+    manifest_path = output_dir / "soundscape-manifest.json"
+    voice_manifest_path = output_dir / "manifest.json"
+    if not voice_manifest_path.is_file():
+        raise SoundEffectsError("Generate the voiceover batch before adding sound effects.")
+    voice_manifest = json.loads(voice_manifest_path.read_text(encoding="utf-8"))
+    voice_files = {item["day_number"]: item["audio_file"] for item in voice_manifest.get("items", [])}
+    start = (batch_number - 1) * 10 + 1
+    days = {day["day_number"]: day for day in database.fetch_story_days(project_id, batch_number)}
+    if any(number not in days or days[number]["status"] != "approved" for number in range(start, start + 10)):
+        raise SoundEffectsError("All ten story days must remain approved before sound design.")
+
+    ffmpeg = shutil.which("ffmpeg")
+    ffprobe = shutil.which("ffprobe")
+    if not ffmpeg or not ffprobe:
+        raise SoundEffectsError("Install FFmpeg (including FFprobe) and add its bin folder to PATH.")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    previous = {}
+    if manifest_path.is_file():
+        previous = {item["day_number"]: item for item in json.loads(manifest_path.read_text(encoding="utf-8")).get("items", [])}
+    completed = []
+    for index, day_number in enumerate(range(start, start + 10)):
+        if cancelled():
+            return
+        if day_number not in voice_files:
+            raise SoundEffectsError(f"Voiceover file for day {day_number} is missing from its manifest.")
+        voice_path = output_dir / voice_files[day_number]
+        if not voice_path.is_file():
+            raise SoundEffectsError(f"Voiceover file is missing: {voice_path.name}.")
+        profile = _effect_profile(days[day_number]["narration"])
+        effects_path = output_dir / f"day-{day_number:03d}-effects.wav"
+        mixed_path = output_dir / f"day-{day_number:03d}-mixed.mp3"
+        if not effects_path.is_file():
+            duration = _probe_duration(voice_path)
+            _write_effect_track(effects_path, duration, profile, day_number * 7919 + batch_number)
+        if not mixed_path.is_file():
+            settings = await asyncio.to_thread(_mix_day, voice_path, mixed_path, effects_path)
+        else:
+            settings = previous.get(day_number, {})
+        completed.append({"day_number": day_number, "profile": profile,
+                          "voice_file": voice_path.name, "effects_file": effects_path.name,
+                          "mixed_file": mixed_path.name, **settings})
+        manifest_path.write_text(json.dumps({
+            "project_id": project_id, "batch_number": batch_number,
+            "mix_policy": "Voice is primary; effects start at 18% gain and are ducked under speech; peak limiter at -0.45 dBFS.",
+            "items": completed,
+        }, ensure_ascii=False, indent=2), encoding="utf-8")
+        report_progress(int((index + 1) / 10 * 95))
+        await asyncio.sleep(0)
