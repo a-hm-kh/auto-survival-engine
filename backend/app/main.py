@@ -6,6 +6,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from app.worker import JobWorker
+from app.providers import llm_is_configured
+from app.story_generation import generate_story_batch
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
@@ -24,7 +26,7 @@ async def lifespan(_: FastAPI):
         await worker.stop()
 
 
-worker = JobWorker()  # No handlers are registered until a real provider is configured.
+worker = JobWorker(handlers={"script": generate_story_batch} if llm_is_configured() else {})
 
 app = FastAPI(title="Auto Survival Engine API", version="0.5.0",
               description="Local API for the Auto Survival Engine desktop application.",
@@ -90,7 +92,10 @@ class StoryDayUpdate(BaseModel):
 
 @app.get("/api/worker", tags=["system"])
 async def worker_status() -> dict:
-    return worker.status()
+    return {
+        **worker.status(),
+        "story_generation_configured": "script" in worker.handlers,
+    }
 
 
 @app.get("/api/health", tags=["system"])
@@ -142,6 +147,28 @@ async def put_project_story_bible(project_id: str, bible: StoryBibleUpdate) -> d
     if saved is None:
         raise HTTPException(status_code=404, detail="Project not found.")
     return saved
+
+
+@app.post("/api/projects/{project_id}/generate-batch", status_code=202, tags=["story"])
+async def queue_story_batch(
+    project_id: str, batch: int = Query(default=1, ge=1, le=10)
+) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    if fetch_story_bible(project_id) is None:
+        raise HTTPException(status_code=409, detail="Save the Story Bible before generating.")
+    if "script" not in worker.handlers:
+        raise HTTPException(
+            status_code=503,
+            detail="Story generation is not configured. Set ASE_LLM_MODEL and ASE_LLM_BASE_URL, then restart the app.",
+        )
+    if get_setting("automation_paused", "false") == "true":
+        raise HTTPException(status_code=409, detail="Automation is paused.")
+    job = create_job(
+        "script", f"Generate story batch {batch}",
+        {"project_id": project_id, "batch_number": batch},
+    )
+    return {"job": job, "batch": batch, "days": list(range((batch - 1) * 10 + 1, batch * 10 + 1))}
 
 
 @app.get("/api/projects/{project_id}/story-days", tags=["story"])
