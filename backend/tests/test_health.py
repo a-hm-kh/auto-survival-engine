@@ -462,6 +462,7 @@ async def test_image_generation_saves_scene_assets_and_resumes(tmp_path, monkeyp
     import json
     from pathlib import Path
     from app import database, image_generation
+    from app.scene_planner import build_scene_plan
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "image-test.sqlite3")
     database.initialize_database()
     project = database.create_project("Image batch", "series")
@@ -477,7 +478,7 @@ async def test_image_generation_saves_scene_assets_and_resumes(tmp_path, monkeyp
             ["Wide establishing shot of the flooded valley"],
             status="approved",
         )
-        plan = image_generation.build_scene_plan(day)
+        plan = build_scene_plan(day)
         database.save_scene_plan(project["id"], number, plan)
     output = tmp_path / "images"
     monkeypatch.setattr(image_generation, "_output_dir", lambda project_id, batch: output)
