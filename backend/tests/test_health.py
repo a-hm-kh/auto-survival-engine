@@ -582,3 +582,67 @@ def test_video_render_queue_requires_generated_images_and_voiceover(client: Test
     response = client.post(f"/api/projects/{project['id']}/render-video?batch=1")
     assert response.status_code == 409
     assert "voiceover" in response.json()["detail"].lower()
+
+
+@pytest.mark.asyncio
+async def test_editorial_short_script_is_saved_and_word_count_is_checked(tmp_path, monkeypatch) -> None:
+    import json
+    from app import database, editorial
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "editorial-short.sqlite3")
+    database.initialize_database()
+    project = database.create_project("Short editorial", "series")
+    database.save_story_bible(project["id"], {"setting": "Frozen valley"})
+    for number in range(1, 11):
+        database.save_story_day(
+            project["id"], number, f"Day {number}",
+            f"You cross the frozen valley on day {number}, ration your water, and follow the radio signal. " * 3,
+            ["Wide cinematic frozen valley", "Close-up of radio"], status="approved",
+        )
+    narration = " ".join(["You follow the signal through the frozen valley."] * 22)
+    async def fake_chat_json(messages):
+        prompt = json.loads(messages[1]["content"])
+        assert prompt["batch"] == 1
+        return {"title": "The Signal", "narration": narration,
+                "visual_beats": [f"Visual beat {number}" for number in range(1, 7)]}
+    monkeypatch.setattr(editorial, "chat_json", fake_chat_json)
+    progress = []
+    await editorial.generate_batch_short_script(
+        {"payload": {"project_id": project["id"], "batch_number": 1}},
+        progress.append, lambda: False,
+    )
+    saved = editorial.read_editorial_script(project["id"], 1)
+    assert saved["format"] == "youtube_short"
+    assert 105 <= saved["word_count"] <= 125
+    assert saved["estimated_duration_seconds"] > 0
+    assert len(saved["visual_beats"]) == 6
+    assert progress[-1] == 95
+
+
+@pytest.mark.asyncio
+async def test_editorial_long_script_requires_all_100_approved_days(tmp_path, monkeypatch) -> None:
+    from app import database, editorial
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "editorial-long.sqlite3")
+    database.initialize_database()
+    project = database.create_project("Long editorial", "series")
+    database.save_story_day(
+        project["id"], 1, "The beginning", "You wake in the snow and find a trail.",
+        ["A snow-covered forest"], status="approved",
+    )
+    with pytest.raises(editorial.EditorialError, match="complete 100-day story"):
+        await editorial.generate_long_script(
+            {"payload": {"project_id": project["id"]}}, lambda _: None, lambda: False
+        )
+
+
+def test_editorial_short_queue_requires_approved_batch(client: TestClient, monkeypatch) -> None:
+    from app.main import worker
+    worker.handlers["short_script"] = lambda *_args: None
+    project = client.post(
+        "/api/projects", json={"title": "Editorial gate", "format": "series"}
+    ).json()
+    response = client.post(
+        f"/api/projects/{project['id']}/editorial/short-script?batch=1"
+    )
+    assert response.status_code == 409
+    assert "ten story days" in response.json()["detail"]
+    worker.handlers.pop("short_script", None)
