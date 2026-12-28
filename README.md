@@ -3,7 +3,7 @@
 A local-first desktop automation workspace for the Auto Survival YouTube channel.
 
 ## Current foundation
-- React + TypeScript dashboard in a Tauri 2 Windows desktop shell.
+- React + TypeScript dashboard and functional Content Studio in a Tauri 2 Windows desktop shell; create series projects, edit Story Bible fields, select batches, and review saved day drafts.
 - FastAPI local service and SQLite persistence for settings, projects, jobs, story bibles, and story-day drafts.
 - Persistent job lifecycle records with atomic claiming, progress updates, cancellation checks, explicit retry, and recovery of interrupted running records after restart.
 - Async background worker starts and stops with the local API; it only claims job types with registered handlers.
