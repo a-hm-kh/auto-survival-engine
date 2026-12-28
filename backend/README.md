@@ -41,3 +41,22 @@ In Content Studio, approve all ten days, generate the voiceover batch, then choo
 After all ten days in a batch are approved, use **Build shot lists** in Content Studio. The local planner creates and persists a scene breakdown for each day, aligning narration segments with the existing visual prompts. Each shot includes a stable scene ID, shot type, estimated duration, transition hint, and a suggested sound cue (rain, fire, water, footsteps, wind, impact, heartbeat, radio static, or low ambience). Plans can be retrieved from `GET /api/projects/{project_id}/scene-plans?batch=1`.
 
 This stage is a production plan only: it does not generate image files or claim that visual assets exist. Image-provider integration and FFmpeg video assembly are separate upcoming stages.
+
+
+## Image generation
+
+Image generation is an optional hosted provider integration. The backend currently supports an OpenAI Images API-compatible `/images/generations` endpoint that returns `b64_json` or a downloadable image URL. Configure the following in the private local `.env` file (copy the root `.env.example` as a starting point):
+
+```dotenv
+ASE_IMAGE_BASE_URL=https://api.openai.com/v1
+ASE_IMAGE_MODEL=your-image-model
+ASE_IMAGE_API_KEY=your-secret-key
+```
+
+Keep the model blank to disable image generation. Never commit a real API key. Provider pricing, model availability, aspect-ratio support, and response compatibility depend on the provider; image generation may incur charges. The initial adapter requests 1024×1024 images and adds the Story Bible protagonist, setting, and visual style to each prompt. Prompt text helps continuity but does not guarantee pixel-identical characters across shots; reference-image conditioning and video-specific 16:9 rendering are future improvements.
+
+Once all ten days are approved and shot lists exist, use **Generate images** in Content Studio. The worker saves each image as it finishes and updates the shot list, so retries skip existing non-empty image files. Output and the batch manifest are stored under:
+
+`%LOCALAPPDATA%\\AutoSurvivalEngine\\projects\\{project_id}\\batch-{NN}\\images`
+
+No image model runs on the laptop itself; requests are sent to the configured provider over the internet.
