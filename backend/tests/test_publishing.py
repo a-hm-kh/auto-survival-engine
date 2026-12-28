@@ -1,0 +1,87 @@
+from pathlib import Path
+
+import pytest
+
+from app import database, publishing
+
+
+@pytest.fixture
+def publishing_workspace(tmp_path, monkeypatch):
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "engine.sqlite3")
+    monkeypatch.setattr(publishing, "PROJECTS_DIR", tmp_path / "projects")
+    database.initialize_database()
+    publishing.initialize_publishing()
+    project = database.create_project("Test survival series", "series")
+    return tmp_path, project
+
+
+def _write_short_assets(root: Path, project_id: str, batch: int = 1) -> Path:
+    folder = root / "projects" / project_id / "editorial" / f"batch-{batch:02d}"
+    folder.mkdir(parents=True)
+    (folder / "batch-short.mp4").write_bytes(b"fake-mp4")
+    (folder / "short-script.json").write_text('{"title":"Test"}', encoding="utf-8")
+    (folder / "video-manifest.json").write_text('{"items":[]}', encoding="utf-8")
+    return folder / "batch-short.mp4"
+
+
+def test_create_short_draft_requires_final_assets_and_persists_metadata(publishing_workspace):
+    root, project = publishing_workspace
+    with pytest.raises(FileNotFoundError, match="final MP4"):
+        publishing.create_draft(project["id"], "short", 1, "A short title", "Description")
+
+    video = _write_short_assets(root, project["id"])
+    draft = publishing.create_draft(project["id"], "short", 1, "  A short title  ", " Description ")
+
+    assert draft["status"] == "pending_review"
+    assert draft["title"] == "A short title"
+    assert draft["description"] == "Description"
+    assert draft["content_type"] == "short"
+    assert publishing.draft_video_path(draft["id"]) == video.resolve()
+    assert publishing.list_drafts()[0]["id"] == draft["id"]
+
+
+def test_long_draft_uses_long_form_assets(publishing_workspace):
+    root, project = publishing_workspace
+    folder = root / "projects" / project["id"] / "editorial"
+    folder.mkdir(parents=True)
+    (folder / "full-film.mp4").write_bytes(b"fake-mp4")
+    (folder / "long-script.json").write_text('{"title":"Film"}', encoding="utf-8")
+    (folder / "video-manifest.json").write_text('{"items":[]}', encoding="utf-8")
+
+    draft = publishing.create_draft(project["id"], "long", None, "The full film", "")
+    assert draft["content_type"] == "long"
+    assert draft["batch_number"] is None
+    assert publishing.draft_video_path(draft["id"]) == (folder / "full-film.mp4").resolve()
+
+
+@pytest.mark.parametrize(
+    ("content_type", "batch"),
+    [("short", None), ("short", 11), ("long", 1), ("other", None)],
+)
+def test_invalid_content_type_or_batch_is_rejected(publishing_workspace, content_type, batch):
+    _, project = publishing_workspace
+    with pytest.raises(ValueError):
+        publishing.create_draft(project["id"], content_type, batch, "Title", "")
+
+
+def test_draft_review_is_one_way_and_only_allows_approval_or_rejection(publishing_workspace):
+    root, project = publishing_workspace
+    _write_short_assets(root, project["id"])
+    draft = publishing.create_draft(project["id"], "short", 1, "Title", "")
+
+    approved = publishing.set_draft_status(draft["id"], "approved_for_manual_upload")
+    assert approved["status"] == "approved_for_manual_upload"
+    assert publishing.set_draft_status(draft["id"], "rejected")["status"] == "approved_for_manual_upload"
+
+    with pytest.raises(ValueError):
+        publishing.set_draft_status(draft["id"], "uploaded")
+
+
+def test_unknown_project_and_invalid_metadata_are_rejected(publishing_workspace):
+    _, project = publishing_workspace
+    with pytest.raises(LookupError):
+        publishing.create_draft("missing", "short", 1, "Title", "")
+    with pytest.raises(ValueError):
+        publishing.create_draft(project["id"], "short", 1, " ", "")
+    with pytest.raises(ValueError):
+        publishing.create_draft(project["id"], "short", 1, "x" * 101, "")
