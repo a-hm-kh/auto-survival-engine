@@ -310,3 +310,64 @@ def test_voiceover_queue_requires_all_days_approved(client: TestClient) -> None:
     response = client.post(f"/api/projects/{project['id']}/voiceover?batch=1")
     assert response.status_code == 409
     assert "Approve all ten" in response.json()["detail"]
+
+
+
+def test_sound_effect_profile_and_wave_are_deterministic(tmp_path) -> None:
+    from app.sound_effects import _effect_profile, _write_effect_track
+    assert _effect_profile("Rain falls over the frozen road.") == "rain"
+    first, second = tmp_path / "first.wav", tmp_path / "second.wav"
+    _write_effect_track(first, 0.25, "wind", 42)
+    _write_effect_track(second, 0.25, "wind", 42)
+    assert first.read_bytes() == second.read_bytes()
+    assert first.stat().st_size > 1000
+
+
+@pytest.mark.asyncio
+async def test_sound_effects_job_creates_mixed_files_and_manifest(tmp_path, monkeypatch) -> None:
+    import json
+    from app import database, sound_effects
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "sound-effects.sqlite3")
+    monkeypatch.setattr(sound_effects, "_output_dir", lambda project_id, batch: tmp_path / "voice")
+    monkeypatch.setattr(sound_effects.shutil, "which", lambda name: "/usr/bin/" + name)
+    monkeypatch.setattr(sound_effects, "_probe_duration", lambda path: 0.25)
+    def fake_mix(voice_path, output_path, effects_path):
+        output_path.write_bytes(b"mixed-audio")
+        return {"duration_seconds": 0.25, "voice_gain": 1.0, "effects_gain": 0.18, "ducking": True}
+    monkeypatch.setattr(sound_effects, "_mix_day", fake_mix)
+    database.initialize_database()
+    project = database.create_project("Sound design", "series")
+    output = tmp_path / "voice"
+    output.mkdir()
+    items = []
+    for number in range(1, 11):
+        database.save_story_day(project["id"], number, f"Day {number}",
+            "Rain and wind move across the abandoned road. " * 4, ["Wide shot"], status="approved")
+        voice_name = f"day-{number:03d}.mp3"
+        (output / voice_name).write_bytes(b"fake voice")
+        items.append({"day_number": number, "audio_file": voice_name})
+    (output / "manifest.json").write_text(json.dumps({"items": items}), encoding="utf-8")
+    progress = []
+    await sound_effects.generate_sound_effects_batch(
+        {"payload": {"project_id": project["id"], "batch_number": 1}},
+        progress.append, lambda: False,
+    )
+    manifest = json.loads((output / "soundscape-manifest.json").read_text(encoding="utf-8"))
+    assert len(manifest["items"]) == 10
+    assert manifest["items"][0]["profile"] == "rain"
+    assert manifest["items"][0]["effects_gain"] == 0.18
+    assert (output / "day-001-mixed.mp3").read_bytes() == b"mixed-audio"
+    assert progress[-1] == 95
+
+
+def test_sound_effects_queue_requires_voiceover_and_approval(client: TestClient) -> None:
+    project = client.post("/api/projects", json={"title": "Sound gate", "format": "series"}).json()
+    for number in range(1, 11):
+        client.put(
+            f"/api/projects/{project['id']}/story-days/{number}",
+            json={"title": f"Day {number}", "narration": "Wind crosses the valley. " * 20,
+                  "visual_prompts": ["Wide shot"], "status": "review"},
+        )
+    response = client.post(f"/api/projects/{project['id']}/sound-effects?batch=1")
+    assert response.status_code == 409
+    assert "Approve all ten" in response.json()["detail"]
