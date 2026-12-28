@@ -70,7 +70,7 @@ See backend/BUILD_WINDOWS.md. Build backend/dist/ase-api.exe with PyInstaller on
 - The 10-batch story structure, editorial Short/film scripts, voiceovers, and final video assembly are implemented; actual production still requires configured providers and generated source assets.
 - Dashboard overview metrics remain placeholders; the Settings screen can now connect YouTube read-only and fetch a real 28-day analytics summary.
 - Pause prevents new jobs from being queued, retried, or claimed by the worker. It does not forcibly stop an already-running handler; handlers must check the cancellation callback.
-- Public YouTube competitor research is implemented: query-based video discovery, public video/channel statistics, title-term frequency, views-per-day estimates, and locally saved research history. YouTube upload and analytics-driven strategy learning are not implemented yet. Image generation and FFmpeg assembly require configured providers and local FFmpeg.
+- Public YouTube competitor research is implemented: query-based video discovery, public video/channel statistics, title-term frequency, views-per-day estimates, and locally saved research history. The Analytics & Learning workspace now retrieves own-channel video-level metrics, stores report snapshots, and generates cautious within-channel recommendations. YouTube upload remains unimplemented. Image generation and FFmpeg assembly require configured providers and local FFmpeg.
 - Publishing should remain manual-approval by default.
 - The app runs locally only while the computer is powered on, awake, and the desktop app is open.
 - Never commit OAuth tokens, API keys, or other credentials.
@@ -120,7 +120,7 @@ The local API now supports a read-only Google OAuth connection. It requests only
 
 OAuth tokens are stored through the operating system keyring (Windows Credential Manager on Windows), not in the project database or repository. Disconnect with `DELETE /api/youtube/connection`. The app needs internet access. Google may require OAuth verification or test-user configuration before wider distribution. Analytics are returned only after a real account connection; no demo values are presented as actual channel data.
 
-This first integration does not upload videos, research competitors, or automatically change the content strategy. Those are separate stages. YouTube Analytics can also have reporting delays and does not guarantee every metric is available for every channel/date range.
+This first integration does not upload videos or automatically change scripts. Competitor research and performance learning are separate read-only workspaces; their findings are recommendations for human review. YouTube Analytics can also have reporting delays and does not guarantee every metric is available for every channel/date range.
 
 
 ## Competitor research
@@ -138,3 +138,17 @@ Endpoints:
 - `GET /api/research/competitors?limit=10` — list saved research runs.
 
 This is public competitor research, not access to competitor YouTube Studio. Competitor retention, CTR, revenue, watch time, and subscriber gains are private and are not retrieved. Search requests consume YouTube Data API quota (the search endpoint is quota-intensive); keep research runs focused and avoid repeatedly searching the same phrases. Research is manual/on-demand and does not yet automatically alter scripts or upload strategy. The app does not upload, edit, or publish videos.
+
+
+## Analytics & Learning
+
+After connecting the channel, open **Analytics & Learning** and select 7, 28, or 90 days. The local API requests video-level YouTube Analytics metrics (views, estimated watch time, average view duration, average view percentage, likes, comments, shares, and subscribers gained), then resolves video titles through the YouTube Data API.
+
+- `GET /api/youtube/learning?days=28` returns the period summary, per-video metrics, ranked videos, learning signals, limitations, and recent snapshot history.
+- Up to 200 videos are requested per report. The newest two days are excluded to reduce incomplete reporting.
+- Up to 30 report snapshots are stored locally in SQLite. The dashboard shows the latest eight snapshot periods.
+- Recommendations compare videos against the channel's own median metrics. A low sample size is explicitly marked low confidence.
+- The system does not claim that a title, topic, or pacing caused a result. It highlights patterns to inspect; correlation is not causation.
+- Competitor data remains public-only. Public competitor view counts are not directly compared with your own channel's private watch metrics because channel size, age, and publication timing differ.
+
+This workspace does not automatically rewrite scripts, upload, or publish videos. The next step is to let you review a learning brief and deliberately choose whether to apply it to a new story batch.
