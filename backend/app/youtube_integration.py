@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+from pathlib import Path
 from typing import Any
 
 import keyring
@@ -21,7 +22,28 @@ _pending: dict[str, Flow] = {}
 _lock = threading.Lock()
 
 
+def _load_google_config() -> None:
+    candidates = [
+        Path.home() / "AppData" / "Local" / "AutoSurvivalEngine" / ".env",
+        Path(__file__).resolve().parents[2] / ".env",
+    ]
+    for path in candidates:
+        if not path.is_file():
+            continue
+        for raw_line in path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key, value = key.strip(), value.strip()
+            if value.startswith(("'", '"')) and value.endswith(("'", '"')) and len(value) >= 2:
+                value = value[1:-1]
+            if key.startswith("ASE_GOOGLE_") and key not in os.environ:
+                os.environ[key] = value
+
+
 def _client_config() -> dict[str, Any]:
+    _load_google_config()
     client_id = os.getenv("ASE_GOOGLE_CLIENT_ID", "").strip()
     client_secret = os.getenv("ASE_GOOGLE_CLIENT_SECRET", "").strip()
     if not client_id or not client_secret:
