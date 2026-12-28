@@ -93,7 +93,7 @@ def _render_day(day_number: int, scenes: list[dict[str, Any]], images_dir: Path,
         label = f"v{index}"
         filters.append(
             f"[{index}:v]scale=1080:1920:force_original_aspect_ratio=increase,"
-            f"crop=1080:1920,setsar=1,fps=30,format=yuv420p[{label}]"
+            f"crop=1080:1920,setsar=1,zoompan=z='min(zoom+0.0005,1.06)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,format=yuv420p[{label}]"
         )
         labels.append(f"[{label}]")
     filters.append("".join(labels) + f"concat=n={len(scenes)}:v=1:a=0[vout]")
