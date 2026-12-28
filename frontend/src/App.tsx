@@ -40,6 +40,144 @@ const jobs = [
   { name: "YouTube connection", detail: "Channel authorization", status: "Disconnected", dot: "muted" },
 ];
 
+
+type StudioProject = { id: string; title: string; format: string; status: string };
+type StudioDay = { day_number: number; title: string; narration: string; visual_prompts: string[]; status: string };
+type Bible = { setting: string; protagonist: string; survival_rules: string; tone_and_style: string; continuity_notes: string };
+const emptyBible: Bible = { setting: "", protagonist: "", survival_rules: "", tone_and_style: "", continuity_notes: "" };
+
+function ContentStudio({ apiConnected, workerReady, onNotice }: {
+  apiConnected: boolean; workerReady: boolean; onNotice: (message: string) => void;
+}) {
+  const [projects, setProjects] = useState<StudioProject[]>([]);
+  const [projectId, setProjectId] = useState("");
+  const [title, setTitle] = useState("100 Days to Survive");
+  const [bible, setBible] = useState<Bible>(emptyBible);
+  const [days, setDays] = useState<StudioDay[]>([]);
+  const [batch, setBatch] = useState(1);
+  const [busy, setBusy] = useState(false);
+
+  const loadProjects = async () => {
+    const response = await fetch("http://127.0.0.1:8765/api/projects");
+    if (!response.ok) throw new Error("Could not load projects");
+    const data = await response.json() as { items: StudioProject[] };
+    setProjects(data.items);
+    if (!projectId && data.items.length) setProjectId(data.items[0].id);
+  };
+
+  useEffect(() => {
+    if (!apiConnected) return;
+    void loadProjects().catch(() => onNotice("Could not load projects from the local API."));
+  }, [apiConnected]);
+
+  useEffect(() => {
+    if (!apiConnected || !projectId) {
+      setBible(emptyBible); setDays([]); return;
+    }
+    let active = true;
+    const load = async () => {
+      const base = "http://127.0.0.1:8765/api/projects/" + projectId;
+      const [bibleResponse, daysResponse] = await Promise.all([
+        fetch(base + "/story-bible"),
+        fetch(base + "/story-days?batch=" + batch),
+      ]);
+      if (bibleResponse.ok) {
+        const data = await bibleResponse.json() as Bible;
+        if (active) setBible(data);
+      } else if (bibleResponse.status === 404 && active) setBible(emptyBible);
+      if (daysResponse.ok) {
+        const data = await daysResponse.json() as { items: StudioDay[] };
+        if (active) setDays(data.items);
+      }
+    };
+    void load().catch(() => onNotice("Could not load this project's story data."));
+    return () => { active = false; };
+  }, [apiConnected, projectId, batch]);
+
+  const createProject = async () => {
+    if (!title.trim()) return;
+    setBusy(true);
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/projects", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, format: "series" }),
+      });
+      if (!response.ok) throw new Error("Project creation failed");
+      const project = await response.json() as StudioProject;
+      await fetch("http://127.0.0.1:8765/api/projects/" + project.id + "/story-bible", {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(emptyBible),
+      });
+      setProjects((current) => [project, ...current]);
+      setProjectId(project.id); setBatch(1);
+      onNotice("Project created. Fill in its Story Bible before generating a batch.");
+    } catch { onNotice("Could not create the project. Check that the local API is running."); }
+    finally { setBusy(false); }
+  };
+
+  const saveBible = async () => {
+    if (!projectId) return;
+    setBusy(true);
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/projects/" + projectId + "/story-bible", {
+        method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(bible),
+      });
+      if (!response.ok) throw new Error("Save failed");
+      onNotice("Story Bible saved locally.");
+    } catch { onNotice("Could not save the Story Bible."); }
+    finally { setBusy(false); }
+  };
+
+  const generateBatch = async () => {
+    if (!projectId) return;
+    setBusy(true);
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/projects/" + projectId + "/generate-batch?batch=" + batch, { method: "POST" });
+      const data = await response.json() as { detail?: string };
+      if (!response.ok) throw new Error(data.detail || "Could not queue generation");
+      onNotice("Batch " + batch + " queued. The worker will save each generated day as a review draft.");
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : "Could not queue story generation.");
+    } finally { setBusy(false); }
+  };
+
+  return <section className="studio-page">
+    <div className="studio-heading"><div><div className="eyebrow"><span className="eyebrow-line" /> STORY WORKSPACE</div><h1>Content Studio<span className="accent">.</span></h1><p>Build the 100-day survival story in ten recoverable batches.</p></div>
+      <div className="studio-status">{workerReady ? "AI story generator ready" : "AI provider not configured"}</div>
+    </div>
+    <div className="studio-layout">
+      <aside className="studio-panel">
+        <h2>Projects</h2>
+        <div className="studio-create"><input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="New project name" /><button disabled={!apiConnected || busy} onClick={() => void createProject()}>Create</button></div>
+        <div className="studio-project-list">
+          {projects.map((project) => <button key={project.id} className={project.id === projectId ? "studio-project selected" : "studio-project"} onClick={() => setProjectId(project.id)}><strong>{project.title}</strong><span>100-day series · {project.status}</span></button>)}
+          {!projects.length && <p className="studio-muted">No story projects yet.</p>}
+        </div>
+      </aside>
+      <div className="studio-main">
+        {!projectId ? <div className="studio-panel studio-empty"><BookOpen size={24} /><strong>Create your first story project</strong><span>It will appear here once saved.</span></div> : <>
+          <section className="studio-panel">
+            <div className="studio-panel-heading"><div><h2>Story Bible</h2><p>These rules guide every generated day.</p></div><button disabled={busy || !apiConnected} onClick={() => void saveBible()}>Save Bible</button></div>
+            {([
+              ["setting", "World and setting", "Where and when does the story happen?"],
+              ["protagonist", "Protagonist", "Appearance, clothing, abilities and limitations."],
+              ["survival_rules", "Survival rules", "Food, water, shelter, injuries, weather and inventory."],
+              ["tone_and_style", "Tone and style", "Grounded, cinematic, second-person narration."],
+              ["continuity_notes", "Continuity notes", "Facts and unresolved mysteries that must persist."],
+            ] as const).map(([key, label, placeholder]) => <label className="studio-field" key={key}><span>{label}</span><textarea value={bible[key]} placeholder={placeholder} onChange={(event) => setBible((current) => ({ ...current, [key]: event.target.value }))} rows={key === "continuity_notes" ? 3 : 2} /></label>)}
+          </section>
+          <section className="studio-panel">
+            <div className="studio-panel-heading"><div><h2>100-day production</h2><p>Each batch contains ten days. Drafts are saved individually.</p></div><button className="studio-generate" disabled={busy || !workerReady || !apiConnected} onClick={() => void generateBatch()}><Sparkles size={15} /> Generate batch {batch}</button></div>
+            <div className="batch-grid">{Array.from({ length: 10 }, (_, index) => index + 1).map((number) => <button key={number} className={batch === number ? "batch-button active" : "batch-button"} onClick={() => setBatch(number)}>Batch {number}<small>Days {(number - 1) * 10 + 1}–{number * 10}</small></button>)}</div>
+            <div className="studio-days">{days.map((day) => <article className="studio-day" key={day.day_number}><div><span>DAY {String(day.day_number).padStart(2, "0")}</span><strong>{day.title || "Untitled day"}</strong><small>{day.status} · {day.visual_prompts.length} visual prompts</small></div><p>{day.narration}</p></article>)}{!days.length && <div className="studio-muted">No saved days in this batch yet. Complete the Story Bible, save it, then generate.</div>}</div>
+          </section>
+        </>}
+      </div>
+    </div>
+  </section>;
+}
+
+
 function App() {
   const [active, setActive] = useState("Overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -137,6 +275,7 @@ function App() {
 
         <div className="page-content">
           {notice && <div className="notice"><AlertCircle size={16} /><span>{notice}</span><button onClick={() => setNotice("")}>Dismiss</button></div>}
+          {active === "Content Studio" ? <ContentStudio apiConnected={apiConnected} workerReady={Boolean(workerState?.registered_handlers.includes("script"))} onNotice={setNotice} /> : <>
           <section className="welcome-row">
             <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR CHANNEL COMMAND CENTER</div><h1>Good to see you<span className="accent">.</span></h1><p className="welcome-sub">Everything happening with Auto Survival, in one place.</p></div>
             <div className="welcome-actions"><button className={`secondary-button ${paused ? "paused" : ""}`} onClick={() => void toggleAutomation()}>{paused ? <Play size={15} /> : <Pause size={15} />}{paused ? "Resume automation" : "Pause automation"}</button><button className="primary-button" onClick={() => selectNav("Content Studio")}><Plus size={17} /> Create content</button></div>
@@ -208,6 +347,7 @@ function App() {
           </div>
 
           <footer className="footer"><div><span className="footer-mark">S</span> AUTO SURVIVAL ENGINE <span className="footer-divider">/</span> <span>LOCAL-FIRST CREATOR OS</span></div><div><span className="footer-status"><i /> UI PREVIEW</span><span>Version 0.1.0</span></div></footer>
+          </>}
         </div>
       </main>
       {sidebarOpen && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} />}
