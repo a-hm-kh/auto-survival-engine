@@ -67,10 +67,10 @@ See backend/BUILD_WINDOWS.md. Build backend/dist/ase-api.exe with PyInstaller on
 ## Current limitations
 - Story generation is implemented through a configurable OpenAI-compatible endpoint, but it remains unavailable until the user configures a local or hosted model.
 - Voiceover generation requires internet access to Microsoft's Edge TTS service; generated MP3 files are not combined into a video yet.
-- The ten-day grouping is data organization; automatic creation of ten-day Shorts and the final long-form script is not implemented.
-- Dashboard channel metrics are placeholders until YouTube OAuth and YouTube Analytics API integration.
+- The 10-batch story structure, editorial Short/film scripts, voiceovers, and final video assembly are implemented; actual production still requires configured providers and generated source assets.
+- Dashboard overview metrics remain placeholders; the Settings screen can now connect YouTube read-only and fetch a real 28-day analytics summary.
 - Pause prevents new jobs from being queued, retried, or claimed by the worker. It does not forcibly stop an already-running handler; handlers must check the cancellation callback.
-- Competitor research, image generation, FFmpeg assembly, YouTube upload, and analytics learning are not implemented.
+- Competitor research, YouTube upload, and analytics-driven strategy learning are not implemented. Image generation and FFmpeg assembly are implemented but require configured providers and local FFmpeg.
 - Publishing should remain manual-approval by default.
 - The app runs locally only while the computer is powered on, awake, and the desktop app is open.
 - Never commit OAuth tokens, API keys, or other credentials.
