@@ -175,10 +175,13 @@ async def generate_sound_effects_batch(job: dict[str, Any], report_progress, can
         if not effects_path.is_file():
             duration = _probe_duration(voice_path)
             _write_effect_track(effects_path, duration, profile, day_number * 7919 + batch_number)
-        if not mixed_path.is_file():
+        prior_settings = previous.get(day_number, {})
+        levels_match = (prior_settings.get("voice_gain") == voice_gain and
+                        prior_settings.get("effects_gain") == effects_gain)
+        if not mixed_path.is_file() or not levels_match:
             settings = await asyncio.to_thread(_mix_day, voice_path, mixed_path, effects_path, voice_gain, effects_gain)
         else:
-            settings = previous.get(day_number, {})
+            settings = prior_settings
         completed.append({"day_number": day_number, "profile": profile,
                           "voice_file": voice_path.name, "effects_file": effects_path.name,
                           "mixed_file": mixed_path.name, **settings})
