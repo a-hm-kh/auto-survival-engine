@@ -59,6 +59,8 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
   const [activeJobId, setActiveJobId] = useState("");
   const [jobState, setJobState] = useState<{ status: string; progress: number; error_message: string | null } | null>(null);
   const [refreshToken, setRefreshToken] = useState(0);
+  const [voiceGain, setVoiceGain] = useState(1.0);
+  const [effectsGain, setEffectsGain] = useState(0.18);
 
   const loadProjects = async () => {
     const response = await fetch("http://127.0.0.1:8765/api/projects");
@@ -186,14 +188,14 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
     if (!projectId) return;
     setBusy(true);
     try {
-      const response = await fetch("http://127.0.0.1:8765/api/projects/" + projectId + "/sound-effects?batch=" + batch, { method: "POST" });
+      const response = await fetch("http://127.0.0.1:8765/api/projects/" + projectId + "/sound-effects?batch=" + batch, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ voice_gain: voiceGain, effects_gain: effectsGain }) });
       const data = await response.json() as { detail?: string; job?: { id: string; status: string; progress: number; error_message: string | null } };
       if (!response.ok) throw new Error(data.detail || "Could not queue sound design");
       if (data.job) {
         setActiveJobId(data.job.id);
         setJobState({ status: data.job.status, progress: data.job.progress, error_message: data.job.error_message });
       }
-      onNotice("Sound design queued. Voice stays at 100%; effects start at 18% and are ducked under speech.");
+      onNotice("Sound design queued with your selected layer levels. Effects are automatically ducked under speech.");
     } catch (error) { onNotice(error instanceof Error ? error.message : "Could not queue sound effects."); }
     finally { setBusy(false); }
   };
@@ -243,6 +245,11 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
           <section className="studio-panel">
             <div className="studio-panel-heading"><div><h2>100-day production</h2><p>Each batch contains ten days. Drafts are saved individually.</p></div><div className="studio-actions"><button className="studio-generate" disabled={busy || !workerReady || !apiConnected} onClick={() => void generateBatch()}><Sparkles size={15} /> Generate batch {batch}</button><button className="studio-voice" disabled={busy || !voiceoverReady || days.length !== 10 || days.some((day) => day.status !== "approved")} onClick={() => void generateVoiceover()}>Create voiceover</button><button className="studio-voice" disabled={busy || !soundEffectsReady || !voiceoverReady || days.length !== 10 || days.some((day) => day.status !== "approved")} onClick={() => void generateSoundEffects()}>Add sound effects</button></div></div>
             <div className="batch-grid">{Array.from({ length: 10 }, (_, index) => index + 1).map((number) => <button key={number} className={batch === number ? "batch-button active" : "batch-button"} onClick={() => setBatch(number)}>Batch {number}<small>Days {(number - 1) * 10 + 1}–{number * 10}</small></button>)}</div>
+            <div className="studio-audio-controls">
+              <div><label htmlFor="voice-gain">Narration level <strong>{Math.round(voiceGain * 100)}%</strong></label><input id="voice-gain" type="range" min="0.5" max="1.25" step="0.05" value={voiceGain} onChange={(event) => { const value = Number(event.target.value); setVoiceGain(value); setEffectsGain((current) => Math.min(current, Math.round(value * 0.35 * 100) / 100)); }} /></div>
+              <div><label htmlFor="effects-gain">Sound effects level <strong>{Math.round(effectsGain * 100)}%</strong></label><input id="effects-gain" type="range" min="0.02" max={Math.max(0.02, Math.min(0.35, voiceGain * 0.35))} step="0.01" value={Math.min(effectsGain, voiceGain * 0.35)} onChange={(event) => setEffectsGain(Number(event.target.value))} /></div>
+              <small>Safety mix: effects cannot exceed 35% of narration gain and are ducked automatically while speech is detected.</small>
+            </div>
             {jobState && <div className="studio-job"><div><strong>Generation job</strong><span>{jobState.status} · {jobState.progress}%</span></div><div className="studio-job-track"><i style={{ width: jobState.progress + "%" }} /></div>{jobState.error_message && <small>{jobState.error_message}</small>}</div>}
             <div className="studio-days">{days.map((day) => <article className="studio-day" key={day.day_number}><div><span>DAY {String(day.day_number).padStart(2, "0")}</span><strong>{day.title || "Untitled day"}</strong><small>{day.status} · {day.visual_prompts.length} visual prompts</small><button className="studio-review" disabled={busy} onClick={() => void setDayStatus(day, day.status === "approved" ? "review" : "approved")}>{day.status === "approved" ? "Undo approval" : "Approve"}</button></div><p>{day.narration}</p></article>)}{!days.length && <div className="studio-muted">No saved days in this batch yet. Complete the Story Bible, save it, then generate.</div>}</div>
           </section>
