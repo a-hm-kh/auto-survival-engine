@@ -259,3 +259,54 @@ async def test_story_generator_resumes_only_missing_days(tmp_path, monkeypatch) 
     )
     assert requested_days == list(range(2, 11))
     assert len(database.fetch_story_days(project["id"], batch_number=1)) == 10
+
+
+@pytest.mark.asyncio
+async def test_voiceover_generates_audio_only_for_approved_batch(tmp_path, monkeypatch) -> None:
+    from app import database, voiceover
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "voiceover.sqlite3")
+    monkeypatch.setattr(voiceover, "_output_dir", lambda project_id, batch: tmp_path / "voice")
+    database.initialize_database()
+    project = database.create_project("Voice test", "series")
+    for number in range(1, 11):
+        database.save_story_day(
+            project["id"], number, f"Day {number}",
+            "You move carefully through the cold and protect your supplies. " * 4,
+            ["Wide shot", "Close-up"], status="approved",
+        )
+
+    class FakeCommunicate:
+        def __init__(self, text, voice, rate, pitch):
+            assert voice == "en-US-GuyNeural"
+            self.text = text
+
+        async def save(self, path):
+            from pathlib import Path
+            Path(path).write_bytes(b"fake-mp3")
+
+    monkeypatch.setattr(voiceover.edge_tts, "Communicate", FakeCommunicate)
+    progress = []
+    await voiceover.generate_voiceover_batch(
+        {"payload": {"project_id": project["id"], "batch_number": 1}},
+        progress.append,
+        lambda: False,
+    )
+    output = tmp_path / "voice"
+    assert (output / "day-001.mp3").read_bytes() == b"fake-mp3"
+    import json
+    manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+    assert len(manifest["items"]) == 10
+    assert progress[-1] == 95
+
+
+def test_voiceover_queue_requires_all_days_approved(client: TestClient) -> None:
+    project = client.post("/api/projects", json={"title": "Voice gate", "format": "series"}).json()
+    for number in range(1, 11):
+        client.put(
+            f"/api/projects/{project['id']}/story-days/{number}",
+            json={"title": f"Day {number}", "narration": "Narration " * 20,
+                  "visual_prompts": ["Prompt one", "Prompt two"], "status": "review"},
+        )
+    response = client.post(f"/api/projects/{project['id']}/voiceover?batch=1")
+    assert response.status_code == 409
+    assert "Approve all ten" in response.json()["detail"]
