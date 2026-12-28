@@ -393,3 +393,65 @@ def test_sound_effects_api_rejects_levels_that_can_overpower_voice(client, tmp_p
     )
     assert response.status_code == 422
     assert "9 dB below" in response.json()["detail"]
+
+
+
+def test_scene_planner_aligns_narration_visuals_and_sound_cues(tmp_path, monkeypatch) -> None:
+    from app import database
+    from app.scene_planner import build_scene_plan
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "scene-plan.sqlite3")
+    database.initialize_database()
+    project = database.create_project("Shot list", "series")
+    day = database.save_story_day(
+        project["id"], 1, "Storm warning",
+        "Rain begins to hammer the shelter. You hear thunder beyond the ridge. "
+        "Your boots splash through the flooded doorway.",
+        ["Wide establishing shot of a storm over the ridge",
+         "Close-up of rain hitting the shelter roof",
+         "POV shot of boots splashing through floodwater"],
+        status="approved",
+    )
+    plan = build_scene_plan(day)
+    assert plan["scene_count"] == 3
+    assert plan["scenes"][0]["shot_type"] == "wide"
+    assert plan["scenes"][0]["sound_cue"] == "rain"
+    assert plan["scenes"][1]["shot_type"] == "close-up"
+    assert plan["scenes"][2]["sound_cue"] == "steps"
+    assert all(scene["duration_seconds"] >= 3 for scene in plan["scenes"])
+    saved = database.save_scene_plan(project["id"], 1, plan)
+    assert saved["scene_count"] == 3
+    assert database.fetch_scene_plans(project["id"])[0]["scenes"][1]["visual_prompt"].startswith("Close-up")
+
+
+def test_scene_plan_batch_api_requires_approved_days_and_persists(client: TestClient) -> None:
+    project = client.post("/api/projects", json={"title": "Shot plan API", "format": "series"}).json()
+    for number in range(1, 11):
+        client.put(
+            f"/api/projects/{project['id']}/story-days/{number}",
+            json={"title": f"Day {number}",
+                  "narration": "Rain begins to fall. You move toward the shelter.",
+                  "visual_prompts": ["Wide shot of the storm", "Close-up of wet boots"],
+                  "status": "approved"},
+        )
+    response = client.post(f"/api/projects/{project['id']}/scene-plans?batch=1")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["days_planned"] == 10
+    assert data["scene_count"] == 20
+    saved = client.get(f"/api/projects/{project['id']}/scene-plans?batch=1")
+    assert saved.status_code == 200
+    assert saved.json()["total_days"] == 10
+    assert saved.json()["items"][0]["scenes"][0]["sound_cue"] == "rain"
+
+
+def test_scene_plan_rejects_unapproved_days(client: TestClient) -> None:
+    project = client.post("/api/projects", json={"title": "Review gate", "format": "series"}).json()
+    for number in range(1, 11):
+        client.put(
+            f"/api/projects/{project['id']}/story-days/{number}",
+            json={"title": f"Day {number}", "narration": "You wait in the rain.",
+                  "visual_prompts": ["Wide storm shot"], "status": "review"},
+        )
+    response = client.post(f"/api/projects/{project['id']}/scene-plans?batch=1")
+    assert response.status_code == 409
+    assert "Approve all ten" in response.json()["detail"]
