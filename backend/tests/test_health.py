@@ -176,3 +176,86 @@ async def test_worker_records_handler_errors_as_failed(tmp_path, monkeypatch) ->
     saved = database.fetch_jobs()[0]
     assert saved["status"] == "failed"
     assert "Provider is not configured" in saved["error_message"]
+
+
+@pytest.mark.asyncio
+async def test_story_generator_saves_each_day_incrementally(tmp_path, monkeypatch) -> None:
+    from app import database, story_generation
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "story-generator.sqlite3")
+    database.initialize_database()
+    project = database.create_project("Survival 100", "series")
+    database.save_story_bible(project["id"], {
+        "setting": "Remote winter forest",
+        "protagonist": "One lone adult survivor",
+        "survival_rules": "Track food, water, warmth and injuries",
+        "tone_and_style": "Grounded cinematic second person",
+        "continuity_notes": "A distant radio signal repeats nightly.",
+    })
+
+    async def fake_chat_json(messages):
+        import json
+        prompt = json.loads(messages[1]["content"])
+        requested = prompt["days_to_generate"]
+        return {
+            "days": [
+                {
+                    "day_number": number,
+                    "title": f"Day {number}",
+                    "narration": ("You follow the frozen creek and ration your food carefully. " * 5),
+                    "visual_prompts": ["Wide cinematic forest shot", "Close-up of frosted supplies"],
+                }
+                for number in requested
+            ],
+            "continuity_update": "The radio signal grows clearer.",
+        }
+
+    monkeypatch.setattr(story_generation, "chat_json", fake_chat_json)
+    progress = []
+    await story_generation.generate_story_batch(
+        {"payload": {"project_id": project["id"], "batch_number": 1}},
+        progress.append,
+        lambda: False,
+    )
+    saved = database.fetch_story_days(project["id"], batch_number=1)
+    assert len(saved) == 10
+    assert saved[0]["status"] == "review"
+    assert saved[-1]["day_number"] == 10
+    assert progress[-1] == 95
+    bible = database.fetch_story_bible(project["id"])
+    assert "radio signal grows clearer" in bible["continuity_notes"]
+
+
+@pytest.mark.asyncio
+async def test_story_generator_resumes_only_missing_days(tmp_path, monkeypatch) -> None:
+    from app import database, story_generation
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "story-resume.sqlite3")
+    database.initialize_database()
+    project = database.create_project("Survival resume", "series")
+    database.save_story_bible(project["id"], {"setting": "Forest"})
+    database.save_story_day(project["id"], 1, "Existing day", "Existing narration", ["Prompt"])
+    requested_days = []
+
+    async def fake_chat_json(messages):
+        import json
+        prompt = json.loads(messages[1]["content"])
+        requested_days.extend(prompt["days_to_generate"])
+        return {
+            "days": [
+                {
+                    "day_number": number,
+                    "title": f"Day {number}",
+                    "narration": ("You make a careful decision and conserve your supplies. " * 5),
+                    "visual_prompts": ["Wide shot", "Close-up"],
+                }
+                for number in prompt["days_to_generate"]
+            ]
+        }
+
+    monkeypatch.setattr(story_generation, "chat_json", fake_chat_json)
+    await story_generation.generate_story_batch(
+        {"payload": {"project_id": project["id"], "batch_number": 1}},
+        lambda _: None,
+        lambda: False,
+    )
+    assert requested_days == list(range(2, 11))
+    assert len(database.fetch_story_days(project["id"], batch_number=1)) == 10
