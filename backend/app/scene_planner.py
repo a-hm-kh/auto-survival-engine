@@ -5,7 +5,7 @@ from typing import Any
 
 
 def _sentences(text: str) -> list[str]:
-    parts = [part.strip() for part in re.split(r"(?<=[.!?])\\s+", text.strip()) if part.strip()]
+    parts = [part.strip() for part in re.split(r"(?<=[.!?])\s+", text.strip()) if part.strip()]
     return parts or ([text.strip()] if text.strip() else [])
 
 
@@ -17,7 +17,7 @@ def _shot_type(prompt: str) -> str:
         return "wide"
     if any(word in value for word in ("overhead", "top-down", "bird's-eye")):
         return "overhead"
-    if any(word in value for word in (" pov", "first-person", "point of view")):
+    if re.search(r"\\bpov\\b", value) or any(word in value for word in ("first-person", "point of view")):
         return "POV"
     return "medium"
 
@@ -27,8 +27,8 @@ def _sound_cue(text: str) -> str:
     for words, cue in [
         (("thunder", "storm", "rain", "downpour"), "rain"),
         (("fire", "flame", "burn", "smoke", "campfire"), "fire"),
-        (("river", "water", "creek", "ocean", "splash"), "water"),
         (("footstep", "walk", "boots", "run", "running"), "steps"),
+        (("river", "water", "creek", "ocean", "splash"), "water"),
         (("wind", "gust", "blizzard", "snow", "howl"), "wind"),
         (("crash", "impact", "slam", "break", "shatter"), "impact"),
         (("heartbeat", "panic", "fear", "pulse"), "heartbeat"),
