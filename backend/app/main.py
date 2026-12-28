@@ -11,6 +11,7 @@ from app.story_generation import generate_story_batch
 from app.voiceover import generate_voiceover_batch
 from app.sound_effects import generate_sound_effects_batch
 from app.scene_planner import build_scene_plan
+from app.image_generation import generate_images_batch, image_is_configured
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
@@ -29,7 +30,7 @@ async def lifespan(_: FastAPI):
         await worker.stop()
 
 
-worker = JobWorker(handlers={**({"script": generate_story_batch} if llm_is_configured() else {}), "voiceover": generate_voiceover_batch, "sound_effects": generate_sound_effects_batch})
+worker = JobWorker(handlers={**({"script": generate_story_batch} if llm_is_configured() else {}), **({"images": generate_images_batch} if image_is_configured() else {}), "voiceover": generate_voiceover_batch, "sound_effects": generate_sound_effects_batch})
 
 app = FastAPI(title="Auto Survival Engine API", version="0.5.0",
               description="Local API for the Auto Survival Engine desktop application.",
@@ -104,7 +105,7 @@ async def worker_status() -> dict:
         **worker.status(),
         "story_generation_configured": "script" in worker.handlers,
         "voiceover_configured": "voiceover" in worker.handlers,
-        "sound_effects_configured": "sound_effects" in worker.handlers,
+        "sound_effects_configured": "sound_effects" in worker.handlers,\n        "image_generation_configured": "images" in worker.handlers,
     }
 
 
@@ -264,6 +265,35 @@ async def list_scene_plans(
     items = fetch_scene_plans(project_id, batch)
     return {"items": items, "total_days": len(items),
             "scene_count": sum(item["scene_count"] for item in items)}
+
+
+@app.post("/api/projects/{project_id}/images", status_code=202, tags=["media"])
+async def queue_batch_images(
+    project_id: str, batch: int = Query(default=1, ge=1, le=10)
+) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    if "images" not in worker.handlers:
+        raise HTTPException(
+            status_code=503,
+            detail="Image generation is not configured. Set ASE_IMAGE_MODEL and ASE_IMAGE_API_KEY in the local .env file, then restart the app.",
+        )
+    days = fetch_story_days(project_id, batch)
+    expected = list(range((batch - 1) * 10 + 1, batch * 10 + 1))
+    by_number = {day["day_number"]: day for day in days}
+    if any(number not in by_number for number in expected):
+        raise HTTPException(status_code=409, detail="Generate all ten story days before image generation.")
+    if any(by_number[number]["status"] != "approved" for number in expected):
+        raise HTTPException(status_code=409, detail="Approve all ten story days before image generation.")
+    plans = fetch_scene_plans(project_id, batch)
+    if len(plans) != 10 or any(not plan.get("scenes") for plan in plans):
+        raise HTTPException(status_code=409, detail="Build shot lists for all ten days before image generation.")
+    if get_setting("automation_paused", "false") == "true":
+        raise HTTPException(status_code=409, detail="Automation is paused.")
+    job = create_job("images", f"Generate images for batch {batch}",
+                     {"project_id": project_id, "batch_number": batch})
+    return {"job": job, "batch": batch, "scene_count": sum(plan["scene_count"] for plan in plans),
+            "output": "Local AutoSurvivalEngine project folder"}
 
 
 @app.get("/api/projects/{project_id}/story-days", tags=["story"])
