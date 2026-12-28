@@ -105,8 +105,6 @@ def _mix_day(voice_path: Path, output_path: Path, effects_path: Path) -> dict[st
     if not ffmpeg:
         raise SoundEffectsError("FFmpeg is missing. Install FFmpeg and add its bin folder to PATH.")
     duration = _probe_duration(voice_path)
-    profile = _effect_profile(voice_path.stem)
-    # The effect track is already generated from the day's narration by the caller.
     command = [
         ffmpeg, "-y", "-i", str(voice_path), "-i", str(effects_path),
         "-filter_complex",
