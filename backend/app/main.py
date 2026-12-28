@@ -22,6 +22,7 @@ from app.editorial_voiceover import generate_editorial_voiceover, editorial_voic
 from app.editorial_video import render_editorial_video
 from app import youtube_integration
 from app.competitor_research import research_competitors
+from app.analytics_learning import performance_report
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
@@ -714,6 +715,18 @@ async def youtube_analytics(days: int = Query(default=28, ge=7, le=90)) -> dict:
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"YouTube Analytics request failed: {exc}") from exc
 
+
+
+@app.get("/api/youtube/learning", tags=["youtube"])
+async def youtube_learning(days: int = Query(default=28, ge=7, le=90)) -> dict:
+    try:
+        return performance_report(days)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"YouTube performance analysis failed: {exc}") from exc
 
 
 @app.post("/api/research/competitors", tags=["research"])
