@@ -43,6 +43,7 @@ const jobs = [
 
 type StudioProject = { id: string; title: string; format: string; status: string };
 type StudioDay = { day_number: number; title: string; narration: string; visual_prompts: string[]; status: string };
+type ScenePlan = { day_number: number; title: string; scene_count: number; estimated_duration_seconds: number; scenes: Array<{ scene_id: string; scene_number: number; shot_type: string; narration_segment: string; visual_prompt: string; duration_seconds: number; sound_cue: string; transition: string; asset_status: string }> };
 type Bible = { setting: string; protagonist: string; survival_rules: string; tone_and_style: string; continuity_notes: string };
 const emptyBible: Bible = { setting: "", protagonist: "", survival_rules: "", tone_and_style: "", continuity_notes: "" };
 
@@ -61,6 +62,7 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
   const [refreshToken, setRefreshToken] = useState(0);
   const [voiceGain, setVoiceGain] = useState(1.0);
   const [effectsGain, setEffectsGain] = useState(0.18);
+  const [scenePlans, setScenePlans] = useState<ScenePlan[]>([]);
 
   const loadProjects = async () => {
     const response = await fetch("http://127.0.0.1:8765/api/projects");
@@ -82,9 +84,10 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
     let active = true;
     const load = async () => {
       const base = "http://127.0.0.1:8765/api/projects/" + projectId;
-      const [bibleResponse, daysResponse] = await Promise.all([
+      const [bibleResponse, daysResponse, plansResponse] = await Promise.all([
         fetch(base + "/story-bible"),
         fetch(base + "/story-days?batch=" + batch),
+        fetch(base + "/scene-plans?batch=" + batch),
       ]);
       if (bibleResponse.ok) {
         const data = await bibleResponse.json() as Bible;
@@ -93,6 +96,10 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
       if (daysResponse.ok) {
         const data = await daysResponse.json() as { items: StudioDay[] };
         if (active) setDays(data.items);
+      }
+      if (plansResponse.ok) {
+        const data = await plansResponse.json() as { items: ScenePlan[] };
+        if (active) setScenePlans(data.items);
       }
     };
     void load().catch(() => onNotice("Could not load this project's story data."));
@@ -200,6 +207,20 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
     finally { setBusy(false); }
   };
 
+
+  const buildShotLists = async () => {
+    if (!projectId) return;
+    setBusy(true);
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/projects/" + projectId + "/scene-plans?batch=" + batch, { method: "POST" });
+      const data = await response.json() as { detail?: string; days_planned?: number; scene_count?: number; estimated_duration_seconds?: number; plans?: ScenePlan[] };
+      if (!response.ok) throw new Error(data.detail || "Could not build shot lists");
+      setScenePlans(data.plans || []);
+      onNotice("Shot lists saved: " + data.days_planned + " days, " + data.scene_count + " scenes. Visual assets are still pending.");
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Could not build shot lists."); }
+    finally { setBusy(false); }
+  };
+
   const generateBatch = async () => {
     if (!projectId) return;
     setBusy(true);
@@ -243,8 +264,9 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
             ] as const).map(([key, label, placeholder]) => <label className="studio-field" key={key}><span>{label}</span><textarea value={bible[key]} placeholder={placeholder} onChange={(event) => setBible((current) => ({ ...current, [key]: event.target.value }))} rows={key === "continuity_notes" ? 3 : 2} /></label>)}
           </section>
           <section className="studio-panel">
-            <div className="studio-panel-heading"><div><h2>100-day production</h2><p>Each batch contains ten days. Drafts are saved individually.</p></div><div className="studio-actions"><button className="studio-generate" disabled={busy || !workerReady || !apiConnected} onClick={() => void generateBatch()}><Sparkles size={15} /> Generate batch {batch}</button><button className="studio-voice" disabled={busy || !voiceoverReady || days.length !== 10 || days.some((day) => day.status !== "approved")} onClick={() => void generateVoiceover()}>Create voiceover</button><button className="studio-voice" disabled={busy || !soundEffectsReady || !voiceoverReady || days.length !== 10 || days.some((day) => day.status !== "approved")} onClick={() => void generateSoundEffects()}>Add sound effects</button></div></div>
+            <div className="studio-panel-heading"><div><h2>100-day production</h2><p>Each batch contains ten days. Drafts are saved individually.</p></div><div className="studio-actions"><button className="studio-generate" disabled={busy || !workerReady || !apiConnected} onClick={() => void generateBatch()}><Sparkles size={15} /> Generate batch {batch}</button><button className="studio-voice" disabled={busy || !voiceoverReady || days.length !== 10 || days.some((day) => day.status !== "approved")} onClick={() => void generateVoiceover()}>Create voiceover</button><button className="studio-voice" disabled={busy || !soundEffectsReady || !voiceoverReady || days.length !== 10 || days.some((day) => day.status !== "approved")} onClick={() => void generateSoundEffects()}>Add sound effects</button><button className="studio-voice" disabled={busy || !apiConnected || days.length !== 10 || days.some((day) => day.status !== "approved") || days.some((day) => !day.visual_prompts.length)} onClick={() => void buildShotLists()}>Build shot lists</button></div></div>
             <div className="batch-grid">{Array.from({ length: 10 }, (_, index) => index + 1).map((number) => <button key={number} className={batch === number ? "batch-button active" : "batch-button"} onClick={() => setBatch(number)}>Batch {number}<small>Days {(number - 1) * 10 + 1}–{number * 10}</small></button>)}</div>
+            {scenePlans.length > 0 && <div className="studio-scene-plans"><div className="studio-scene-heading"><strong>Shot lists · Batch {batch}</strong><span>{scenePlans.reduce((sum, plan) => sum + plan.scene_count, 0)} scenes planned</span></div>{scenePlans.map((plan) => <details key={plan.day_number}><summary>Day {String(plan.day_number).padStart(2, "0")} · {plan.title} <small>{plan.scene_count} shots · {Math.round(plan.estimated_duration_seconds)} sec</small></summary><div className="studio-scene-list">{plan.scenes.map((scene) => <article key={scene.scene_id}><div><b>Shot {scene.scene_number} · {scene.shot_type}</b><small>{scene.duration_seconds}s · {scene.sound_cue} · {scene.transition}</small></div><p>{scene.visual_prompt}</p><p className="studio-scene-narration">{scene.narration_segment}</p></article>)}</div></details>)}</div>}
             <div className="studio-audio-controls">
               <div><label htmlFor="voice-gain">Narration level <strong>{Math.round(voiceGain * 100)}%</strong></label><input id="voice-gain" type="range" min="0.5" max="1.25" step="0.05" value={voiceGain} onChange={(event) => { const value = Number(event.target.value); setVoiceGain(value); setEffectsGain((current) => Math.min(current, Math.round(value * 0.35 * 100) / 100)); }} /></div>
               <div><label htmlFor="effects-gain">Sound effects level <strong>{Math.round(effectsGain * 100)}%</strong></label><input id="effects-gain" type="range" min="0.02" max={Math.max(0.02, Math.min(0.35, voiceGain * 0.35))} step="0.01" value={Math.min(effectsGain, voiceGain * 0.35)} onChange={(event) => setEffectsGain(Number(event.target.value))} /></div>
