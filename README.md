@@ -6,8 +6,9 @@ A local-first desktop automation workspace for the Auto Survival YouTube channel
 - React + TypeScript dashboard and functional Content Studio in a Tauri 2 Windows desktop shell; create series projects, edit Story Bible fields, select batches, and review saved day drafts.
 - FastAPI local service and SQLite persistence for settings, projects, jobs, story bibles, and story-day drafts.
 - Persistent job lifecycle records with atomic claiming, progress updates, cancellation checks, explicit retry, and recovery of interrupted running records after restart.
-- Async background worker starts and stops with the local API; it only claims job types with registered handlers.
-- First real production handler: continuity-aware English story generation for a selected ten-day batch, saving each completed day immediately for recovery.
+- Async background worker starts and stops with the local API; story generation and voiceover handlers are registered.
+- Story handler: continuity-aware English story generation for a selected ten-day batch, saving each completed day immediately for recovery.
+- Voiceover handler: generates one English MP3 per approved day using Edge TTS, with an incremental manifest for recovery.
 - Story Bible fields for setting, protagonist, survival rules, tone/style, and continuity notes.
 - 100-day story storage, automatically grouped into ten batches of ten days; each day stores narration, visual prompts, and review status.
 - GitHub Actions workflow for backend tests and frontend build.
@@ -30,6 +31,7 @@ Frontend (from frontend/):
 - `GET /api/health` — service health and version.
 - `GET /api/worker` — worker process state, registered handler names, and story-generation readiness.
 - `POST /api/projects/{project_id}/generate-batch?batch=1` — queue one ten-day story batch (1–10), after a Story Bible and model configuration exist.
+- `POST /api/projects/{project_id}/voiceover?batch=1` — queue ten MP3 voiceovers after all ten days in the batch are approved.
 - `GET /api/dashboard` — local project/job counts; YouTube metrics require OAuth integration.
 - `GET/POST /api/automation/pause` — read and persist the pause preference.
 - `GET/POST /api/projects` — list and create projects (`short`, `long`, `series`).
@@ -41,7 +43,7 @@ Frontend (from frontend/):
 - `POST /api/jobs/{job_id}/cancel` — mark queued or active records cancelled.
 - `POST /api/jobs/{job_id}/retry` — reset failed/cancelled records to queued.
 
-Job kinds are currently `research`, `script`, `images`, `voiceover`, `video`, and `publish`. The worker framework is active, but no handlers are registered yet, so queued jobs remain queued rather than being falsely marked complete. A handler must be explicitly connected before its job kind can execute. Handler failures are recorded as failed and require an explicit retry. A running record found on startup is returned to queued with a recovery note; this is record recovery, not proof that interrupted work can resume from its last internal step.
+Job kinds are currently `research`, `script`, `images`, `voiceover`, `video`, and `publish`. The worker currently has story-generation and voiceover handlers. Research, image generation, video assembly, and publishing job kinds remain unhandled and will stay queued rather than being falsely marked complete. Handler failures are recorded as failed and require an explicit retry. A running record found on startup is returned to queued with a recovery note; this is record recovery, not proof that interrupted work can resume from its last internal step.
 
 ## Configure story generation
 
@@ -53,17 +55,22 @@ The app supports local Ollama or any OpenAI-compatible chat-completions endpoint
 4. For a hosted provider, set `ASE_LLM_BASE_URL`, `ASE_LLM_MODEL`, and `ASE_LLM_API_KEY` in that private file.
 5. Restart the desktop app. `/api/worker` should report `story_generation_configured: true`.
 
-The generator requests structured JSON, validates all requested day numbers and required fields, then saves each day with review status. If generation stops partway through, retrying the same batch requests only missing days. The model's continuity update is appended to the Story Bible. Model quality, speed, and cost depend on the model/provider you select; a local model uses your own computer and may be slow on CPU-only hardware.
+The story generator requests structured JSON, validates all requested day numbers and required fields, then saves each day with review status. If generation stops partway through, retrying the same batch requests only missing days. The model's continuity update is appended to the Story Bible. Model quality, speed, and cost depend on the model/provider you select; a local model uses your own computer and may be slow on CPU-only hardware.
+
+## Voiceover production
+
+Review the ten generated days in Content Studio and approve each one. The voiceover action is enabled only when all ten days are approved. The worker uses Edge TTS with the `en-US-GuyNeural` voice and creates one MP3 per day plus a `manifest.json` under `%LOCALAPPDATA%\\AutoSurvivalEngine\\projects\\{project_id}\\batch-{NN}\\voice`. Edge TTS uses Microsoft's online speech service; it is not offline TTS. Generated audio is stored locally. If a voice request fails partway through, retrying skips already-created MP3 files.
 
 ## Windows installer
 See backend/BUILD_WINDOWS.md. Build backend/dist/ase-api.exe with PyInstaller on Windows before running the Tauri installer build. A Windows installer build has not been verified.
 
 ## Current limitations
 - Story generation is implemented through a configurable OpenAI-compatible endpoint, but it remains unavailable until the user configures a local or hosted model.
+- Voiceover generation requires internet access to Microsoft's Edge TTS service; generated MP3 files are not combined into a video yet.
 - The ten-day grouping is data organization; automatic creation of ten-day Shorts and the final long-form script is not implemented.
 - Dashboard channel metrics are placeholders until YouTube OAuth and YouTube Analytics API integration.
 - Pause prevents new jobs from being queued, retried, or claimed by the worker. It does not forcibly stop an already-running handler; handlers must check the cancellation callback.
-- Competitor research, image generation, voiceover, FFmpeg assembly, YouTube upload, and analytics learning are not implemented.
+- Competitor research, image generation, FFmpeg assembly, YouTube upload, and analytics learning are not implemented.
 - Publishing should remain manual-approval by default.
 - The app runs locally only while the computer is powered on, awake, and the desktop app is open.
 - Never commit OAuth tokens, API keys, or other credentials.
