@@ -5,6 +5,7 @@ import json
 import os
 import urllib.error
 import urllib.request
+from pathlib import Path
 from typing import Any
 
 
@@ -16,15 +17,38 @@ class LLMRequestError(RuntimeError):
     pass
 
 
+def load_llm_config() -> None:
+    """Load per-user config first, then repository .env; process env always wins."""
+    candidates = [
+        Path.home() / "AppData" / "Local" / "AutoSurvivalEngine" / ".env",
+        Path(__file__).resolve().parents[2] / ".env",
+    ]
+    for path in candidates:
+        if not path.is_file():
+            continue
+        for raw_line in path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key, value = key.strip(), value.strip()
+            if value.startswith(("'", '"')) and value.endswith(("'", '"')) and len(value) >= 2:
+                value = value[1:-1]
+            if key.startswith("ASE_LLM_") and key not in os.environ:
+                os.environ[key] = value
+
+
 def llm_is_configured() -> bool:
+    load_llm_config()
     return bool(os.getenv("ASE_LLM_MODEL", "").strip())
 
 
 def _chat_sync(messages: list[dict[str, str]]) -> str:
+    load_llm_config()
     model = os.getenv("ASE_LLM_MODEL", "").strip()
     if not model:
         raise LLMConfigurationError(
-            "No model configured. Set ASE_LLM_MODEL and ASE_LLM_BASE_URL; see .env.example."
+            "No model configured. Add ASE_LLM_MODEL to the local AutoSurvivalEngine .env file."
         )
     base_url = os.getenv("ASE_LLM_BASE_URL", "http://127.0.0.1:11434/v1").rstrip("/")
     api_key = os.getenv("ASE_LLM_API_KEY", "").strip()
