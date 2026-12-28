@@ -107,3 +107,39 @@ def test_snapshot_history_is_capped_and_serialized(tmp_path, monkeypatch):
         database.save_analytics_snapshot("2026-01-01", "2026-01-28", {"index": index})
     history = database.fetch_analytics_snapshots(40)
     assert len(history) == 30
+
+
+def test_learning_brief_combines_latest_own_channel_and_public_competitor_signals(monkeypatch):
+    snapshot = {
+        "id": "snapshot-7",
+        "start_date": "2026-12-01",
+        "end_date": "2026-12-28",
+        "report": {
+            "videos": [
+                {"title": "Our best story", "views": 900, "average_view_percentage": 72, "url": "https://youtube.com/watch?v=own1"},
+                {"title": "Another story", "views": 400, "average_view_percentage": 42, "url": "https://youtube.com/watch?v=own2"},
+            ]
+        },
+    }
+    research = [{
+        "id": "research-2",
+        "result": {
+            "summary": {"top_keywords": [{"word": "storm", "count": 4}]},
+            "videos": [{"title": "Competitor storm shelter", "views": 12000, "url": "https://youtube.com/watch?v=other"}],
+        },
+    }]
+    monkeypatch.setattr(analytics_learning, "fetch_latest_analytics_snapshot", lambda: snapshot)
+    monkeypatch.setattr(analytics_learning, "fetch_research_runs", lambda limit: research)
+    brief = analytics_learning.build_learning_brief()
+    assert brief["analytics_snapshot_id"] == "snapshot-7"
+    assert brief["competitor_research_id"] == "research-2"
+    assert brief["actions"][0]["source"] == "own_channel_views"
+    assert any(item["source"] == "public_competitor_research" for item in brief["actions"])
+    assert any("Do not imitate" in item for item in brief["writing_constraints"])
+    assert any("not directly comparable" in item for item in brief["limitations"])
+
+
+def test_learning_brief_requires_an_analytics_snapshot(monkeypatch):
+    monkeypatch.setattr(analytics_learning, "fetch_latest_analytics_snapshot", lambda: None)
+    with pytest.raises(RuntimeError, match="Run channel analytics first"):
+        analytics_learning.build_learning_brief()
