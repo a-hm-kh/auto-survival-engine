@@ -129,7 +129,7 @@ def channel_status() -> dict[str, Any]:
             "id": channel["id"],
             "title": channel.get("snippet", {}).get("title", "YouTube channel"),
             "views": int(stats.get("viewCount", 0)),
-            "subscribers": int(stats.get("subscriberCount", 0)),
+            "subscribers": int(stats["subscriberCount"]) if "subscriberCount" in stats else None,
             "videos": int(stats.get("videoCount", 0)),
         },
     }
