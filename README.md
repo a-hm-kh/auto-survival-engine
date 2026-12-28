@@ -161,3 +161,10 @@ After running **Analytics & Learning**, and optionally **Competitor Research**, 
 When explicitly enabled, `POST /api/projects/{project_id}/generate-batch?batch=1&use_learning_brief=true` adds a deterministic brief from the latest locally saved channel analytics snapshot and latest public competitor research run to the story-generation prompt. It includes examples and creative hypotheses while preserving Story Bible continuity and anti-copying constraints. If no analytics snapshot exists, the job is rejected with a clear error instead of silently generating without evidence.
 
 The brief does not fetch fresh metrics, does not alter the Story Bible, and does not guarantee growth. The checkbox is off by default; existing story generation remains unchanged unless the user opts in.
+
+
+## Publishing queue (manual approval only)
+
+The Publishing Queue can create a local review draft from an assembled final Short or long-form MP4. A draft stores its title, description, project, content type, local media reference, and review state in SQLite. The queue supports pending review, approval for manual upload, or rejection. Approved drafts can be previewed from the local application and then uploaded manually by the channel owner.
+
+**This build does not upload or schedule videos on YouTube.** The current Google OAuth integration requests read-only YouTube and Analytics scopes only. No upload scope is requested, no upload endpoint exists, and approving a draft does not publish it. Adding direct uploads later requires a separate explicit authorization design, Google OAuth re-consent, upload quota handling, privacy review, and end-to-end testing against a test channel.
