@@ -281,3 +281,61 @@ def fetch_story_days(project_id: str, batch_number: int | None = None) -> list[d
         item["visual_prompts"] = json.loads(item["visual_prompts"])
         results.append(item)
     return results
+
+
+def claim_next_job(available_kinds: list[str]) -> dict | None:
+    if not available_kinds or get_setting("automation_paused", "false") == "true":
+        return None
+    placeholders = ",".join("?" for _ in available_kinds)
+    with connect() as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        row = connection.execute(
+            f"""SELECT id FROM jobs WHERE status='queued' AND kind IN ({placeholders})
+            ORDER BY created_at ASC LIMIT 1""",
+            available_kinds,
+        ).fetchone()
+        if row is None:
+            return None
+        job_id = row["id"]
+        changed = connection.execute(
+            """UPDATE jobs SET status='running', attempts=attempts+1,
+            error_message=NULL, updated_at=CURRENT_TIMESTAMP
+            WHERE id=? AND status='queued'""",
+            (job_id,),
+        ).rowcount
+        if changed != 1:
+            return None
+        claimed = connection.execute(
+            """SELECT id, kind, title, status, progress, attempts, max_attempts,
+            created_at, updated_at, error_message FROM jobs WHERE id=?""",
+            (job_id,),
+        ).fetchone()
+    return dict(claimed) if claimed else None
+
+
+def update_running_job(job_id: str, progress: int) -> bool:
+    with connect() as connection:
+        changed = connection.execute(
+            """UPDATE jobs SET progress=?, updated_at=CURRENT_TIMESTAMP
+            WHERE id=? AND status='running'""",
+            (max(0, min(99, progress)), job_id),
+        ).rowcount
+    return changed == 1
+
+
+def finish_running_job(job_id: str, status: str, error_message: str | None = None) -> bool:
+    if status not in {"completed", "failed"}:
+        raise ValueError("Worker can only finish a job as completed or failed")
+    with connect() as connection:
+        changed = connection.execute(
+            """UPDATE jobs SET status=?, progress=?, error_message=?,
+            updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='running'""",
+            (status, 100 if status == "completed" else 0, error_message, job_id),
+        ).rowcount
+    return changed == 1
+
+
+def is_job_cancelled(job_id: str) -> bool:
+    with connect() as connection:
+        row = connection.execute("SELECT status FROM jobs WHERE id=?", (job_id,)).fetchone()
+    return row is None or row["status"] == "cancelled"
