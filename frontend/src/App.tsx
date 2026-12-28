@@ -56,6 +56,9 @@ function ContentStudio({ apiConnected, workerReady, onNotice }: {
   const [days, setDays] = useState<StudioDay[]>([]);
   const [batch, setBatch] = useState(1);
   const [busy, setBusy] = useState(false);
+  const [activeJobId, setActiveJobId] = useState("");
+  const [jobState, setJobState] = useState<{ status: string; progress: number; error_message: string | null } | null>(null);
+  const [refreshToken, setRefreshToken] = useState(0);
 
   const loadProjects = async () => {
     const response = await fetch("http://127.0.0.1:8765/api/projects");
@@ -92,7 +95,27 @@ function ContentStudio({ apiConnected, workerReady, onNotice }: {
     };
     void load().catch(() => onNotice("Could not load this project's story data."));
     return () => { active = false; };
-  }, [apiConnected, projectId, batch]);
+  }, [apiConnected, projectId, batch, refreshToken]);
+
+  useEffect(() => {
+    if (!apiConnected || !activeJobId || (jobState && ["completed", "failed", "cancelled"].includes(jobState.status))) return;
+    let active = true;
+    const poll = async () => {
+      try {
+        const response = await fetch("http://127.0.0.1:8765/api/jobs?limit=100");
+        if (!response.ok) return;
+        const data = await response.json() as { items: Array<{ id: string; status: string; progress: number; error_message: string | null }> };
+        const current = data.items.find((item) => item.id === activeJobId);
+        if (active && current) {
+          setJobState(current);
+          if (current.status === "completed") setRefreshToken((value) => value + 1);
+        }
+      } catch { /* Keep the last known job state while the local API reconnects. */ }
+    };
+    void poll();
+    const timer = window.setInterval(() => { void poll(); }, 2500);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [apiConnected, activeJobId, jobState?.status]);
 
   const createProject = async () => {
     if (!title.trim()) return;
@@ -133,8 +156,12 @@ function ContentStudio({ apiConnected, workerReady, onNotice }: {
     setBusy(true);
     try {
       const response = await fetch("http://127.0.0.1:8765/api/projects/" + projectId + "/generate-batch?batch=" + batch, { method: "POST" });
-      const data = await response.json() as { detail?: string };
+      const data = await response.json() as { detail?: string; job?: { id: string; status: string; progress: number; error_message: string | null } };
       if (!response.ok) throw new Error(data.detail || "Could not queue generation");
+      if (data.job) {
+        setActiveJobId(data.job.id);
+        setJobState({ status: data.job.status, progress: data.job.progress, error_message: data.job.error_message });
+      }
       onNotice("Batch " + batch + " queued. The worker will save each generated day as a review draft.");
     } catch (error) {
       onNotice(error instanceof Error ? error.message : "Could not queue story generation.");
@@ -169,6 +196,7 @@ function ContentStudio({ apiConnected, workerReady, onNotice }: {
           <section className="studio-panel">
             <div className="studio-panel-heading"><div><h2>100-day production</h2><p>Each batch contains ten days. Drafts are saved individually.</p></div><button className="studio-generate" disabled={busy || !workerReady || !apiConnected} onClick={() => void generateBatch()}><Sparkles size={15} /> Generate batch {batch}</button></div>
             <div className="batch-grid">{Array.from({ length: 10 }, (_, index) => index + 1).map((number) => <button key={number} className={batch === number ? "batch-button active" : "batch-button"} onClick={() => setBatch(number)}>Batch {number}<small>Days {(number - 1) * 10 + 1}–{number * 10}</small></button>)}</div>
+            {jobState && <div className="studio-job"><div><strong>Generation job</strong><span>{jobState.status} · {jobState.progress}%</span></div><div className="studio-job-track"><i style={{ width: jobState.progress + "%" }} /></div>{jobState.error_message && <small>{jobState.error_message}</small>}</div>}
             <div className="studio-days">{days.map((day) => <article className="studio-day" key={day.day_number}><div><span>DAY {String(day.day_number).padStart(2, "0")}</span><strong>{day.title || "Untitled day"}</strong><small>{day.status} · {day.visual_prompts.length} visual prompts</small></div><p>{day.narration}</p></article>)}{!days.length && <div className="studio-muted">No saved days in this batch yet. Complete the Story Bible, save it, then generate.</div>}</div>
           </section>
         </>}
