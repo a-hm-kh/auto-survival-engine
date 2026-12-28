@@ -68,6 +68,13 @@ def initialize_database() -> None:
             );
             CREATE INDEX IF NOT EXISTS idx_story_days_project_batch
                 ON story_days(project_id, batch_number, day_number);
+            CREATE TABLE IF NOT EXISTS scene_plans (
+                project_id TEXT NOT NULL REFERENCES content_projects(id) ON DELETE CASCADE,
+                day_number INTEGER NOT NULL CHECK(day_number BETWEEN 1 AND 100),
+                plan_json TEXT NOT NULL,
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY(project_id, day_number)
+            );
             """
         )
         columns = _columns(connection, "jobs")
@@ -284,6 +291,43 @@ def fetch_story_days(project_id: str, batch_number: int | None = None) -> list[d
         item["visual_prompts"] = json.loads(item["visual_prompts"])
         results.append(item)
     return results
+
+
+
+def save_scene_plan(project_id: str, day_number: int, plan: dict) -> dict | None:
+    with connect() as connection:
+        exists = connection.execute(
+            "SELECT id FROM story_days WHERE project_id=? AND day_number=?",
+            (project_id, day_number),
+        ).fetchone()
+        if not exists:
+            return None
+        connection.execute(
+            """INSERT INTO scene_plans (project_id, day_number, plan_json)
+            VALUES (?, ?, ?)
+            ON CONFLICT(project_id, day_number) DO UPDATE SET
+            plan_json=excluded.plan_json, updated_at=CURRENT_TIMESTAMP""",
+            (project_id, day_number, json.dumps(plan, ensure_ascii=False)),
+        )
+        row = connection.execute(
+            "SELECT plan_json, updated_at FROM scene_plans WHERE project_id=? AND day_number=?",
+            (project_id, day_number),
+        ).fetchone()
+    return {**json.loads(row["plan_json"]), "updated_at": row["updated_at"]} if row else None
+
+
+def fetch_scene_plans(project_id: str, batch_number: int | None = None) -> list[dict]:
+    query = """SELECT scene_plans.plan_json, scene_plans.updated_at
+        FROM scene_plans JOIN story_days USING(project_id, day_number)
+        WHERE scene_plans.project_id=?"""
+    params: list = [project_id]
+    if batch_number is not None:
+        query += " AND story_days.batch_number=?"
+        params.append(batch_number)
+    query += " ORDER BY scene_plans.day_number"
+    with connect() as connection:
+        rows = connection.execute(query, params).fetchall()
+    return [{**json.loads(row["plan_json"]), "updated_at": row["updated_at"]} for row in rows]
 
 
 def claim_next_job(available_kinds: list[str]) -> dict | None:
