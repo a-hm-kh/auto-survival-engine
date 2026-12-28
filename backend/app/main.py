@@ -20,6 +20,7 @@ from app.video_rendering import render_video_batch
 from app.editorial import generate_batch_short_script, generate_long_script, read_editorial_script
 from app.editorial_voiceover import generate_editorial_voiceover, editorial_voiceover_status
 from app.editorial_video import render_editorial_video
+from app import youtube_integration
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
@@ -651,3 +652,54 @@ async def requeue_job(job_id: str) -> dict:
     if job["status"] != "queued":
         raise HTTPException(status_code=409, detail="Only failed or cancelled jobs can be retried.")
     return job
+
+
+@app.get("/api/youtube/status", tags=["youtube"])
+async def youtube_connection_status() -> dict:
+    try:
+        return youtube_integration.channel_status()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"YouTube connection could not be checked: {exc}") from exc
+
+
+@app.post("/api/youtube/connect", tags=["youtube"])
+async def youtube_connect() -> dict:
+    try:
+        return {"authorization_url": youtube_integration.begin_authorization(),
+                "scopes": ["YouTube channel read-only", "YouTube Analytics read-only"]}
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Could not start Google authorization: {exc}") from exc
+
+
+@app.get("/api/youtube/oauth/callback", tags=["youtube"])
+async def youtube_oauth_callback(code: str, state: str, error: str | None = None):
+    from fastapi.responses import HTMLResponse
+    if error:
+        return HTMLResponse("<h2>YouTube connection was not approved.</h2><p>You can close this tab and try again.</p>", status_code=400)
+    try:
+        result = youtube_integration.complete_authorization(code, state)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"YouTube authorization failed: {exc}") from exc
+    title = result.get("channel", {}).get("title", "YouTube channel") if result.get("connected") else "YouTube"
+    return HTMLResponse(f"<h2>Connected: {title}</h2><p>You can close this tab and return to Auto Survival Engine.</p>")
+
+
+@app.delete("/api/youtube/connection", tags=["youtube"])
+async def youtube_disconnect() -> dict:
+    try:
+        youtube_integration.disconnect()
+        return {"connected": False}
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Could not remove the saved YouTube token: {exc}") from exc
+
+
+@app.get("/api/youtube/analytics", tags=["youtube"])
+async def youtube_analytics(days: int = Query(default=28, ge=7, le=90)) -> dict:
+    try:
+        return youtube_integration.analytics_summary(days)
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"YouTube Analytics request failed: {exc}") from exc
