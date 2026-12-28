@@ -5,6 +5,7 @@ from typing import Any
 
 from app import database
 from app.providers import chat_json
+from app.analytics_learning import build_learning_brief
 
 
 class StoryGenerationError(RuntimeError):
@@ -57,7 +58,15 @@ async def generate_story_batch(
         "with escalating but plausible problems and a small unresolved mystery. Do not contradict prior days. "
         "Return strict JSON only, no markdown."
     )
+    learning_brief = None
+    if payload.get("use_learning_brief") is True:
+        try:
+            learning_brief = build_learning_brief()
+        except RuntimeError as exc:
+            raise StoryGenerationError(str(exc)) from exc
+
     prompt = {
+        "learning_brief": learning_brief,
         "story_bible": {
             key: bible[key]
             for key in ("setting", "protagonist", "survival_rules", "tone_and_style", "continuity_notes")
