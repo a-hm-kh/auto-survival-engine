@@ -46,7 +46,7 @@ type StudioDay = { day_number: number; title: string; narration: string; visual_
 type Bible = { setting: string; protagonist: string; survival_rules: string; tone_and_style: string; continuity_notes: string };
 const emptyBible: Bible = { setting: "", protagonist: "", survival_rules: "", tone_and_style: "", continuity_notes: "" };
 
-function ContentStudio({ apiConnected, workerReady, voiceoverReady, onNotice }: {
+function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffectsReady, onNotice }: {
   apiConnected: boolean; workerReady: boolean; voiceoverReady: boolean; soundEffectsReady: boolean; onNotice: (message: string) => void;
 }) {
   const [projects, setProjects] = useState<StudioProject[]>([]);
