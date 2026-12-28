@@ -314,7 +314,7 @@ def claim_next_job(available_kinds: list[str]) -> dict | None:
         if changed != 1:
             return None
         claimed = connection.execute(
-            """SELECT id, kind, title, status, progress, attempts, max_attempts,
+            """SELECT id, kind, title, payload, status, progress, attempts, max_attempts,
             created_at, updated_at, error_message FROM jobs WHERE id=?""",
             (job_id,),
         ).fetchone()
