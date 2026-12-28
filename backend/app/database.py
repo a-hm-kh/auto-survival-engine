@@ -284,11 +284,16 @@ def fetch_story_days(project_id: str, batch_number: int | None = None) -> list[d
 
 
 def claim_next_job(available_kinds: list[str]) -> dict | None:
-    if not available_kinds or get_setting("automation_paused", "false") == "true":
+    if not available_kinds:
         return None
     placeholders = ",".join("?" for _ in available_kinds)
     with connect() as connection:
         connection.execute("BEGIN IMMEDIATE")
+        paused = connection.execute(
+            "SELECT value FROM app_settings WHERE key='automation_paused'"
+        ).fetchone()
+        if paused and paused["value"] == "true":
+            return None
         row = connection.execute(
             f"""SELECT id FROM jobs WHERE status='queued' AND kind IN ({placeholders})
             ORDER BY created_at ASC LIMIT 1""",
