@@ -9,6 +9,7 @@ from app.worker import JobWorker
 from app.providers import llm_is_configured
 from app.story_generation import generate_story_batch
 from app.voiceover import generate_voiceover_batch
+from app.sound_effects import generate_sound_effects_batch
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
@@ -27,7 +28,7 @@ async def lifespan(_: FastAPI):
         await worker.stop()
 
 
-worker = JobWorker(handlers={**({"script": generate_story_batch} if llm_is_configured() else {}), "voiceover": generate_voiceover_batch})
+worker = JobWorker(handlers={**({"script": generate_story_batch} if llm_is_configured() else {}), "voiceover": generate_voiceover_batch, "sound_effects": generate_sound_effects_batch})
 
 app = FastAPI(title="Auto Survival Engine API", version="0.5.0",
               description="Local API for the Auto Survival Engine desktop application.",
@@ -66,7 +67,7 @@ class ProjectCreate(BaseModel):
 
 
 class JobCreate(BaseModel):
-    kind: Literal["research", "script", "images", "voiceover", "video", "publish"]
+    kind: Literal["research", "script", "images", "voiceover", "sound_effects", "video", "publish"]
     title: str = Field(min_length=1, max_length=160)
 
 
@@ -97,6 +98,7 @@ async def worker_status() -> dict:
         **worker.status(),
         "story_generation_configured": "script" in worker.handlers,
         "voiceover_configured": "voiceover" in worker.handlers,
+        "sound_effects_configured": "sound_effects" in worker.handlers,
     }
 
 
@@ -189,6 +191,27 @@ async def queue_voiceover(project_id: str, batch: int = Query(default=1, ge=1, l
     job = create_job("voiceover", f"Generate voiceover for batch {batch}",
                      {"project_id": project_id, "batch_number": batch})
     return {"job": job, "batch": batch, "voice": "en-US-GuyNeural"}
+
+
+@app.post("/api/projects/{project_id}/sound-effects", status_code=202, tags=["media"])
+async def queue_sound_effects(project_id: str, batch: int = Query(default=1, ge=1, le=10)) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    days = fetch_story_days(project_id, batch)
+    expected = list(range((batch - 1) * 10 + 1, batch * 10 + 1))
+    by_number = {day["day_number"]: day for day in days}
+    if any(number not in by_number for number in expected):
+        raise HTTPException(status_code=409, detail="Generate all ten story days before sound design.")
+    if any(by_number[number]["status"] != "approved" for number in expected):
+        raise HTTPException(status_code=409, detail="Approve all ten story days before sound design.")
+    voice_dir = __import__("pathlib").Path.home() / "AppData" / "Local" / "AutoSurvivalEngine" / "projects" / project_id / f"batch-{batch:02d}" / "voice"
+    if not (voice_dir / "manifest.json").is_file():
+        raise HTTPException(status_code=409, detail="Generate the voiceover batch before adding sound effects.")
+    if get_setting("automation_paused", "false") == "true":
+        raise HTTPException(status_code=409, detail="Automation is paused.")
+    job = create_job("sound_effects", f"Design sound effects for batch {batch}",
+                     {"project_id": project_id, "batch_number": batch})
+    return {"job": job, "batch": batch, "effects_gain": 0.18, "voice_gain": 1.0, "ducking": True}
 
 
 @app.get("/api/projects/{project_id}/story-days", tags=["story"])
