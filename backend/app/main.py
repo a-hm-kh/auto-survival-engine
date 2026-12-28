@@ -20,7 +20,7 @@ from app.video_rendering import render_video_batch
 from app.editorial import generate_batch_short_script, generate_long_script, read_editorial_script
 from app.editorial_voiceover import generate_editorial_voiceover, editorial_voiceover_status
 from app.editorial_video import render_editorial_video
-from app import youtube_integration
+from app import youtube_integration\nfrom app.competitor_research import research_competitors
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
@@ -52,7 +52,7 @@ app.add_middleware(
         "http://tauri.localhost", "https://tauri.localhost",
     ],
     allow_credentials=False,
-    allow_methods=["GET", "POST", "PUT"],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["Content-Type"],
 )
 
@@ -101,7 +101,7 @@ class SoundEffectsRequest(BaseModel):
     effects_gain: float = Field(default=0.18, ge=0.02, le=0.35)
 
 
-class StoryDayUpdate(BaseModel):
+class CompetitorResearchRequest(BaseModel):\n    queries: list[str] = Field(min_length=1, max_length=3)\n    max_results: int = Field(default=20, ge=5, le=25)\n\n\nclass StoryDayUpdate(BaseModel):
     title: str = Field(default="", max_length=300)
     narration: str = Field(default="", max_length=30000)
     visual_prompts: list[str] = Field(default_factory=list, max_length=40)
@@ -706,3 +706,26 @@ async def youtube_analytics(days: int = Query(default=28, ge=7, le=90)) -> dict:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"YouTube Analytics request failed: {exc}") from exc
+
+
+
+@app.post("/api/research/competitors", tags=["research"])
+async def run_competitor_research(request: CompetitorResearchRequest) -> dict:
+    if get_setting("automation_paused", "false") == "true":
+        raise HTTPException(status_code=409, detail="Automation is paused; resume it before research.")
+    if any(not query.strip() or len(query) > 120 for query in request.queries):
+        raise HTTPException(status_code=422, detail="Each search phrase must contain 1–120 characters.")
+    try:
+        return research_competitors(request.queries, request.max_results)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"YouTube competitor research failed: {exc}") from exc
+
+
+@app.get("/api/research/competitors", tags=["research"])
+async def list_competitor_research(limit: int = Query(default=10, ge=1, le=30)) -> dict:
+    items = fetch_research_runs(limit)
+    return {"items": items, "total": len(items)}
