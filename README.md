@@ -104,3 +104,20 @@ Endpoints:
 - SRT sidecars are saved beside the MP4.
 
 The current visual assembly uses still images with a subtle pan/zoom effect, not AI-generated motion video. Subtitle timing is estimated from narration sentence word counts rather than forced-alignment timestamps. The 100-day film uses one representative still per day, not every generated shot. No upload or publication occurs automatically. FFmpeg and FFprobe must be installed locally; the actual Windows render must be tested on the user's laptop.
+
+
+## YouTube read-only connection and analytics
+
+The local API now supports a read-only Google OAuth connection. It requests only `youtube.readonly` and `yt-analytics.readonly`; it cannot upload, edit, or publish videos. Upload permission is intentionally not requested.
+
+1. In Google Cloud Console, create/select a project and enable **YouTube Data API v3** and **YouTube Analytics API**.
+2. Configure the OAuth consent screen and add your Google account as a test user if the app is in testing.
+3. Create an OAuth client ID with application type **Desktop app**.
+4. Add the client ID and secret to the private file `%LOCALAPPDATA%\\AutoSurvivalEngine\\.env` as `ASE_GOOGLE_CLIENT_ID` and `ASE_GOOGLE_CLIENT_SECRET`. Do not put real credentials in the repository.
+5. Restart Auto Survival Engine. The local API callback is `http://127.0.0.1:8765/api/youtube/oauth/callback`; the OAuth client must allow the loopback redirect used by the local app.
+6. Start authorization from the local API endpoint `POST /api/youtube/connect`, open the returned authorization URL, and approve read-only access. Check `GET /api/youtube/status` after the callback.
+7. Request `GET /api/youtube/analytics?days=28` for daily views, estimated watch time, and subscribers gained.
+
+OAuth tokens are stored through the operating system keyring (Windows Credential Manager on Windows), not in the project database or repository. Disconnect with `DELETE /api/youtube/connection`. The app needs internet access. Google may require OAuth verification or test-user configuration before wider distribution. Analytics are returned only after a real account connection; no demo values are presented as actual channel data.
+
+This first integration does not upload videos, research competitors, or automatically change the content strategy. Those are separate stages. YouTube Analytics can also have reporting delays and does not guarantee every metric is available for every channel/date range.
