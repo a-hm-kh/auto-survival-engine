@@ -503,8 +503,7 @@ async def test_image_generation_saves_scene_assets_and_resumes(tmp_path, monkeyp
 
 def test_image_queue_requires_configured_provider(client: TestClient, monkeypatch) -> None:
     from app import main
-    monkeypatch.setattr(main, "worker", main.worker)
-    main.worker.handlers.pop("images", None)
+    monkeypatch.delitem(main.worker.handlers, "images", raising=False)
     project = client.post("/api/projects", json={"title": "Image provider gate", "format": "series"}).json()
     response = client.post(f"/api/projects/{project['id']}/images?batch=1")
     assert response.status_code == 503
