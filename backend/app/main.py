@@ -23,6 +23,7 @@ from app.editorial_video import render_editorial_video
 from app import youtube_integration
 from app.competitor_research import research_competitors
 from app.analytics_learning import performance_report, build_learning_brief
+from app import publishing
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
@@ -35,6 +36,7 @@ from app.database import (
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     initialize_database()
+    publishing.initialize_publishing()
     await worker.start()
     try:
         yield
@@ -107,6 +109,18 @@ class SoundEffectsRequest(BaseModel):
 class CompetitorResearchRequest(BaseModel):
     queries: list[str] = Field(min_length=1, max_length=3)
     max_results: int = Field(default=20, ge=5, le=25)
+
+
+class PublishingDraftCreate(BaseModel):
+    project_id: str = Field(min_length=1, max_length=80)
+    content_type: Literal["short", "long"]
+    batch_number: int | None = Field(default=None, ge=1, le=10)
+    title: str = Field(min_length=1, max_length=100)
+    description: str = Field(default="", max_length=5000)
+
+
+class PublishingDraftStatus(BaseModel):
+    status: Literal["approved_for_manual_upload", "rejected"]
 
 
 class StoryDayUpdate(BaseModel):
@@ -758,3 +772,43 @@ async def run_competitor_research(request: CompetitorResearchRequest) -> dict:
 async def list_competitor_research(limit: int = Query(default=10, ge=1, le=30)) -> dict:
     items = fetch_research_runs(limit)
     return {"items": items, "total": len(items)}
+
+@app.get("/api/publishing/drafts", tags=["publishing"])
+async def list_publishing_drafts(limit: int = Query(default=50, ge=1, le=200)) -> dict:
+    items = publishing.list_drafts(limit)
+    return {"items": items, "total": len(items), "upload_enabled": False,
+            "notice": "Approval stages a file for manual upload; this application does not upload to YouTube."}
+
+@app.post("/api/publishing/drafts", status_code=201, tags=["publishing"])
+async def create_publishing_draft(request: PublishingDraftCreate) -> dict:
+    try:
+        draft = publishing.create_draft(request.project_id, request.content_type, request.batch_number, request.title, request.description)
+        return {"draft": draft, "video_url": "/api/publishing/drafts/" + draft["id"] + "/video", "upload_enabled": False}
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+@app.post("/api/publishing/drafts/{draft_id}/status", tags=["publishing"])
+async def update_publishing_draft_status(draft_id: str, update: PublishingDraftStatus) -> dict:
+    try:
+        draft = publishing.set_draft_status(draft_id, update.status)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if draft is None:
+        raise HTTPException(status_code=404, detail="Publishing draft not found.")
+    if draft["status"] == "pending_review":
+        raise HTTPException(status_code=409, detail="Draft is no longer awaiting review.")
+    return {"draft": draft, "upload_enabled": False}
+
+@app.get("/api/publishing/drafts/{draft_id}/video", tags=["publishing"])
+async def get_publishing_draft_video(draft_id: str):
+    try:
+        path = publishing.draft_video_path(draft_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if path is None or not path.is_file():
+        raise HTTPException(status_code=404, detail="Draft video is unavailable.")
+    return FileResponse(path, media_type="video/mp4", filename=path.name)
