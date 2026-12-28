@@ -331,9 +331,9 @@ async def test_sound_effects_job_creates_mixed_files_and_manifest(tmp_path, monk
     monkeypatch.setattr(sound_effects, "_output_dir", lambda project_id, batch: tmp_path / "voice")
     monkeypatch.setattr(sound_effects.shutil, "which", lambda name: "/usr/bin/" + name)
     monkeypatch.setattr(sound_effects, "_probe_duration", lambda path: 0.25)
-    def fake_mix(voice_path, output_path, effects_path):
+    def fake_mix(voice_path, output_path, effects_path, voice_gain=1.0, effects_gain=0.18):
         output_path.write_bytes(b"mixed-audio")
-        return {"duration_seconds": 0.25, "voice_gain": 1.0, "effects_gain": 0.18, "ducking": True}
+        return {"duration_seconds": 0.25, "voice_gain": voice_gain, "effects_gain": effects_gain, "ducking": True}
     monkeypatch.setattr(sound_effects, "_mix_day", fake_mix)
     database.initialize_database()
     project = database.create_project("Sound design", "series")
@@ -371,3 +371,25 @@ def test_sound_effects_queue_requires_voiceover_and_approval(client: TestClient)
     response = client.post(f"/api/projects/{project['id']}/sound-effects?batch=1")
     assert response.status_code == 409
     assert "Approve all ten" in response.json()["detail"]
+
+
+
+def test_sound_effects_api_rejects_levels_that_can_overpower_voice(client, tmp_path, monkeypatch) -> None:
+    from pathlib import Path
+    from app import main
+    project = client.post("/api/projects", json={"title": "Mix levels", "format": "series"}).json()
+    for number in range(1, 11):
+        client.put(
+            f"/api/projects/{project['id']}/story-days/{number}",
+            json={"title": f"Day {number}", "narration": "Wind crosses the valley. " * 20,
+                  "visual_prompts": ["Wide shot"], "status": "approved"},
+        )
+    voice_dir = Path.home() / "AppData" / "Local" / "AutoSurvivalEngine" / "projects" / project["id"] / "batch-01" / "voice"
+    voice_dir.mkdir(parents=True, exist_ok=True)
+    (voice_dir / "manifest.json").write_text('{"items":[]}', encoding="utf-8")
+    response = client.post(
+        f"/api/projects/{project['id']}/sound-effects?batch=1",
+        json={"voice_gain": 0.5, "effects_gain": 0.3},
+    )
+    assert response.status_code == 422
+    assert "9 dB below" in response.json()["detail"]
