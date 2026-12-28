@@ -151,3 +151,7 @@
   .studio-select { flex:1; }
   .studio-section-heading { align-items:start; }
 }
+
+
+.learning-brief-toggle { display:inline-flex; align-items:center; gap:8px; color:var(--muted,#a1a1b5); font-size:11px; line-height:1.4; padding:8px 10px; border:1px solid var(--border,#303044); border-radius:8px; background:rgba(255,255,255,.025); cursor:pointer; }
+.learning-brief-toggle input { accent-color:#9b83ff; width:14px; height:14px; margin:0; }
