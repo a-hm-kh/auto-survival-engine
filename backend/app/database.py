@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
 from pathlib import Path
@@ -43,6 +44,29 @@ def initialize_database() -> None:
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
+            CREATE TABLE IF NOT EXISTS story_bibles (
+                project_id TEXT PRIMARY KEY REFERENCES content_projects(id) ON DELETE CASCADE,
+                setting TEXT NOT NULL DEFAULT '',
+                protagonist TEXT NOT NULL DEFAULT '',
+                survival_rules TEXT NOT NULL DEFAULT '',
+                tone_and_style TEXT NOT NULL DEFAULT '',
+                continuity_notes TEXT NOT NULL DEFAULT '',
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS story_days (
+                id TEXT PRIMARY KEY,
+                project_id TEXT NOT NULL REFERENCES content_projects(id) ON DELETE CASCADE,
+                day_number INTEGER NOT NULL CHECK(day_number BETWEEN 1 AND 100),
+                batch_number INTEGER NOT NULL CHECK(batch_number BETWEEN 1 AND 10),
+                title TEXT NOT NULL DEFAULT '',
+                narration TEXT NOT NULL DEFAULT '',
+                visual_prompts TEXT NOT NULL DEFAULT '[]',
+                status TEXT NOT NULL DEFAULT 'draft',
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(project_id, day_number)
+            );
+            CREATE INDEX IF NOT EXISTS idx_story_days_project_batch
+                ON story_days(project_id, batch_number, day_number);
             """
         )
         columns = _columns(connection, "jobs")
@@ -53,7 +77,6 @@ def initialize_database() -> None:
         connection.execute(
             "INSERT OR IGNORE INTO app_settings (key, value) VALUES ('automation_paused', 'false')"
         )
-        # A running job has no live worker after a process restart. Return it to the queue.
         connection.execute(
             """UPDATE jobs SET status='queued', error_message='Recovered after application restart',
             updated_at=CURRENT_TIMESTAMP WHERE status='running'"""
@@ -174,3 +197,87 @@ def retry_job(job_id: str) -> dict | None:
             created_at, updated_at, error_message FROM jobs WHERE id=?""", (job_id,)
         ).fetchone()
     return dict(row) if row else None
+
+
+def save_story_bible(project_id: str, data: dict) -> dict | None:
+    fields = ("setting", "protagonist", "survival_rules", "tone_and_style", "continuity_notes")
+    values = [data.get(field, "") for field in fields]
+    with connect() as connection:
+        exists = connection.execute(
+            "SELECT id FROM content_projects WHERE id=?", (project_id,)
+        ).fetchone()
+        if not exists:
+            return None
+        connection.execute(
+            """INSERT INTO story_bibles
+            (project_id, setting, protagonist, survival_rules, tone_and_style, continuity_notes)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(project_id) DO UPDATE SET
+            setting=excluded.setting, protagonist=excluded.protagonist,
+            survival_rules=excluded.survival_rules, tone_and_style=excluded.tone_and_style,
+            continuity_notes=excluded.continuity_notes, updated_at=CURRENT_TIMESTAMP""",
+            (project_id, *values),
+        )
+        row = connection.execute(
+            "SELECT * FROM story_bibles WHERE project_id=?", (project_id,)
+        ).fetchone()
+    return dict(row)
+
+
+def fetch_story_bible(project_id: str) -> dict | None:
+    with connect() as connection:
+        row = connection.execute(
+            "SELECT * FROM story_bibles WHERE project_id=?", (project_id,)
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def save_story_day(project_id: str, day_number: int, title: str, narration: str,
+                   visual_prompts: list[str], status: str = "draft") -> dict | None:
+    if not 1 <= day_number <= 100:
+        raise ValueError("day_number must be between 1 and 100")
+    if status not in {"draft", "review", "approved"}:
+        raise ValueError("status must be draft, review, or approved")
+    day_id = str(uuid4())
+    batch_number = ((day_number - 1) // 10) + 1
+    with connect() as connection:
+        exists = connection.execute(
+            "SELECT id FROM content_projects WHERE id=?", (project_id,)
+        ).fetchone()
+        if not exists:
+            return None
+        connection.execute(
+            """INSERT INTO story_days
+            (id, project_id, day_number, batch_number, title, narration, visual_prompts, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(project_id, day_number) DO UPDATE SET
+            title=excluded.title, narration=excluded.narration,
+            visual_prompts=excluded.visual_prompts, status=excluded.status,
+            updated_at=CURRENT_TIMESTAMP""",
+            (day_id, project_id, day_number, batch_number, title.strip(), narration,
+             json.dumps(visual_prompts, ensure_ascii=False), status),
+        )
+        row = connection.execute(
+            "SELECT * FROM story_days WHERE project_id=? AND day_number=?",
+            (project_id, day_number),
+        ).fetchone()
+    result = dict(row)
+    result["visual_prompts"] = json.loads(result["visual_prompts"])
+    return result
+
+
+def fetch_story_days(project_id: str, batch_number: int | None = None) -> list[dict]:
+    query = "SELECT * FROM story_days WHERE project_id=?"
+    params: list = [project_id]
+    if batch_number is not None:
+        query += " AND batch_number=?"
+        params.append(batch_number)
+    query += " ORDER BY day_number"
+    with connect() as connection:
+        rows = connection.execute(query, params).fetchall()
+    results = []
+    for row in rows:
+        item = dict(row)
+        item["visual_prompts"] = json.loads(item["visual_prompts"])
+        results.append(item)
+    return results
