@@ -133,10 +133,14 @@ def _render_slideshow(images: list[Path], audio: Path, output: Path, subtitles: 
 
 def _representative_images(project_id: str, first_day: int, last_day: int) -> list[Path]:
     images: list[Path] = []
+    plans_by_batch: dict[int, dict[int, dict[str, Any]]] = {}
     for day_number in range(first_day, last_day + 1):
         batch = ((day_number - 1) // 10) + 1
-        plans = database.fetch_scene_plans(project_id, batch)
-        plan = next((item for item in plans if item["day_number"] == day_number), None)
+        if batch not in plans_by_batch:
+            plans_by_batch[batch] = {
+                item["day_number"]: item for item in database.fetch_scene_plans(project_id, batch)
+            }
+        plan = plans_by_batch[batch].get(day_number)
         if not plan:
             raise EditorialVideoError(f"Build shot lists for day {day_number} before assembling the film.")
         scenes = [scene for scene in plan.get("scenes", [])
