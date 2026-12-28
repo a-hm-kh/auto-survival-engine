@@ -43,6 +43,21 @@ After all ten days in a batch are approved, use **Build shot lists** in Content 
 This stage is a production plan only: it does not generate image files or claim that visual assets exist. Image-provider integration and FFmpeg video assembly are separate upcoming stages.
 
 
+## Vertical video rendering
+
+Install FFmpeg and FFprobe on Windows and make both available on PATH. After approving all ten days in a batch, complete the voiceover, shot-list, and image-generation stages. Then queue:
+
+`POST /api/projects/{project_id}/render-video?batch=1`
+
+The worker renders ten **separate daily clips** in vertical 1080×1920, 30 fps H.264/AAC MP4. Each clip uses its planned still images, scales/crops them to the vertical frame, and allocates shot duration in proportion to narration-segment word counts across the measured voiceover duration. The mixed narration/effects track is used when its soundscape manifest exists; otherwise the original voiceover is used. A sidecar SRT subtitle file is generated for each clip. Rendering is incremental and resumable; a clip is reused only when its recorded input file sizes and modification times still match.
+
+Outputs are stored in:
+
+`%LOCALAPPDATA%\\AutoSurvivalEngine\\projects\\{project_id}\\batch-{NN}\\video`
+
+Use `GET /api/projects/{project_id}/videos?batch=1` to list outputs and `GET /api/projects/{project_id}/videos/{video_name}?batch=1` to stream an MP4 preview. This stage deliberately does **not** claim to create the final ten-day batch Short or the 8–10 minute long-form video. Those need their own editorial summary scripts and assembly workflow; concatenating ten daily narrations would not produce the intended Short.
+
+
 ## Image generation
 
 Image generation is an optional hosted provider integration. The backend currently supports an OpenAI Images API-compatible `/images/generations` endpoint that returns `b64_json` or a downloadable image URL. Copy the root `.env.example` to `%LOCALAPPDATA%\\AutoSurvivalEngine\\.env` (create the folder if needed), then configure the following values in that private file:
