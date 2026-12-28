@@ -508,3 +508,9 @@ def test_image_queue_requires_configured_provider(client: TestClient, monkeypatc
     response = client.post(f"/api/projects/{project['id']}/images?batch=1")
     assert response.status_code == 503
     assert "ASE_IMAGE_MODEL" in response.json()["detail"]
+
+
+def test_image_asset_route_rejects_invalid_names(client: TestClient) -> None:
+    project = client.post("/api/projects", json={"title": "Image file route", "format": "series"}).json()
+    response = client.get(f"/api/projects/{project['id']}/images/../../secret.png?batch=1")
+    assert response.status_code in {400, 404, 422}
