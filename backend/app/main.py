@@ -15,6 +15,7 @@ from app.voiceover import generate_voiceover_batch
 from app.sound_effects import generate_sound_effects_batch
 from app.scene_planner import build_scene_plan
 from app.image_generation import generate_images_batch, image_is_configured
+from app.video_rendering import render_video_batch
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
@@ -33,7 +34,7 @@ async def lifespan(_: FastAPI):
         await worker.stop()
 
 
-worker = JobWorker(handlers={**({"script": generate_story_batch} if llm_is_configured() else {}), **({"images": generate_images_batch} if image_is_configured() else {}), "voiceover": generate_voiceover_batch, "sound_effects": generate_sound_effects_batch})
+worker = JobWorker(handlers={**({"script": generate_story_batch} if llm_is_configured() else {}), **({"images": generate_images_batch} if image_is_configured() else {}), "voiceover": generate_voiceover_batch, "sound_effects": generate_sound_effects_batch, "video": render_video_batch})
 
 app = FastAPI(title="Auto Survival Engine API", version="0.5.0",
               description="Local API for the Auto Survival Engine desktop application.",
@@ -298,6 +299,65 @@ async def queue_batch_images(
                      {"project_id": project_id, "batch_number": batch})
     return {"job": job, "batch": batch, "scene_count": sum(plan["scene_count"] for plan in plans),
             "output": "Local AutoSurvivalEngine project folder"}
+
+
+@app.post("/api/projects/{project_id}/render-video", status_code=202, tags=["media"])
+async def queue_video_render(project_id: str, batch: int = Query(default=1, ge=1, le=10)) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    if not Path.home().joinpath("AppData", "Local", "AutoSurvivalEngine", "projects",
+                                project_id, f"batch-{batch:02d}", "voice", "manifest.json").is_file():
+        raise HTTPException(status_code=409, detail="Generate the voiceover batch before rendering.")
+    days = fetch_story_days(project_id, batch)
+    expected = list(range((batch - 1) * 10 + 1, batch * 10 + 1))
+    by_number = {day["day_number"]: day for day in days}
+    if any(number not in by_number for number in expected):
+        raise HTTPException(status_code=409, detail="Generate all ten story days before rendering.")
+    if any(by_number[number]["status"] != "approved" for number in expected):
+        raise HTTPException(status_code=409, detail="Approve all ten story days before rendering.")
+    plans = fetch_scene_plans(project_id, batch)
+    if len(plans) != 10 or any(not plan.get("scenes") for plan in plans):
+        raise HTTPException(status_code=409, detail="Build shot lists for all ten days before rendering.")
+    for plan in plans:
+        for scene in plan["scenes"]:
+            image_name = scene.get("image_file", "")
+            if scene.get("asset_status") != "generated" or not re.fullmatch(
+                r"day-\\d{3}-shot-\\d{2}\\.(png|jpg)", image_name
+            ):
+                raise HTTPException(status_code=409, detail="Generate all shot images before rendering.")
+    if get_setting("automation_paused", "false") == "true":
+        raise HTTPException(status_code=409, detail="Automation is paused.")
+    job = create_job("video", f"Render vertical clips for batch {batch}",
+                     {"project_id": project_id, "batch_number": batch})
+    return {"job": job, "batch": batch, "format": "1080x1920",
+            "outputs": "10 separate daily clips; not yet the combined batch Short"}
+
+
+@app.get("/api/projects/{project_id}/videos", tags=["media"])
+async def list_rendered_videos(project_id: str, batch: int = Query(default=1, ge=1, le=10)) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    manifest = (Path.home() / "AppData" / "Local" / "AutoSurvivalEngine" /
+                "projects" / project_id / f"batch-{batch:02d}" / "video" / "manifest.json")
+    if not manifest.is_file():
+        return {"items": [], "total": 0}
+    data = json.loads(manifest.read_text(encoding="utf-8"))
+    return {"items": data.get("items", []), "total": len(data.get("items", [])),
+            "format": data.get("format")}
+
+
+@app.get("/api/projects/{project_id}/videos/{video_name}", tags=["media"])
+async def get_rendered_video(project_id: str, video_name: str,
+                             batch: int = Query(default=1, ge=1, le=10)):
+    if not re.fullmatch(r"day-\\d{3}-vertical\\.mp4", video_name):
+        raise HTTPException(status_code=400, detail="Invalid video asset name.")
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    video_path = (Path.home() / "AppData" / "Local" / "AutoSurvivalEngine" /
+                  "projects" / project_id / f"batch-{batch:02d}" / "video" / video_name)
+    if not video_path.is_file():
+        raise HTTPException(status_code=404, detail="Video asset not found.")
+    return FileResponse(video_path, media_type="video/mp4")
 
 
 @app.get("/api/projects/{project_id}/images/{image_name}", tags=["media"])
