@@ -79,3 +79,46 @@ def test_running_jobs_are_recovered_after_restart(tmp_path, monkeypatch) -> None
     job = database.fetch_jobs()[0]
     assert job["status"] == "queued"
     assert "restart" in job["error_message"]
+
+
+
+def test_story_bible_is_saved_and_updated(client: TestClient) -> None:
+    project = client.post("/api/projects", json={"title": "Survival series", "format": "series"}).json()
+    url = f"/api/projects/{project['id']}/story-bible"
+    saved = client.put(url, json={
+        "setting": "Abandoned northern town",
+        "protagonist": "A resourceful lone survivor",
+        "survival_rules": "Track food, water, warmth and injuries",
+        "tone_and_style": "Grounded cinematic second person",
+        "continuity_notes": "The radio signal remains unexplained",
+    })
+    assert saved.status_code == 200
+    assert saved.json()["setting"] == "Abandoned northern town"
+    assert client.get(url).json()["continuity_notes"] == "The radio signal remains unexplained"
+
+
+def test_story_days_are_saved_in_ten_day_batches_and_upserted(client: TestClient) -> None:
+    project = client.post("/api/projects", json={"title": "100 days", "format": "series"}).json()
+    url = f"/api/projects/{project['id']}/story-days/21"
+    payload = {
+        "title": "The frozen signal",
+        "narration": "You find a weak radio signal.",
+        "visual_prompts": ["Wide shot of a frozen road", "Close-up of a damaged radio"],
+        "status": "review",
+    }
+    first = client.put(url, json=payload)
+    assert first.status_code == 200
+    assert first.json()["batch_number"] == 3
+    assert first.json()["visual_prompts"] == payload["visual_prompts"]
+    payload["title"] = "The signal returns"
+    second = client.put(url, json=payload)
+    assert second.status_code == 200
+    assert second.json()["title"] == "The signal returns"
+    listing = client.get(f"/api/projects/{project['id']}/story-days?batch=3")
+    assert listing.json()["total"] == 1
+
+
+def test_story_day_rejects_out_of_range_day(client: TestClient) -> None:
+    project = client.post("/api/projects", json={"title": "100 days", "format": "series"}).json()
+    response = client.put(f"/api/projects/{project['id']}/story-days/101", json={})
+    assert response.status_code == 422
