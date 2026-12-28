@@ -155,3 +155,26 @@
 
 .learning-brief-toggle { display:inline-flex; align-items:center; gap:8px; color:var(--muted,#a1a1b5); font-size:11px; line-height:1.4; padding:8px 10px; border:1px solid var(--border,#303044); border-radius:8px; background:rgba(255,255,255,.025); cursor:pointer; }
 .learning-brief-toggle input { accent-color:#9b83ff; width:14px; height:14px; margin:0; }
+
+/* Publishing queue */
+.publishing-workspace{display:flex;flex-direction:column;gap:22px}
+.publishing-create,.publishing-preview{padding:24px}
+.publishing-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:22px}
+.publishing-fields label{display:flex;flex-direction:column;gap:8px;color:#aaa5bd;font-size:12px;font-weight:600}
+.publishing-fields input,.publishing-fields select,.publishing-fields textarea{width:100%;border:1px solid #343044;border-radius:10px;background:#171522;color:#f3f2fa;padding:12px 13px;font:inherit;font-size:13px;outline:none}
+.publishing-fields input:focus,.publishing-fields select:focus,.publishing-fields textarea:focus{border-color:#8874ef}
+.publishing-wide{grid-column:1/-1}
+.publishing-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.publishing-warning{display:flex;align-items:center;gap:8px;color:#b8addf;font-size:12px;margin:16px 0 0}
+.publishing-list{display:flex;flex-direction:column;gap:14px}
+.publishing-draft{border:1px solid #302c40;border-radius:14px;background:#171522;padding:18px 20px}
+.publishing-draft-main{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
+.publishing-draft-main>div{display:flex;flex-direction:column;gap:6px}
+.publishing-draft-main strong{font-size:14px;color:#f3f2fa}
+.publishing-draft-main span,.publishing-draft p{font-size:12px;color:#9b96ad}
+.publishing-draft p{margin:12px 0;white-space:pre-wrap}
+.publishing-status{border-radius:20px;padding:6px 10px;background:#29253a;color:#c5b9ff!important;font-size:10px!important;text-transform:uppercase;letter-spacing:.04em}
+.publishing-status.approved_for_manual_upload{background:#17342d;color:#8ce0b7!important}
+.publishing-status.rejected{background:#3a2529;color:#f0a3a8!important}
+.publishing-preview video{display:block;width:100%;max-height:560px;background:#08070c;border-radius:12px}
+@media(max-width:700px){.publishing-fields{grid-template-columns:1fr}.publishing-wide{grid-column:auto}.publishing-create,.publishing-preview{padding:16px}.publishing-draft-main{flex-direction:column}}
