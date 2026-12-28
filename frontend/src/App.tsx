@@ -45,6 +45,7 @@ function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [paused, setPaused] = useState(false);
   const [apiConnected, setApiConnected] = useState(false);
+  const [workerState, setWorkerState] = useState<{ running: boolean; registered_handlers: string[]; last_error: string | null } | null>(null);
   const [notice, setNotice] = useState("");
   const groups = [...new Set(navItems.map((item) => item.group))];
 
@@ -52,15 +53,18 @@ function App() {
     let active = true;
     const loadLocalState = async () => {
       try {
-        const [healthResponse, automationResponse] = await Promise.all([
+        const [healthResponse, automationResponse, workerResponse] = await Promise.all([
           fetch("http://127.0.0.1:8765/api/health"),
           fetch("http://127.0.0.1:8765/api/automation"),
+          fetch("http://127.0.0.1:8765/api/worker"),
         ]);
-        if (!healthResponse.ok || !automationResponse.ok) throw new Error("Local API unavailable");
+        if (!healthResponse.ok || !automationResponse.ok || !workerResponse.ok) throw new Error("Local API unavailable");
         const automation = await automationResponse.json() as { paused: boolean };
+        const worker = await workerResponse.json() as { running: boolean; registered_handlers: string[]; last_error: string | null };
         if (active) {
           setApiConnected(true);
           setPaused(automation.paused);
+          setWorkerState(worker);
         }
       } catch {
         if (active) setApiConnected(false);
@@ -198,8 +202,8 @@ function App() {
 
             <section className="panel system-panel">
               <div className="panel-heading"><div><h2>System status</h2><p>Local services and integrations.</p></div><span className="system-badge"><span /> {apiConnected ? "API CONNECTED" : "API OFFLINE"}</span></div>
-              <div className="system-list">{jobs.map((job) => <div className="system-row" key={job.name}><span className={`system-dot ${job.name === "Local API" ? (apiConnected ? "green" : "muted") : job.dot}`} /><div className="system-copy"><strong>{job.name}</strong><span>{job.detail}</span></div><small>{job.name === "Local API" ? (apiConnected ? "Connected" : "Not running") : job.status}</small></div>)}</div>
-              <div className="system-footer"><Gauge size={15} /><span>{apiConnected ? "Local API is responding. Resource monitoring comes next." : "Start the local API to enable desktop controls."}</span></div>
+              <div className="system-list">{jobs.map((job) => <div className="system-row" key={job.name}><span className={`system-dot ${job.name === "Local API" ? (apiConnected ? "green" : "muted") : job.dot}`} /><div className="system-copy"><strong>{job.name}</strong><span>{job.detail}</span></div><small>{job.name === "Local API" ? (apiConnected ? "Connected" : "Not running") : job.name === "Production pipeline" ? (workerState?.running ? (workerState.registered_handlers.length ? "Worker ready" : "No handlers configured") : "Offline") : job.status}</small></div>)}</div>
+              <div className="system-footer"><Gauge size={15} /><span>{!apiConnected ? "Start the local API to enable desktop controls." : workerState?.running ? (workerState.registered_handlers.length ? "Background worker is running with registered handlers." : "Background worker is online, but no production handlers are connected yet.") : "Local API is responding; background worker is offline."}</span></div>
             </section>
           </div>
 
