@@ -7,7 +7,7 @@ from typing import Any
 from googleapiclient.discovery import build
 
 from app import youtube_integration
-from app.database import fetch_analytics_snapshots, save_analytics_snapshot
+from app.database import fetch_analytics_snapshots, fetch_latest_analytics_snapshot, fetch_research_runs, save_analytics_snapshot
 
 METRICS = (
     "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,"
@@ -153,3 +153,65 @@ def performance_report(days: int = 28, today: date | None = None) -> dict[str, A
     report["snapshot_id"] = save_analytics_snapshot(start.isoformat(), end.isoformat(), report)
     report["history"] = fetch_analytics_snapshots(limit=8)
     return report
+
+
+
+def build_learning_brief() -> dict[str, Any]:
+    """Build a human-reviewable, deterministic brief from the latest saved data."""
+    snapshot = fetch_latest_analytics_snapshot()
+    if snapshot is None:
+        raise RuntimeError("Run channel analytics first; no saved performance report exists.")
+
+    report = snapshot["report"]
+    videos = report.get("videos", [])
+    top_views = sorted(videos, key=lambda item: item.get("views", 0), reverse=True)[:3]
+    retention = sorted(
+        [item for item in videos if item.get("average_view_percentage", 0) > 0],
+        key=lambda item: item.get("average_view_percentage", 0),
+        reverse=True,
+    )[:3]
+
+    research_runs = fetch_research_runs(limit=1)
+    competitor = research_runs[0]["result"] if research_runs else {}
+    competitor_videos = competitor.get("videos", [])[:5]
+    keywords = (competitor.get("summary") or {}).get("top_keywords", [])[:8]
+
+    actions = []
+    if top_views:
+        actions.append({
+            "source": "own_channel_views",
+            "recommendation": "Review the subject, title promise, and opening 15 seconds of these channel videos before choosing the next story angle.",
+            "examples": [{"title": item.get("title", ""), "views": item.get("views", 0), "url": item.get("url", "")} for item in top_views],
+        })
+    if retention:
+        actions.append({
+            "source": "own_channel_retention",
+            "recommendation": "Inspect pacing and clarity in the videos with the strongest average viewed percentage; treat these as hypotheses, not causal findings.",
+            "examples": [{"title": item.get("title", ""), "average_view_percentage": item.get("average_view_percentage", 0), "url": item.get("url", "")} for item in retention],
+        })
+    if keywords or competitor_videos:
+        actions.append({
+            "source": "public_competitor_research",
+            "recommendation": "Use public competitor titles and recurring words only to generate differentiated ideas. Do not copy titles, scripts, thumbnails, or assume their view counts predict your channel's results.",
+            "keywords": [item.get("word", "") for item in keywords],
+            "examples": [{"title": item.get("title", ""), "views": item.get("views", 0), "url": item.get("url", "")} for item in competitor_videos],
+        })
+    return {
+        "analytics_period": {"start_date": snapshot["start_date"], "end_date": snapshot["end_date"]},
+        "analytics_snapshot_id": snapshot["id"],
+        "competitor_research_id": research_runs[0]["id"] if research_runs else None,
+        "sample_size": len(videos),
+        "actions": actions,
+        "writing_constraints": [
+            "Preserve the established Story Bible, protagonist identity, physical inventory, and continuity.",
+            "Use the evidence as creative hypotheses, not guaranteed growth tactics.",
+            "Do not imitate competitor wording or reproduce their story beats.",
+            "Keep the channel's grounded second-person survival identity.",
+            "Do not invent performance data or imply causation.",
+        ],
+        "limitations": [
+            "The brief uses the latest saved analytics snapshot and, if available, the latest competitor research run; it does not fetch fresh data itself.",
+            "Competitor figures are public metrics and are not directly comparable to the channel's private retention or watch-time metrics.",
+            "Small samples produce weak signals; all recommendations require human review.",
+        ],
+    }
