@@ -435,7 +435,7 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
 
 
 function YouTubeSettings({ apiConnected, onNotice }: { apiConnected: boolean; onNotice: (message: string) => void }) {
-  const [channel, setChannel] = useState<{ id: string; title: string; views: number; subscribers: number; videos: number } | null>(null);
+  const [channel, setChannel] = useState<{ id: string; title: string; views: number; subscribers: number | null; videos: number } | null>(null);
   const [connected, setConnected] = useState(false);
   const [analytics, setAnalytics] = useState<{ views: number; watch_time_hours: number; subscribers_gained: number; start_date: string; end_date: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -488,7 +488,7 @@ function YouTubeSettings({ apiConnected, onNotice }: { apiConnected: boolean; on
     <div className="studio-panel-heading"><div><h2>YouTube account</h2><p>Connect your channel to read channel details and analytics.</p></div><span className="system-badge"><span /> {connected ? "CONNECTED" : "NOT CONNECTED"}</span></div>
     {!apiConnected ? <p className="studio-muted">Start the local API before connecting your channel.</p> : <>
       <p className="studio-muted">This version requests read-only access only. It cannot upload, edit, or publish videos.</p>
-      {channel && <div className="studio-editorial-card"><h3>{channel.title}</h3><p>Channel ID: {channel.id}</p><p>Lifetime public totals: {channel.views.toLocaleString()} views · {channel.subscribers.toLocaleString()} subscribers · {channel.videos.toLocaleString()} videos</p></div>}
+      {channel && <div className="studio-editorial-card"><h3>{channel.title}</h3><p>Channel ID: {channel.id}</p><p>Lifetime public totals: {channel.views.toLocaleString()} views · {channel.subscribers === null ? "Subscriber count hidden" : channel.subscribers.toLocaleString() + " subscribers"} · {channel.videos.toLocaleString()} videos</p></div>}
       <div className="studio-actions">
         {!connected && <button className="studio-generate" disabled={busy} onClick={() => void connect()}><Youtube size={15} /> Connect Google account</button>}
         <button className="studio-voice" disabled={busy} onClick={() => void refresh()}>Refresh status</button>
