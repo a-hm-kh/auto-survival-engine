@@ -17,7 +17,7 @@ def _shot_type(prompt: str) -> str:
         return "wide"
     if any(word in value for word in ("overhead", "top-down", "bird's-eye")):
         return "overhead"
-    if re.search(r"\\bpov\\b", value) or any(word in value for word in ("first-person", "point of view")):
+    if re.search(r"\bpov\b", value) or any(word in value for word in ("first-person", "point of view")):
         return "POV"
     return "medium"
 
