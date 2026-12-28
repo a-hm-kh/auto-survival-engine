@@ -68,7 +68,7 @@ def initialize_database() -> None:
             );
             CREATE INDEX IF NOT EXISTS idx_story_days_project_batch
                 ON story_days(project_id, batch_number, day_number);
-            CREATE TABLE IF NOT EXISTS scene_plans (
+            CREATE TABLE IF NOT EXISTS research_runs (\n                id TEXT PRIMARY KEY, queries_json TEXT NOT NULL, result_json TEXT NOT NULL,\n                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n            );\n            CREATE TABLE IF NOT EXISTS scene_plans (
                 project_id TEXT NOT NULL REFERENCES content_projects(id) ON DELETE CASCADE,
                 day_number INTEGER NOT NULL CHECK(day_number BETWEEN 1 AND 100),
                 plan_json TEXT NOT NULL,
@@ -391,3 +391,34 @@ def is_job_cancelled(job_id: str) -> bool:
     with connect() as connection:
         row = connection.execute("SELECT status FROM jobs WHERE id=?", (job_id,)).fetchone()
     return row is None or row["status"] == "cancelled"
+
+
+
+def save_research_run(queries: list[str], result: dict) -> str:
+    from uuid import uuid4
+    run_id = str(uuid4())
+    with connect() as connection:
+        connection.execute(
+            "INSERT INTO research_runs (id, queries_json, result_json) VALUES (?, ?, ?)",
+            (run_id, json.dumps(queries, ensure_ascii=False),
+             json.dumps(result, ensure_ascii=False)),
+        )
+        connection.execute(
+            """DELETE FROM research_runs WHERE id NOT IN
+            (SELECT id FROM research_runs ORDER BY created_at DESC LIMIT 30)"""
+        )
+    return run_id
+
+
+def fetch_research_runs(limit: int = 20) -> list[dict]:
+    with connect() as connection:
+        rows = connection.execute(
+            """SELECT id, queries_json, result_json, created_at FROM research_runs
+            ORDER BY created_at DESC LIMIT ?""", (limit,)
+        ).fetchall()
+    return [{
+        "id": row["id"],
+        "queries": json.loads(row["queries_json"]),
+        "result": json.loads(row["result_json"]),
+        "created_at": row["created_at"],
+    } for row in rows]
