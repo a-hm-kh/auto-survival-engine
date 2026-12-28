@@ -693,3 +693,66 @@ def test_editorial_voiceover_queue_requires_saved_script(client: TestClient, mon
     response = client.post(f"/api/projects/{project['id']}/editorial/short-voiceover?batch=1")
     assert response.status_code == 409
     assert "script first" in response.json()["detail"]
+
+
+def test_editorial_subtitle_chunks_preserve_all_narration(tmp_path) -> None:
+    from app.editorial_video import _split_sentences, _write_editorial_srt
+
+    narration = "The road is gone. You follow the river. A light appears beyond the trees."
+    chunks = _split_sentences(narration, 2)
+    assert len(chunks) == 2
+    assert "The road is gone." in chunks[0]
+    assert "A light appears beyond the trees." in chunks[1]
+    subtitle = tmp_path / "short.srt"
+    _write_editorial_srt(subtitle, narration, 48.0, 2)
+    saved = subtitle.read_text(encoding="utf-8-sig")
+    assert "00:00:00,000 -->" in saved
+    assert "A light appears beyond the trees." in saved
+
+
+def test_editorial_slideshow_builds_vertical_or_horizontal_ffmpeg_command(tmp_path, monkeypatch) -> None:
+    from app import editorial_video
+
+    images = []
+    for index in range(3):
+        path = tmp_path / f"image-{index}.png"
+        path.write_bytes(b"image")
+        images.append(path)
+    audio = tmp_path / "voice.mp3"
+    audio.write_bytes(b"audio")
+    output = tmp_path / "final.mp4"
+    subtitles = tmp_path / "final.srt"
+    monkeypatch.setattr(editorial_video.shutil, "which", lambda name: "ffmpeg" if name == "ffmpeg" else "ffprobe")
+    monkeypatch.setattr(editorial_video, "_probe_duration", lambda path: 48.0)
+    captured = {}
+
+    def fake_run(command, **kwargs):
+        captured["command"] = command
+        return None
+
+    monkeypatch.setattr(editorial_video.subprocess, "run", fake_run)
+    result = editorial_video._render_slideshow(
+        images, audio, output, subtitles, "You cross the valley. You find shelter.", 1080, 1920
+    )
+    command = captured["command"]
+    assert "scale=1080:1920:force_original_aspect_ratio=increase" in command[command.index("-filter_complex") + 1]
+    assert command[command.index("-map") + 2] == "4:a:0"
+    assert result["resolution"] == "1080x1920"
+    assert subtitles.is_file()
+    assert "You find shelter." in subtitles.read_text(encoding="utf-8-sig")
+
+
+@pytest.mark.asyncio
+async def test_editorial_video_worker_requires_current_voiceover(monkeypatch) -> None:
+    from app import editorial_video
+
+    monkeypatch.setattr(editorial_video, "read_editorial_script", lambda project_id, batch=None: {
+        "narration": "You keep moving through the storm."
+    })
+    monkeypatch.setattr(editorial_video.database, "fetch_story_days", lambda project_id, batch=None: [])
+    with pytest.raises(editorial_video.EditorialVideoError, match="source story days"):
+        await editorial_video.render_editorial_video(
+            {"payload": {"project_id": "00000000-0000-0000-0000-000000000001",
+                         "script_type": "short", "batch_number": 1}},
+            lambda value: None, lambda: False,
+        )
