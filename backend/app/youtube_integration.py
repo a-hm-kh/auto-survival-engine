@@ -84,7 +84,10 @@ def _credentials() -> Credentials | None:
 
 
 def disconnect() -> None:
-    keyring.delete_password(SERVICE, ACCOUNT)
+    try:
+        keyring.delete_password(SERVICE, ACCOUNT)
+    except keyring.errors.PasswordDeleteError:
+        pass
 
 
 def channel_status() -> dict[str, Any]:
