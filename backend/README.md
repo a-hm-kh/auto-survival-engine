@@ -33,4 +33,4 @@ ffmpeg -version
 ffprobe -version
 ```
 
-In Content Studio, approve all ten days, generate the voiceover batch, then choose **Add sound effects**. The mixer keeps narration at 100%, starts effects at 18% (about 15 dB lower), ducks effects while speech is present, and applies a peak limiter. Original voice MP3s, effect WAVs, mixed MP3s, and a JSON manifest are retained under the local AutoSurvivalEngine project folder.
+In Content Studio, approve all ten days, generate the voiceover batch, then choose **Add sound effects**. The mixer exposes narration and effects gain sliders in Content Studio. Effects are server-limited to no more than 35% of narration gain (at least about 9 dB lower), automatically ducked while speech is present, and passed through a peak limiter. Changing either slider causes the existing batch to be remixed from the preserved source tracks. Original voice MP3s, effect WAVs, mixed MP3s, and a JSON manifest are retained under the local AutoSurvivalEngine project folder.
