@@ -199,7 +199,7 @@ async def queue_voiceover(project_id: str, batch: int = Query(default=1, ge=1, l
 
 
 @app.post("/api/projects/{project_id}/sound-effects", status_code=202, tags=["media"])
-async def queue_sound_effects(project_id: str, settings: SoundEffectsRequest, batch: int = Query(default=1, ge=1, le=10)) -> dict:
+async def queue_sound_effects(project_id: str, settings: SoundEffectsRequest = SoundEffectsRequest(), batch: int = Query(default=1, ge=1, le=10)) -> dict:
     if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
         raise HTTPException(status_code=404, detail="Project not found.")
     days = fetch_story_days(project_id, batch)
