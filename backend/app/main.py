@@ -7,7 +7,8 @@ from pydantic import BaseModel, Field
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
-    initialize_database, retry_job, set_setting, update_job_status,
+    fetch_story_bible, fetch_story_days, initialize_database, retry_job, save_story_bible,
+    save_story_day, set_setting, update_job_status,
 )
 
 
@@ -17,7 +18,7 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(title="Auto Survival Engine API", version="0.4.0",
+app = FastAPI(title="Auto Survival Engine API", version="0.5.0",
               description="Local API for the Auto Survival Engine desktop application.",
               lifespan=lifespan)
 
@@ -28,7 +29,7 @@ app.add_middleware(
         "http://tauri.localhost", "https://tauri.localhost",
     ],
     allow_credentials=False,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PUT"],
     allow_headers=["Content-Type"],
 )
 
@@ -64,9 +65,24 @@ class JobStatusUpdate(BaseModel):
     error_message: str | None = Field(default=None, max_length=2000)
 
 
+class StoryBibleUpdate(BaseModel):
+    setting: str = Field(default="", max_length=12000)
+    protagonist: str = Field(default="", max_length=12000)
+    survival_rules: str = Field(default="", max_length=12000)
+    tone_and_style: str = Field(default="", max_length=12000)
+    continuity_notes: str = Field(default="", max_length=20000)
+
+
+class StoryDayUpdate(BaseModel):
+    title: str = Field(default="", max_length=300)
+    narration: str = Field(default="", max_length=30000)
+    visual_prompts: list[str] = Field(default_factory=list, max_length=40)
+    status: Literal["draft", "review", "approved"] = "draft"
+
+
 @app.get("/api/health", tags=["system"])
 async def health() -> dict[str, str]:
-    return {"status": "ok", "service": "auto-survival-engine", "version": "0.4.0"}
+    return {"status": "ok", "service": "auto-survival-engine", "version": "0.5.0"}
 
 
 @app.get("/api/dashboard", response_model=DashboardSummary, tags=["dashboard"])
@@ -97,6 +113,47 @@ async def list_projects(limit: int = Query(default=50, ge=1, le=200)) -> dict:
 @app.post("/api/projects", status_code=201, tags=["projects"])
 async def add_project(project: ProjectCreate) -> dict:
     return create_project(project.title, project.format)
+
+
+@app.get("/api/projects/{project_id}/story-bible", tags=["story"])
+async def get_project_story_bible(project_id: str) -> dict:
+    bible = fetch_story_bible(project_id)
+    if bible is None:
+        raise HTTPException(status_code=404, detail="Story bible not found for this project.")
+    return bible
+
+
+@app.put("/api/projects/{project_id}/story-bible", tags=["story"])
+async def put_project_story_bible(project_id: str, bible: StoryBibleUpdate) -> dict:
+    saved = save_story_bible(project_id, bible.model_dump())
+    if saved is None:
+        raise HTTPException(status_code=404, detail="Project not found.")
+    return saved
+
+
+@app.get("/api/projects/{project_id}/story-days", tags=["story"])
+async def get_project_story_days(
+    project_id: str, batch: int | None = Query(default=None, ge=1, le=10)
+) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    items = fetch_story_days(project_id, batch)
+    return {"items": items, "total": len(items), "batch": batch}
+
+
+@app.put("/api/projects/{project_id}/story-days/{day_number}", tags=["story"])
+async def put_project_story_day(project_id: str, day_number: int, day: StoryDayUpdate) -> dict:
+    if not 1 <= day_number <= 100:
+        raise HTTPException(status_code=422, detail="day_number must be between 1 and 100.")
+    try:
+        saved = save_story_day(
+            project_id, day_number, day.title, day.narration, day.visual_prompts, day.status
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    if saved is None:
+        raise HTTPException(status_code=404, detail="Project not found.")
+    return saved
 
 
 @app.get("/api/jobs", tags=["jobs"])
