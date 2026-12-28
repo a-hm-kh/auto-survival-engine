@@ -122,3 +122,57 @@ def test_story_day_rejects_out_of_range_day(client: TestClient) -> None:
     project = client.post("/api/projects", json={"title": "100 days", "format": "series"}).json()
     response = client.put(f"/api/projects/{project['id']}/story-days/101", json={})
     assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_worker_claims_and_completes_only_supported_jobs(tmp_path, monkeypatch) -> None:
+    from app import database
+    from app.worker import JobWorker
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "worker.sqlite3")
+    database.initialize_database()
+    queued = database.create_job("script", "Create first script")
+
+    async def script_handler(job, report_progress, cancelled):
+        assert job["id"] == queued["id"]
+        assert not cancelled()
+        report_progress(55)
+
+    worker = JobWorker(handlers={"script": script_handler})
+    assert await worker.run_once() is True
+    saved = database.fetch_jobs()[0]
+    assert saved["status"] == "completed"
+    assert saved["progress"] == 100
+    assert saved["attempts"] == 1
+
+
+@pytest.mark.asyncio
+async def test_worker_does_not_claim_jobs_without_handlers_or_when_paused(tmp_path, monkeypatch) -> None:
+    from app import database
+    from app.worker import JobWorker
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "worker-pause.sqlite3")
+    database.initialize_database()
+    database.create_job("script", "Keep queued")
+    worker = JobWorker(handlers={})
+    assert await worker.run_once() is False
+    database.set_setting("automation_paused", "true")
+    worker = JobWorker(handlers={"script": lambda *_: None})
+    assert await worker.run_once() is False
+    assert database.fetch_jobs()[0]["status"] == "queued"
+
+
+@pytest.mark.asyncio
+async def test_worker_records_handler_errors_as_failed(tmp_path, monkeypatch) -> None:
+    from app import database
+    from app.worker import JobWorker
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "worker-error.sqlite3")
+    database.initialize_database()
+    database.create_job("script", "Fail clearly")
+
+    async def broken_handler(*_args):
+        raise RuntimeError("Provider is not configured")
+
+    worker = JobWorker(handlers={"script": broken_handler})
+    assert await worker.run_once() is True
+    saved = database.fetch_jobs()[0]
+    assert saved["status"] == "failed"
+    assert "Provider is not configured" in saved["error_message"]
