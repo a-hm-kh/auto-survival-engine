@@ -598,7 +598,7 @@ async def test_editorial_short_script_is_saved_and_word_count_is_checked(tmp_pat
             f"You cross the frozen valley on day {number}, ration your water, and follow the radio signal. " * 3,
             ["Wide cinematic frozen valley", "Close-up of radio"], status="approved",
         )
-    narration = " ".join(["You follow the signal through the frozen valley."] * 22)
+    narration = " ".join(["You follow the signal through the frozen valley."] * 14)
     async def fake_chat_json(messages):
         prompt = json.loads(messages[1]["content"])
         assert prompt["batch"] == 1
