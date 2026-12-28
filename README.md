@@ -89,3 +89,18 @@ After approving the ten source days, generate a 105–125 word batch recap or, a
 - Editorial voiceovers use the same online Edge TTS voice as daily narration. They are resumable and regenerated when the script text changes.
 
 These endpoints generate audio only. They do not yet assemble the ten batch Shorts or the final 8–10 minute film, and they do not upload or publish anything to YouTube.
+
+
+## Final editorial video assembly
+
+Once a batch Short script and its dedicated editorial voiceover are ready, use **Assemble final batch Short** in Content Studio. The assembler selects one representative generated scene image from each of the ten days, keeps the day order, uses the editorial recap MP3 as the only audio track, and renders one vertical 1080×1920 H.264/AAC MP4. It also writes an SRT subtitle sidecar. This is the final batch Short, distinct from the ten daily draft clips.
+
+Once the 100-day film script and its dedicated voiceover are ready, use **Assemble 8–10 min film**. The assembler selects one representative generated image from each of the 100 days in chronological order and renders a horizontal 1920×1080 film using the long-form editorial MP3. The video duration follows the actual voiceover duration; the script target is 1,050–1,250 words, so verify the resulting duration before publishing. Both outputs are incremental: an existing output is reused only when the script text, audio, and selected image file signatures still match.
+
+Endpoints:
+- `POST /api/projects/{project_id}/editorial/short-video?batch=1` queues one final Short; `GET` returns its manifest and preview URL.
+- `POST /api/projects/{project_id}/editorial/long-video` queues the full film; `GET` returns its manifest and preview URL.
+- The corresponding `/file` endpoints stream the generated MP4.
+- SRT sidecars are saved beside the MP4.
+
+The current visual assembly uses still images with a subtle pan/zoom effect, not AI-generated motion video. Subtitle timing is estimated from narration sentence word counts rather than forced-alignment timestamps. The 100-day film uses one representative still per day, not every generated shot. No upload or publication occurs automatically. FFmpeg and FFprobe must be installed locally; the actual Windows render must be tested on the user's laptop.
