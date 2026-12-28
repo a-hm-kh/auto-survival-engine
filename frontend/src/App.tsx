@@ -45,11 +45,12 @@ type StudioProject = { id: string; title: string; format: string; status: string
 type StudioDay = { day_number: number; title: string; narration: string; visual_prompts: string[]; status: string };
 type ScenePlan = { day_number: number; title: string; scene_count: number; estimated_duration_seconds: number; scenes: Array<{ scene_id: string; scene_number: number; shot_type: string; narration_segment: string; visual_prompt: string; duration_seconds: number; sound_cue: string; transition: string; asset_status: string; image_file?: string }> };
 type RenderedVideo = { day_number: number; video_file: string; subtitle_file: string; duration_seconds: number; resolution: string };
+type EditorialScript = { title: string; narration: string; word_count: number; estimated_duration_seconds: number; visual_beats: string[] };
 type Bible = { setting: string; protagonist: string; survival_rules: string; tone_and_style: string; continuity_notes: string };
 const emptyBible: Bible = { setting: "", protagonist: "", survival_rules: "", tone_and_style: "", continuity_notes: "" };
 
-function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffectsReady, imageGenerationReady, videoReady, onNotice }: {
-  apiConnected: boolean; workerReady: boolean; voiceoverReady: boolean; soundEffectsReady: boolean; imageGenerationReady: boolean; videoReady: boolean; onNotice: (message: string) => void;
+function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffectsReady, imageGenerationReady, videoReady, editorialReady, onNotice }: {
+  apiConnected: boolean; workerReady: boolean; voiceoverReady: boolean; soundEffectsReady: boolean; imageGenerationReady: boolean; videoReady: boolean; editorialReady: boolean; onNotice: (message: string) => void;
 }) {
   const [projects, setProjects] = useState<StudioProject[]>([]);
   const [projectId, setProjectId] = useState("");
@@ -65,6 +66,9 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
   const [effectsGain, setEffectsGain] = useState(0.18);
   const [scenePlans, setScenePlans] = useState<ScenePlan[]>([]);
   const [renderedVideos, setRenderedVideos] = useState<RenderedVideo[]>([]);
+  const [shortScript, setShortScript] = useState<EditorialScript | null>(null);
+  const [longScript, setLongScript] = useState<EditorialScript | null>(null);
+  const [allDaysApproved, setAllDaysApproved] = useState(false);
 
   const loadProjects = async () => {
     const response = await fetch("http://127.0.0.1:8765/api/projects");
@@ -81,7 +85,7 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
 
   useEffect(() => {
     if (!apiConnected || !projectId) {
-      setBible(emptyBible); setDays([]); setScenePlans([]); return;
+      setBible(emptyBible); setDays([]); setScenePlans([]); setShortScript(null); setLongScript(null); setAllDaysApproved(false); return;
     }
     let active = true;
     const load = async () => {
@@ -261,6 +265,26 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
     finally { setBusy(false); }
   };
 
+  const queueEditorial = async (kind: "short-script" | "long-script") => {
+    if (!projectId) return;
+    setBusy(true);
+    try {
+      const url = "http://127.0.0.1:8765/api/projects/" + projectId + "/editorial/" + kind +
+        (kind === "short-script" ? "?batch=" + batch : "");
+      const response = await fetch(url, { method: "POST" });
+      const data = await response.json() as { detail?: string; job?: { id: string; status: string; progress: number; error_message: string | null } };
+      if (!response.ok) throw new Error(data.detail || "Could not queue editorial writing");
+      if (data.job) {
+        setActiveJobId(data.job.id);
+        setJobState({ status: data.job.status, progress: data.job.progress, error_message: data.job.error_message });
+      }
+      onNotice(kind === "short-script"
+        ? "Short recap writing queued for batch " + batch + "."
+        : "Full 100-day film script writing queued.");
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Could not queue editorial writing."); }
+    finally { setBusy(false); }
+  };
+
   const generateBatch = async () => {
     if (!projectId) return;
     setBusy(true);
@@ -305,10 +329,14 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
             ] as const).map(([key, label, placeholder]) => <label className="studio-field" key={key}><span>{label}</span><textarea value={bible[key]} placeholder={placeholder} onChange={(event) => setBible((current) => ({ ...current, [key]: event.target.value }))} rows={key === "continuity_notes" ? 3 : 2} /></label>)}
           </section>
           <section className="studio-panel">
-            <div className="studio-panel-heading"><div><h2>100-day production</h2><p>Each batch contains ten days. Drafts are saved individually.</p></div><div className="studio-actions"><button className="studio-generate" disabled={busy || !workerReady || !apiConnected} onClick={() => void generateBatch()}><Sparkles size={15} /> Generate batch {batch}</button><button className="studio-voice" disabled={busy || !voiceoverReady || days.length !== 10 || days.some((day) => day.status !== "approved")} onClick={() => void generateVoiceover()}>Create voiceover</button><button className="studio-voice" disabled={busy || !soundEffectsReady || !voiceoverReady || days.length !== 10 || days.some((day) => day.status !== "approved")} onClick={() => void generateSoundEffects()}>Add sound effects</button><button className="studio-voice" disabled={busy || !apiConnected || days.length !== 10 || days.some((day) => day.status !== "approved") || days.some((day) => !day.visual_prompts.length)} onClick={() => void buildShotLists()}>Build shot lists</button><button className="studio-voice" disabled={busy || !imageGenerationReady || !apiConnected || days.length !== 10 || days.some((day) => day.status !== "approved") || scenePlans.length !== 10} onClick={() => void generateImages()}>Generate images</button><button className="studio-voice" disabled={busy || !videoReady || !apiConnected || days.length !== 10 || days.some((day) => day.status !== "approved") || scenePlans.length !== 10 || scenePlans.some((plan) => plan.scenes.some((scene) => scene.asset_status !== "generated"))} onClick={() => void renderVideos()}>Render daily videos</button></div></div>
+            <div className="studio-panel-heading"><div><h2>100-day production</h2><p>Each batch contains ten days. Drafts are saved individually.</p></div><div className="studio-actions"><button className="studio-generate" disabled={busy || !workerReady || !apiConnected} onClick={() => void generateBatch()}><Sparkles size={15} /> Generate batch {batch}</button><button className="studio-voice" disabled={busy || !voiceoverReady || days.length !== 10 || days.some((day) => day.status !== "approved")} onClick={() => void generateVoiceover()}>Create voiceover</button><button className="studio-voice" disabled={busy || !soundEffectsReady || !voiceoverReady || days.length !== 10 || days.some((day) => day.status !== "approved")} onClick={() => void generateSoundEffects()}>Add sound effects</button><button className="studio-voice" disabled={busy || !apiConnected || days.length !== 10 || days.some((day) => day.status !== "approved") || days.some((day) => !day.visual_prompts.length)} onClick={() => void buildShotLists()}>Build shot lists</button><button className="studio-voice" disabled={busy || !imageGenerationReady || !apiConnected || days.length !== 10 || days.some((day) => day.status !== "approved") || scenePlans.length !== 10} onClick={() => void generateImages()}>Generate images</button><button className="studio-voice" disabled={busy || !videoReady || !apiConnected || days.length !== 10 || days.some((day) => day.status !== "approved") || scenePlans.length !== 10 || scenePlans.some((plan) => plan.scenes.some((scene) => scene.asset_status !== "generated"))} onClick={() => void renderVideos()}>Render daily videos</button><button className="studio-voice" disabled={busy || !editorialReady || !apiConnected || days.length !== 10 || days.some((day) => day.status !== "approved")} onClick={() => void queueEditorial("short-script")}>Write batch Short script</button><button className="studio-voice" disabled={busy || !editorialReady || !apiConnected || !allDaysApproved} onClick={() => void queueEditorial("long-script")}>Write 8–10 min film script</button></div></div>
             <div className="batch-grid">{Array.from({ length: 10 }, (_, index) => index + 1).map((number) => <button key={number} className={batch === number ? "batch-button active" : "batch-button"} onClick={() => setBatch(number)}>Batch {number}<small>Days {(number - 1) * 10 + 1}–{number * 10}</small></button>)}</div>
             {scenePlans.length > 0 && <div className="studio-scene-plans"><div className="studio-scene-heading"><strong>Shot lists · Batch {batch}</strong><span>{scenePlans.reduce((sum, plan) => sum + plan.scene_count, 0)} scenes planned</span></div>{scenePlans.map((plan) => <details key={plan.day_number}><summary>Day {String(plan.day_number).padStart(2, "0")} · {plan.title} <small>{plan.scene_count} shots · {Math.round(plan.estimated_duration_seconds)} sec</small></summary><div className="studio-scene-list">{plan.scenes.map((scene) => <article key={scene.scene_id}><div><b>Shot {scene.scene_number} · {scene.shot_type}</b><small>{scene.duration_seconds}s · {scene.sound_cue} · {scene.transition} · {scene.asset_status === "generated" ? "image ready" : "image pending"}</small></div>{scene.image_file && <img className="studio-scene-image" src={"http://127.0.0.1:8765/api/projects/" + projectId + "/images/" + scene.image_file + "?batch=" + batch} alt={"Generated image for " + scene.scene_id} loading="lazy" />}<p>{scene.visual_prompt}</p><p className="studio-scene-narration">{scene.narration_segment}</p></article>)}</div></details>)}</div>}
             {renderedVideos.length > 0 && <div className="studio-scene-plans"><div className="studio-scene-heading"><strong>Rendered vertical clips · Batch {batch}</strong><span>{renderedVideos.length} / 10 ready</span></div>{renderedVideos.map((item) => <article className="studio-video-item" key={item.day_number}><strong>Day {String(item.day_number).padStart(2, "0")} · {Math.round(item.duration_seconds || 0)} sec</strong><video controls preload="none" src={"http://127.0.0.1:8765/api/projects/" + projectId + "/videos/" + item.video_file + "?batch=" + batch} /><a href={"http://127.0.0.1:8765/api/projects/" + projectId + "/videos/" + item.video_file + "?batch=" + batch} target="_blank" rel="noreferrer">Open MP4</a><small>Subtitle file: {item.subtitle_file}</small></article>)}</div>}
+            {(shortScript || longScript) && <div className="studio-editorial-grid">
+              {shortScript && <article className="studio-editorial-card"><div className="studio-scene-heading"><strong>Batch {batch} · Short script</strong><span>{shortScript.word_count} words · ~{shortScript.estimated_duration_seconds}s</span></div><h3>{shortScript.title}</h3><p>{shortScript.narration}</p><details><summary>Visual beats ({shortScript.visual_beats.length})</summary><ul>{shortScript.visual_beats.map((beat, index) => <li key={index}>{beat}</li>)}</ul></details></article>}
+              {longScript && <article className="studio-editorial-card"><div className="studio-scene-heading"><strong>Full 100-day film script</strong><span>{longScript.word_count} words · ~{Math.round(longScript.estimated_duration_seconds / 60)} min</span></div><h3>{longScript.title}</h3><p>{longScript.narration}</p><details><summary>Visual beats ({longScript.visual_beats.length})</summary><ul>{longScript.visual_beats.map((beat, index) => <li key={index}>{beat}</li>)}</ul></details></article>}
+            </div>}
             <div className="studio-audio-controls">
               <div><label htmlFor="voice-gain">Narration level <strong>{Math.round(voiceGain * 100)}%</strong></label><input id="voice-gain" type="range" min="0.5" max="1.25" step="0.05" value={voiceGain} onChange={(event) => { const value = Number(event.target.value); setVoiceGain(value); setEffectsGain((current) => Math.min(current, Math.round(value * 0.35 * 100) / 100)); }} /></div>
               <div><label htmlFor="effects-gain">Sound effects level <strong>{Math.round(effectsGain * 100)}%</strong></label><input id="effects-gain" type="range" min="0.02" max={Math.max(0.02, Math.min(0.35, voiceGain * 0.35))} step="0.01" value={Math.min(effectsGain, voiceGain * 0.35)} onChange={(event) => setEffectsGain(Number(event.target.value))} /></div>
@@ -421,7 +449,7 @@ function App() {
 
         <div className="page-content">
           {notice && <div className="notice"><AlertCircle size={16} /><span>{notice}</span><button onClick={() => setNotice("")}>Dismiss</button></div>}
-          {active === "Content Studio" ? <ContentStudio apiConnected={apiConnected} workerReady={Boolean(workerState?.registered_handlers.includes("script"))} voiceoverReady={Boolean(workerState?.registered_handlers.includes("voiceover"))} soundEffectsReady={Boolean(workerState?.registered_handlers.includes("sound_effects"))} imageGenerationReady={Boolean(workerState?.registered_handlers.includes("images"))} videoReady={Boolean(workerState?.registered_handlers.includes("video"))} onNotice={setNotice} /> : <>
+          {active === "Content Studio" ? <ContentStudio apiConnected={apiConnected} workerReady={Boolean(workerState?.registered_handlers.includes("script"))} voiceoverReady={Boolean(workerState?.registered_handlers.includes("voiceover"))} soundEffectsReady={Boolean(workerState?.registered_handlers.includes("sound_effects"))} imageGenerationReady={Boolean(workerState?.registered_handlers.includes("images"))} videoReady={Boolean(workerState?.registered_handlers.includes("video"))} editorialReady={Boolean(workerState?.registered_handlers.includes("short_script") && workerState?.registered_handlers.includes("long_script"))} onNotice={setNotice} /> : <>
           <section className="welcome-row">
             <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR CHANNEL COMMAND CENTER</div><h1>Good to see you<span className="accent">.</span></h1><p className="welcome-sub">Everything happening with Auto Survival, in one place.</p></div>
             <div className="welcome-actions"><button className={`secondary-button ${paused ? "paused" : ""}`} onClick={() => void toggleAutomation()}>{paused ? <Play size={15} /> : <Pause size={15} />}{paused ? "Resume automation" : "Pause automation"}</button><button className="primary-button" onClick={() => selectNav("Content Studio")}><Plus size={17} /> Create content</button></div>
