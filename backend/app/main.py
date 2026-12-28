@@ -674,10 +674,12 @@ async def youtube_connect() -> dict:
 
 
 @app.get("/api/youtube/oauth/callback", tags=["youtube"])
-async def youtube_oauth_callback(code: str, state: str, error: str | None = None):
+async def youtube_oauth_callback(code: str | None = None, state: str | None = None, error: str | None = None):
     from fastapi.responses import HTMLResponse
     if error:
         return HTMLResponse("<h2>YouTube connection was not approved.</h2><p>You can close this tab and try again.</p>", status_code=400)
+    if not code or not state:
+        raise HTTPException(status_code=400, detail="Google callback is missing its authorization code or state.")
     try:
         result = youtube_integration.complete_authorization(code, state)
     except Exception as exc:
