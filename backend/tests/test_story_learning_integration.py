@@ -15,6 +15,7 @@ async def test_story_batch_includes_learning_brief_only_when_explicitly_enabled(
     monkeypatch.setattr(story_generation.database, "fetch_story_bible", lambda project_id: bible)
     monkeypatch.setattr(story_generation.database, "fetch_story_days", lambda project_id: [])
     monkeypatch.setattr(story_generation.database, "save_story_day", lambda *args, **kwargs: {})
+    monkeypatch.setattr(story_generation.database, "save_story_bible", lambda *args, **kwargs: {})
     learning = {"actions": [{"source": "own_channel_views", "recommendation": "Test stronger opening hooks."}]}
     monkeypatch.setattr(story_generation, "build_learning_brief", lambda: learning)
     captured = {}
