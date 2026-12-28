@@ -75,3 +75,15 @@ Once all ten days are approved and shot lists exist, use **Generate images** in 
 `%LOCALAPPDATA%\\AutoSurvivalEngine\\projects\\{project_id}\\batch-{NN}\\images`
 
 No image model runs on the laptop itself; requests are sent to the configured provider over the internet.
+
+## Editorial scripts: batch Shorts and full story
+
+Once all ten days in a batch are approved, Content Studio can queue **Write batch Short script**. The editorial writer uses the approved day narrations and Story Bible to produce one independent English, second-person recap per batch, targeting 105–125 words (approximately 45–60 seconds), with 6–8 visual beats. It is saved at:
+
+`%LOCALAPPDATA%\\AutoSurvivalEngine\\projects\\{project_id}\\editorial\\batch-{NN}\\short-script.json`
+
+After all 100 story days are approved, **Write 8–10 min film script** creates one chronological, compressed adaptation using the 100-day story outline. It targets 1,050–1,250 words and 12–18 visual beats, and is saved as:
+
+`%LOCALAPPDATA%\\AutoSurvivalEngine\\projects\\{project_id}\\editorial\\long-script.json`
+
+Both tasks use the configured OpenAI-compatible LLM provider and require `ASE_LLM_MODEL`; the application must be restarted after changing provider configuration. Generated scripts are validated for word count and visual-beat structure before being saved. The prompts explicitly constrain the model to the approved story canon; nevertheless, review the resulting script before production. These endpoints generate editorial text only: dedicated summary voiceover and final assembled Short/long-form video rendering are subsequent production stages.
