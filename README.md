@@ -4,9 +4,10 @@ A local-first desktop automation workspace for the Auto Survival YouTube channel
 
 ## Current foundation
 - React + TypeScript dashboard in a Tauri 2 Windows desktop shell.
-- FastAPI local service and SQLite persistence for settings, projects, and jobs.
-- Packaged desktop app is configured to start its bundled local API executable and stop it on exit.
-- Persistent job lifecycle with cancellation, retry, and recovery of interrupted running records after restart.
+- FastAPI local service and SQLite persistence for settings, projects, jobs, story bibles, and story-day drafts.
+- Persistent job lifecycle records with cancellation, retry, and recovery of interrupted running records after restart.
+- Story Bible fields for setting, protagonist, survival rules, tone/style, and continuity notes.
+- 100-day story storage, automatically grouped into ten batches of ten days; each day stores narration, visual prompts, and review status.
 - GitHub Actions workflow for backend tests and frontend build.
 
 ## Development
@@ -28,6 +29,9 @@ Frontend (from frontend/):
 - `GET /api/dashboard` — local project/job counts; YouTube metrics require OAuth integration.
 - `GET/POST /api/automation/pause` — read and persist the pause preference.
 - `GET/POST /api/projects` — list and create projects (`short`, `long`, `series`).
+- `GET/PUT /api/projects/{project_id}/story-bible` — read or save the project's continuity bible.
+- `GET /api/projects/{project_id}/story-days?batch=1` — list saved days, optionally filtered to one of ten batches.
+- `PUT /api/projects/{project_id}/story-days/{day_number}` — create or update a day (1–100), including narration, visual prompts, and review status.
 - `GET/POST /api/jobs` — list and enqueue work records.
 - `POST /api/jobs/{job_id}/status` — update lifecycle state (administrative/testing endpoint).
 - `POST /api/jobs/{job_id}/cancel` — mark queued or active records cancelled.
@@ -39,6 +43,8 @@ Job kinds are currently `research`, `script`, `images`, `voiceover`, `video`, an
 See backend/BUILD_WINDOWS.md. Build backend/dist/ase-api.exe with PyInstaller on Windows before running the Tauri installer build. A Windows installer build has not been verified.
 
 ## Current limitations
+- Story Bible and day drafts are persisted, but no AI model is connected to generate or improve them yet.
+- The ten-day grouping is data organization; automatic creation of ten-day Shorts and the final long-form script is not implemented.
 - Dashboard channel metrics are placeholders until YouTube OAuth and YouTube Analytics API integration.
 - Pause prevents new jobs from being queued and blocks retries; it cannot pause an active process because the execution worker is not implemented.
 - Competitor research, story generation, media generation, FFmpeg assembly, YouTube upload, and analytics learning are not implemented.
