@@ -57,8 +57,7 @@ def _request_image(prompt: str) -> bytes:
     if not api_key:
         raise ImageConfigurationError("ASE_IMAGE_API_KEY is required for the configured image provider.")
     url = base_url if base_url.endswith("/images/generations") else f"{base_url}/images/generations"
-    body = {"model": model, "prompt": prompt, "n": 1, "size": "1024x1024",
-            }
+    body = {"model": model, "prompt": prompt, "n": 1, "size": "1024x1024"}
     request = urllib.request.Request(
         url, data=json.dumps(body).encode("utf-8"),
         headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"},
