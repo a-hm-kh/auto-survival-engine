@@ -85,6 +85,8 @@ class JobWorker:
     async def start(self) -> None:
         if self.running:
             return
+        # TestClient and app restarts may create a fresh event loop; bind a fresh Event.
+        self._stop = asyncio.Event()
         self._task = asyncio.create_task(self.serve(), name="auto-survival-job-worker")
 
     async def stop(self) -> None:
