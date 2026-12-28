@@ -125,10 +125,15 @@ def research_competitors(queries: list[str], max_results: int = 20) -> dict[str,
         for token in re.findall(r"[A-Za-z]{3,}", video["title"])
         if token.lower() not in STOP_WORDS
     )
+    view_counts = sorted(v["views"] for v in videos)
+    median_views = (
+        view_counts[len(view_counts) // 2] if len(view_counts) % 2
+        else (view_counts[len(view_counts) // 2 - 1] + view_counts[len(view_counts) // 2]) / 2
+    ) if view_counts else 0
     summary = {
         "video_count": len(videos),
         "channel_count": len(channels),
-        "median_views": sorted(v["views"] for v in videos)[len(videos) // 2] if videos else 0,
+        "median_views": median_views,
         "top_keywords": [{"word": word, "count": count} for word, count in words.most_common(12)],
         "top_videos": videos[:10],
         "note": "Public video/channel metadata only. Competitor private watch time, CTR, retention, revenue, and subscriber gains are not available.",
