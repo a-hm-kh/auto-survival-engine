@@ -434,6 +434,75 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
 
 
 
+
+type CompetitorVideo = { video_id: string; title: string; channel_title: string; published_at: string; views: number; likes: number | null; comments: number | null; duration_seconds: number; views_per_day: number | null; engagement_rate: number | null; url: string; matched_queries: string[] };
+type CompetitorResult = { id: string; queries: string[]; created_at: string; videos: CompetitorVideo[]; summary: { video_count: number; channel_count: number; median_views: number; top_keywords: Array<{ word: string; count: number }>; note: string } };
+
+function CompetitorResearch({ apiConnected, onNotice }: { apiConnected: boolean; onNotice: (message: string) => void }) {
+  const [queryText, setQueryText] = useState("post apocalyptic survival story\\n100 days survival challenge\\nwilderness survival story");
+  const [result, setResult] = useState<CompetitorResult | null>(null);
+  const [history, setHistory] = useState<Array<{ id: string; queries: string[]; created_at: string; result: CompetitorResult }>>([]);
+  const [busy, setBusy] = useState(false);
+
+  const loadHistory = async () => {
+    if (!apiConnected) return;
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/research/competitors?limit=10");
+      if (!response.ok) throw new Error("Could not load saved research");
+      const data = await response.json() as { items: typeof history };
+      setHistory(data.items);
+      if (!result && data.items.length) setResult({ ...data.items[0].result, id: data.items[0].id, queries: data.items[0].queries, created_at: data.items[0].created_at });
+    } catch { onNotice("Could not load competitor research history."); }
+  };
+  useEffect(() => { void loadHistory(); }, [apiConnected]);
+
+  const runResearch = async () => {
+    const queries = queryText.split(/[\\n,]/).map((value) => value.trim()).filter(Boolean);
+    if (!queries.length || queries.length > 3) { onNotice("Enter between one and three search phrases, one per line."); return; }
+    setBusy(true);
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/research/competitors", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ queries, max_results: 20 }),
+      });
+      const data = await response.json() as CompetitorResult & { detail?: string };
+      if (!response.ok) throw new Error(data.detail || "Research failed");
+      setResult(data);
+      await loadHistory();
+      onNotice("Competitor research completed and saved locally.");
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Competitor research failed."); }
+    finally { setBusy(false); }
+  };
+
+  const formatDuration = (seconds: number) => seconds >= 3600 ? Math.floor(seconds / 3600) + "h " + Math.floor(seconds % 3600 / 60) + "m" : Math.floor(seconds / 60) + "m " + seconds % 60 + "s";
+  const formatDate = (value: string) => value ? new Date(value).toLocaleDateString() : "Date unavailable";
+
+  return <section className="studio-panel competitor-workspace">
+    <div className="studio-panel-heading"><div><h2>Competitor research</h2><p>Discover public videos in the survival-story niche and compare visible performance.</p></div><span className="system-badge"><span /> {apiConnected ? "LOCAL API READY" : "API OFFLINE"}</span></div>
+    {!apiConnected ? <p className="studio-muted">Start the local API and connect YouTube in Settings before running research.</p> : <>
+      <p className="studio-muted">Search up to three phrases. Results use public YouTube Data API metadata; this does not expose competitors' private retention, CTR, revenue, or watch time.</p>
+      <label className="competitor-label" htmlFor="competitor-queries">Search phrases (one per line)</label>
+      <textarea id="competitor-queries" className="competitor-query" value={queryText} onChange={(event) => setQueryText(event.target.value)} rows={3} />
+      <div className="studio-actions"><button className="studio-generate" disabled={busy} onClick={() => void runResearch()}><Search size={15} /> {busy ? "Researching..." : "Research competitors"}</button><button className="studio-voice" disabled={busy} onClick={() => void loadHistory()}>Refresh history</button></div>
+      {history.length > 0 && <div className="competitor-history"><strong>Saved research</strong>{history.slice(0, 5).map((item) => <button key={item.id} onClick={() => setResult({ ...item.result, id: item.id, queries: item.queries, created_at: item.created_at })}>{item.queries.join(" · ")} <span>{formatDate(item.created_at)}</span></button>)}</div>}
+      {result && <>
+        <div className="competitor-summary-grid">
+          <article className="studio-editorial-card"><small>Videos found</small><h3>{result.summary.video_count}</h3></article>
+          <article className="studio-editorial-card"><small>Channels found</small><h3>{result.summary.channel_count}</h3></article>
+          <article className="studio-editorial-card"><small>Median views</small><h3>{result.summary.median_views.toLocaleString()}</h3></article>
+        </div>
+        <div className="competitor-keywords"><strong>Common title terms</strong>{result.summary.top_keywords.map((item) => <span key={item.word}>{item.word} <b>{item.count}</b></span>)}</div>
+        <div className="competitor-results-heading"><h3>Top public videos</h3><span>{result.queries.join(" · ")}</span></div>
+        <div className="competitor-video-list">{result.videos.slice(0, 20).map((video) => <article className="competitor-video" key={video.video_id}>
+          <div className="competitor-video-main"><a href={video.url} target="_blank" rel="noreferrer">{video.title}</a><span>{video.channel_title} · {formatDate(video.published_at)}</span><small>{video.matched_queries.join(" / ")}</small></div>
+          <div className="competitor-video-stats"><strong>{video.views.toLocaleString()}</strong><span>views</span><strong>{video.views_per_day === null ? "—" : video.views_per_day.toLocaleString()}</strong><span>views/day</span><span>{formatDuration(video.duration_seconds)}</span></div>
+        </article>)}</div>
+        <p className="studio-muted competitor-footnote">{result.summary.note} Results are sorted by public view count, not by quality or audience retention.</p>
+      </>}
+    </>}
+  </section>;
+}
+
 function YouTubeSettings({ apiConnected, onNotice }: { apiConnected: boolean; onNotice: (message: string) => void }) {
   const [channel, setChannel] = useState<{ id: string; title: string; views: number; subscribers: number | null; videos: number } | null>(null);
   const [connected, setConnected] = useState(false);
@@ -598,7 +667,7 @@ function App() {
 
         <div className="page-content">
           {notice && <div className="notice"><AlertCircle size={16} /><span>{notice}</span><button onClick={() => setNotice("")}>Dismiss</button></div>}
-          {active === "Settings" ? <YouTubeSettings apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Studio" ? <ContentStudio apiConnected={apiConnected} workerReady={Boolean(workerState?.registered_handlers.includes("script"))} voiceoverReady={Boolean(workerState?.registered_handlers.includes("voiceover"))} soundEffectsReady={Boolean(workerState?.registered_handlers.includes("sound_effects"))} imageGenerationReady={Boolean(workerState?.registered_handlers.includes("images"))} videoReady={Boolean(workerState?.registered_handlers.includes("video"))} editorialReady={Boolean(workerState?.registered_handlers.includes("short_script") && workerState?.registered_handlers.includes("long_script"))} videoAssemblyReady={Boolean(workerState?.registered_handlers.includes("editorial_video"))} onNotice={setNotice} /> : <>
+          {active === "Competitor Research" ? <CompetitorResearch apiConnected={apiConnected} onNotice={setNotice} /> : active === "Settings" ? <YouTubeSettings apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Studio" ? <ContentStudio apiConnected={apiConnected} workerReady={Boolean(workerState?.registered_handlers.includes("script"))} voiceoverReady={Boolean(workerState?.registered_handlers.includes("voiceover"))} soundEffectsReady={Boolean(workerState?.registered_handlers.includes("sound_effects"))} imageGenerationReady={Boolean(workerState?.registered_handlers.includes("images"))} videoReady={Boolean(workerState?.registered_handlers.includes("video"))} editorialReady={Boolean(workerState?.registered_handlers.includes("short_script") && workerState?.registered_handlers.includes("long_script"))} videoAssemblyReady={Boolean(workerState?.registered_handlers.includes("editorial_video"))} onNotice={setNotice} /> : <>
           <section className="welcome-row">
             <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR CHANNEL COMMAND CENTER</div><h1>Good to see you<span className="accent">.</span></h1><p className="welcome-sub">Everything happening with Auto Survival, in one place.</p></div>
             <div className="welcome-actions"><button className={`secondary-button ${paused ? "paused" : ""}`} onClick={() => void toggleAutomation()}>{paused ? <Play size={15} /> : <Pause size={15} />}{paused ? "Resume automation" : "Pause automation"}</button><button className="primary-button" onClick={() => selectNav("Content Studio")}><Plus size={17} /> Create content</button></div>
