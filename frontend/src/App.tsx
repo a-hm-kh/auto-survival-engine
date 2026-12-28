@@ -63,7 +63,8 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
   const [refreshToken, setRefreshToken] = useState(0);
   const [voiceGain, setVoiceGain] = useState(1.0);
   const [effectsGain, setEffectsGain] = useState(0.18);
-  const [scenePlans, setScenePlans] = useState<ScenePlan[]>([]);\n  const [renderedVideos, setRenderedVideos] = useState<RenderedVideo[]>([]);
+  const [scenePlans, setScenePlans] = useState<ScenePlan[]>([]);
+  const [renderedVideos, setRenderedVideos] = useState<RenderedVideo[]>([]);
 
   const loadProjects = async () => {
     const response = await fetch("http://127.0.0.1:8765/api/projects");
