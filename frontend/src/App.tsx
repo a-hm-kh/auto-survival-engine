@@ -48,8 +48,8 @@ type RenderedVideo = { day_number: number; video_file: string; subtitle_file: st
 type Bible = { setting: string; protagonist: string; survival_rules: string; tone_and_style: string; continuity_notes: string };
 const emptyBible: Bible = { setting: "", protagonist: "", survival_rules: "", tone_and_style: "", continuity_notes: "" };
 
-function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffectsReady, imageGenerationReady, onNotice }: {
-  apiConnected: boolean; workerReady: boolean; voiceoverReady: boolean; soundEffectsReady: boolean; imageGenerationReady: boolean; onNotice: (message: string) => void;
+function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffectsReady, imageGenerationReady, videoReady, onNotice }: {
+  apiConnected: boolean; workerReady: boolean; voiceoverReady: boolean; soundEffectsReady: boolean; imageGenerationReady: boolean; videoReady: boolean; onNotice: (message: string) => void;
 }) {
   const [projects, setProjects] = useState<StudioProject[]>([]);
   const [projectId, setProjectId] = useState("");
@@ -88,7 +88,7 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
       const [bibleResponse, daysResponse, plansResponse] = await Promise.all([
         fetch(base + "/story-bible"),
         fetch(base + "/story-days?batch=" + batch),
-        fetch(base + "/scene-plans?batch=" + batch),\n        fetch(base + "/videos?batch=" + batch),
+        fetch(base + "/scene-plans?batch=" + batch),
       ]);
       if (bibleResponse.ok) {
         const data = await bibleResponse.json() as Bible;
@@ -101,6 +101,11 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
       if (plansResponse.ok) {
         const data = await plansResponse.json() as { items: ScenePlan[] };
         if (active) setScenePlans(data.items);
+      }
+      const videosResponse = await fetch(base + "/videos?batch=" + batch);
+      if (videosResponse.ok) {
+        const data = await videosResponse.json() as { items: RenderedVideo[] };
+        if (active) setRenderedVideos(data.items);
       }
     };
     void load().catch(() => onNotice("Could not load this project's story data."));
