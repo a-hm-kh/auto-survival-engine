@@ -439,7 +439,7 @@ type CompetitorVideo = { video_id: string; title: string; channel_title: string;
 type CompetitorResult = { id: string; queries: string[]; created_at: string; videos: CompetitorVideo[]; summary: { video_count: number; channel_count: number; median_views: number; top_keywords: Array<{ word: string; count: number }>; note: string } };
 
 function CompetitorResearch({ apiConnected, onNotice }: { apiConnected: boolean; onNotice: (message: string) => void }) {
-  const [queryText, setQueryText] = useState("post apocalyptic survival story\\n100 days survival challenge\\nwilderness survival story");
+  const [queryText, setQueryText] = useState("post apocalyptic survival story\n100 days survival challenge\nwilderness survival story");
   const [result, setResult] = useState<CompetitorResult | null>(null);
   const [history, setHistory] = useState<Array<{ id: string; queries: string[]; created_at: string; result: CompetitorResult }>>([]);
   const [busy, setBusy] = useState(false);
@@ -457,7 +457,7 @@ function CompetitorResearch({ apiConnected, onNotice }: { apiConnected: boolean;
   useEffect(() => { void loadHistory(); }, [apiConnected]);
 
   const runResearch = async () => {
-    const queries = queryText.split(/[\\n,]/).map((value) => value.trim()).filter(Boolean);
+    const queries = queryText.split(/[\n,]/).map((value) => value.trim()).filter(Boolean);
     if (!queries.length || queries.length > 3) { onNotice("Enter between one and three search phrases, one per line."); return; }
     setBusy(true);
     try {
