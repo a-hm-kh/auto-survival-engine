@@ -68,7 +68,11 @@ def initialize_database() -> None:
             );
             CREATE INDEX IF NOT EXISTS idx_story_days_project_batch
                 ON story_days(project_id, batch_number, day_number);
-            CREATE TABLE IF NOT EXISTS research_runs (\n                id TEXT PRIMARY KEY, queries_json TEXT NOT NULL, result_json TEXT NOT NULL,\n                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP\n            );\n            CREATE TABLE IF NOT EXISTS scene_plans (
+            CREATE TABLE IF NOT EXISTS research_runs (
+                id TEXT PRIMARY KEY, queries_json TEXT NOT NULL, result_json TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE IF NOT EXISTS scene_plans (
                 project_id TEXT NOT NULL REFERENCES content_projects(id) ON DELETE CASCADE,
                 day_number INTEGER NOT NULL CHECK(day_number BETWEEN 1 AND 100),
                 plan_json TEXT NOT NULL,
