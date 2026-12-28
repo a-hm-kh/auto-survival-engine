@@ -453,3 +453,21 @@ def fetch_analytics_snapshots(limit: int = 8) -> list[dict]:
             ORDER BY created_at DESC LIMIT ?""", (limit,)
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+
+def fetch_latest_analytics_snapshot() -> dict | None:
+    with connect() as connection:
+        row = connection.execute(
+            """SELECT id, start_date, end_date, report_json, created_at
+            FROM analytics_snapshots ORDER BY created_at DESC LIMIT 1"""
+        ).fetchone()
+    if not row:
+        return None
+    return {
+        "id": row["id"],
+        "start_date": row["start_date"],
+        "end_date": row["end_date"],
+        "report": json.loads(row["report_json"]),
+        "created_at": row["created_at"],
+    }
