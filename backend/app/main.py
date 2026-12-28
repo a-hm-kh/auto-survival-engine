@@ -17,6 +17,7 @@ from app.sound_effects import generate_sound_effects_batch
 from app.scene_planner import build_scene_plan
 from app.image_generation import generate_images_batch, image_is_configured
 from app.video_rendering import render_video_batch
+from app.editorial import generate_batch_short_script, generate_long_script, read_editorial_script
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
@@ -35,7 +36,7 @@ async def lifespan(_: FastAPI):
         await worker.stop()
 
 
-worker = JobWorker(handlers={**({"script": generate_story_batch} if llm_is_configured() else {}), **({"images": generate_images_batch} if image_is_configured() else {}), "voiceover": generate_voiceover_batch, "sound_effects": generate_sound_effects_batch, "video": render_video_batch})
+worker = JobWorker(handlers={**({"script": generate_story_batch} if llm_is_configured() else {}), **({"images": generate_images_batch} if image_is_configured() else {}), "voiceover": generate_voiceover_batch, "sound_effects": generate_sound_effects_batch, "video": render_video_batch, "short_script": generate_batch_short_script, "long_script": generate_long_script})
 
 app = FastAPI(title="Auto Survival Engine API", version="0.5.0",
               description="Local API for the Auto Survival Engine desktop application.",
@@ -74,7 +75,7 @@ class ProjectCreate(BaseModel):
 
 
 class JobCreate(BaseModel):
-    kind: Literal["research", "script", "images", "voiceover", "sound_effects", "video", "publish"]
+    kind: Literal["research", "script", "short_script", "long_script", "images", "voiceover", "sound_effects", "video", "publish"]
     title: str = Field(min_length=1, max_length=160)
 
 
@@ -112,6 +113,7 @@ async def worker_status() -> dict:
         "voiceover_configured": "voiceover" in worker.handlers,
         "sound_effects_configured": "sound_effects" in worker.handlers,
         "image_generation_configured": "images" in worker.handlers,
+        "editorial_configured": "short_script" in worker.handlers and "long_script" in worker.handlers,
     }
 
 
@@ -186,6 +188,60 @@ async def queue_story_batch(
         {"project_id": project_id, "batch_number": batch},
     )
     return {"job": job, "batch": batch, "days": list(range((batch - 1) * 10 + 1, batch * 10 + 1))}
+
+
+@app.post("/api/projects/{project_id}/editorial/short-script", status_code=202, tags=["editorial"])
+async def queue_batch_short_script(project_id: str, batch: int = Query(default=1, ge=1, le=10)) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    if "short_script" not in worker.handlers:
+        raise HTTPException(status_code=503, detail="Configure ASE_LLM_MODEL and restart the app.")
+    days = fetch_story_days(project_id, batch)
+    expected = list(range((batch - 1) * 10 + 1, batch * 10 + 1))
+    by_number = {day["day_number"]: day for day in days}
+    if any(number not in by_number for number in expected):
+        raise HTTPException(status_code=409, detail="Generate all ten story days first.")
+    if any(by_number[number]["status"] != "approved" for number in expected):
+        raise HTTPException(status_code=409, detail="Approve all ten story days first.")
+    if get_setting("automation_paused", "false") == "true":
+        raise HTTPException(status_code=409, detail="Automation is paused.")
+    job = create_job("short_script", f"Write Short recap for batch {batch}",
+                     {"project_id": project_id, "batch_number": batch})
+    return {"job": job, "batch": batch, "target_duration_seconds": "45-60"}
+
+
+@app.post("/api/projects/{project_id}/editorial/long-script", status_code=202, tags=["editorial"])
+async def queue_long_script(project_id: str) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    if "long_script" not in worker.handlers:
+        raise HTTPException(status_code=503, detail="Configure ASE_LLM_MODEL and restart the app.")
+    days = fetch_story_days(project_id)
+    by_number = {day["day_number"]: day for day in days}
+    if any(number not in by_number for number in range(1, 101)):
+        raise HTTPException(status_code=409, detail="Generate all 100 story days first.")
+    if any(by_number[number]["status"] != "approved" for number in range(1, 101)):
+        raise HTTPException(status_code=409, detail="Approve all 100 story days first.")
+    if get_setting("automation_paused", "false") == "true":
+        raise HTTPException(status_code=409, detail="Automation is paused.")
+    job = create_job("long_script", "Write 8-10 minute full-story film",
+                     {"project_id": project_id})
+    return {"job": job, "target_duration_minutes": "8-10"}
+
+
+@app.get("/api/projects/{project_id}/editorial/short-script", tags=["editorial"])
+async def get_batch_short_script(project_id: str, batch: int = Query(default=1, ge=1, le=10)) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    script = read_editorial_script(project_id, batch)
+    return {"script": script}
+
+
+@app.get("/api/projects/{project_id}/editorial/long-script", tags=["editorial"])
+async def get_long_script(project_id: str) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    return {"script": read_editorial_script(project_id)}
 
 
 @app.post("/api/projects/{project_id}/voiceover", status_code=202, tags=["media"])
