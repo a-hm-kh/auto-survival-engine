@@ -623,7 +623,7 @@ function App() {
   const selectNav = (label: string) => {
     setActive(label);
     setSidebarOpen(false);
-    if (label !== "Overview") setNotice(label + " workspace is being built. The overview is the current preview.");
+    if (!["Overview", "Content Studio", "Competitor Research", "Settings"].includes(label)) setNotice(label + " workspace is being built. The overview is the current preview.");
     else setNotice("");
   };
 
