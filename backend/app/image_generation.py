@@ -154,7 +154,7 @@ async def generate_images_batch(job: dict[str, Any], report_progress, cancelled)
         target = png_target if png_target.is_file() else jpg_target if jpg_target.is_file() else None
         if target is None or target.stat().st_size == 0:
             image_bytes = await _generate_image(_compose_prompt(scene, bible))
-            target = png_target if image_bytes.startswith(b"\\x89PNG\\r\\n\\x1a\\n") else jpg_target
+            target = png_target if image_bytes.startswith(b"\x89PNG\r\n\x1a\n") else jpg_target
             target.write_bytes(image_bytes)
         scene["asset_status"] = "generated"
         scene["image_file"] = target.name
