@@ -22,7 +22,7 @@ from app.editorial_voiceover import generate_editorial_voiceover, editorial_voic
 from app.editorial_video import render_editorial_video
 from app import youtube_integration
 from app.competitor_research import research_competitors
-from app.analytics_learning import performance_report
+from app.analytics_learning import performance_report, build_learning_brief
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
@@ -183,7 +183,8 @@ async def put_project_story_bible(project_id: str, bible: StoryBibleUpdate) -> d
 
 @app.post("/api/projects/{project_id}/generate-batch", status_code=202, tags=["story"])
 async def queue_story_batch(
-    project_id: str, batch: int = Query(default=1, ge=1, le=10)
+    project_id: str, batch: int = Query(default=1, ge=1, le=10),
+    use_learning_brief: bool = Query(default=False),
 ) -> dict:
     if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
         raise HTTPException(status_code=404, detail="Project not found.")
@@ -198,7 +199,7 @@ async def queue_story_batch(
         raise HTTPException(status_code=409, detail="Automation is paused.")
     job = create_job(
         "script", f"Generate story batch {batch}",
-        {"project_id": project_id, "batch_number": batch},
+        {"project_id": project_id, "batch_number": batch, "use_learning_brief": use_learning_brief},
     )
     return {"job": job, "batch": batch, "days": list(range((batch - 1) * 10 + 1, batch * 10 + 1))}
 
@@ -715,6 +716,14 @@ async def youtube_analytics(days: int = Query(default=28, ge=7, le=90)) -> dict:
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"YouTube Analytics request failed: {exc}") from exc
 
+
+
+@app.get("/api/youtube/learning/brief", tags=["youtube"])
+async def youtube_learning_brief() -> dict:
+    try:
+        return build_learning_brief()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
 @app.get("/api/youtube/learning", tags=["youtube"])
