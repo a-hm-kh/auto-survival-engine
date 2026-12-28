@@ -1,7 +1,10 @@
 from contextlib import asynccontextmanager
 from typing import Literal
+from pathlib import Path
+import re
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -294,6 +297,23 @@ async def queue_batch_images(
                      {"project_id": project_id, "batch_number": batch})
     return {"job": job, "batch": batch, "scene_count": sum(plan["scene_count"] for plan in plans),
             "output": "Local AutoSurvivalEngine project folder"}
+
+
+@app.get("/api/projects/{project_id}/images/{image_name}", tags=["media"])
+async def get_project_image(
+    project_id: str, image_name: str, batch: int = Query(default=1, ge=1, le=10)
+):
+    if not re.fullmatch(r"day-\\d{3}-shot-\\d{2}\\.(png|jpg)", image_name):
+        raise HTTPException(status_code=400, detail="Invalid image asset name.")
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    image_path = (
+        Path.home() / "AppData" / "Local" / "AutoSurvivalEngine" /
+        "projects" / project_id / f"batch-{batch:02d}" / "images" / image_name
+    )
+    if not image_path.is_file():
+        raise HTTPException(status_code=404, detail="Image asset not found.")
+    return FileResponse(image_path, media_type="image/png" if image_path.suffix == ".png" else "image/jpeg")
 
 
 @app.get("/api/projects/{project_id}/story-days", tags=["story"])
