@@ -18,6 +18,7 @@ from app.scene_planner import build_scene_plan
 from app.image_generation import generate_images_batch, image_is_configured
 from app.video_rendering import render_video_batch
 from app.editorial import generate_batch_short_script, generate_long_script, read_editorial_script
+from app.editorial_voiceover import generate_editorial_voiceover, editorial_voiceover_status
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
@@ -36,7 +37,7 @@ async def lifespan(_: FastAPI):
         await worker.stop()
 
 
-worker = JobWorker(handlers={**({"script": generate_story_batch} if llm_is_configured() else {}), **({"images": generate_images_batch} if image_is_configured() else {}), "voiceover": generate_voiceover_batch, "sound_effects": generate_sound_effects_batch, "video": render_video_batch, "short_script": generate_batch_short_script, "long_script": generate_long_script})
+worker = JobWorker(handlers={**({"script": generate_story_batch} if llm_is_configured() else {}), **({"images": generate_images_batch} if image_is_configured() else {}), "voiceover": generate_voiceover_batch, "sound_effects": generate_sound_effects_batch, "video": render_video_batch, "short_script": generate_batch_short_script, "long_script": generate_long_script, "editorial_voiceover": generate_editorial_voiceover})
 
 app = FastAPI(title="Auto Survival Engine API", version="0.5.0",
               description="Local API for the Auto Survival Engine desktop application.",
@@ -114,6 +115,7 @@ async def worker_status() -> dict:
         "sound_effects_configured": "sound_effects" in worker.handlers,
         "image_generation_configured": "images" in worker.handlers,
         "editorial_configured": "short_script" in worker.handlers and "long_script" in worker.handlers,
+        "editorial_voiceover_configured": "editorial_voiceover" in worker.handlers,
     }
 
 
@@ -242,6 +244,69 @@ async def get_long_script(project_id: str) -> dict:
     if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
         raise HTTPException(status_code=404, detail="Project not found.")
     return {"script": read_editorial_script(project_id)}
+
+@app.post("/api/projects/{project_id}/editorial/short-voiceover", status_code=202, tags=["editorial"])
+async def queue_short_editorial_voiceover(project_id: str, batch: int = Query(default=1, ge=1, le=10)) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    if read_editorial_script(project_id, batch) is None:
+        raise HTTPException(status_code=409, detail="Generate and review the batch Short script first.")
+    if get_setting("automation_paused", "false") == "true":
+        raise HTTPException(status_code=409, detail="Automation is paused.")
+    job = create_job("editorial_voiceover", f"Generate Short voiceover for batch {batch}",
+                     {"project_id": project_id, "script_type": "short", "batch_number": batch})
+    return {"job": job, "batch": batch, "voice": "en-US-GuyNeural"}
+
+
+@app.post("/api/projects/{project_id}/editorial/long-voiceover", status_code=202, tags=["editorial"])
+async def queue_long_editorial_voiceover(project_id: str) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    if read_editorial_script(project_id) is None:
+        raise HTTPException(status_code=409, detail="Generate and review the long-form script first.")
+    if get_setting("automation_paused", "false") == "true":
+        raise HTTPException(status_code=409, detail="Automation is paused.")
+    job = create_job("editorial_voiceover", "Generate long-form film voiceover",
+                     {"project_id": project_id, "script_type": "long"})
+    return {"job": job, "voice": "en-US-GuyNeural"}
+
+
+@app.get("/api/projects/{project_id}/editorial/short-voiceover", tags=["editorial"])
+async def get_short_editorial_voiceover(project_id: str, batch: int = Query(default=1, ge=1, le=10)) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    status = editorial_voiceover_status(project_id, "short", batch)
+    return {"voiceover": status, "audio_url": f"/api/projects/{project_id}/editorial/short-voiceover/audio?batch={batch}" if status else None}
+
+
+@app.get("/api/projects/{project_id}/editorial/long-voiceover", tags=["editorial"])
+async def get_long_editorial_voiceover(project_id: str) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    status = editorial_voiceover_status(project_id, "long")
+    return {"voiceover": status, "audio_url": f"/api/projects/{project_id}/editorial/long-voiceover/audio" if status else None}
+
+
+@app.get("/api/projects/{project_id}/editorial/short-voiceover/audio", tags=["editorial"])
+async def get_short_editorial_audio(project_id: str, batch: int = Query(default=1, ge=1, le=10)):
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    status = editorial_voiceover_status(project_id, "short", batch)
+    if not status:
+        raise HTTPException(status_code=404, detail="Current Short voiceover is not available.")
+    path = Path.home() / "AppData" / "Local" / "AutoSurvivalEngine" / "projects" / project_id / "editorial" / f"batch-{batch:02d}" / status["audio_file"]
+    return FileResponse(path, media_type="audio/mpeg")
+
+
+@app.get("/api/projects/{project_id}/editorial/long-voiceover/audio", tags=["editorial"])
+async def get_long_editorial_audio(project_id: str):
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    status = editorial_voiceover_status(project_id, "long")
+    if not status:
+        raise HTTPException(status_code=404, detail="Current long-form voiceover is not available.")
+    path = Path.home() / "AppData" / "Local" / "AutoSurvivalEngine" / "projects" / project_id / "editorial" / status["audio_file"]
+    return FileResponse(path, media_type="audio/mpeg")
 
 
 @app.post("/api/projects/{project_id}/voiceover", status_code=202, tags=["media"])
