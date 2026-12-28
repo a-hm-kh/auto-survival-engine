@@ -515,3 +515,70 @@ def test_image_asset_route_rejects_invalid_names(client: TestClient) -> None:
     project = client.post("/api/projects", json={"title": "Image file route", "format": "series"}).json()
     response = client.get(f"/api/projects/{project['id']}/images/../../secret.png?batch=1")
     assert response.status_code in {400, 404, 422}
+
+
+@pytest.mark.asyncio
+async def test_video_renderer_creates_ten_resumable_daily_clips(tmp_path, monkeypatch) -> None:
+    import json
+    from app import database, video_rendering
+    from app.scene_planner import build_scene_plan
+
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "video.sqlite3")
+    database.initialize_database()
+    project = database.create_project("Video render", "series")
+    base = tmp_path / "project"
+    voice_dir = base / "voice"
+    images_dir = base / "images"
+    voice_dir.mkdir(parents=True)
+    images_dir.mkdir(parents=True)
+    monkeypatch.setattr(video_rendering, "_base_dir", lambda project_id, batch: base)
+    monkeypatch.setattr(video_rendering.shutil, "which", lambda name: "/usr/bin/" + name)
+
+    voice_items = []
+    for number in range(1, 11):
+        day = database.save_story_day(
+            project["id"], number, f"Day {number}",
+            "You cross the frozen valley and protect your supplies.",
+            ["Wide shot of the frozen valley"], status="approved",
+        )
+        plan = build_scene_plan(day)
+        image_name = f"day-{number:03d}-shot-01.png"
+        (images_dir / image_name).write_bytes(b"fake image")
+        plan["scenes"][0]["asset_status"] = "generated"
+        plan["scenes"][0]["image_file"] = image_name
+        database.save_scene_plan(project["id"], number, plan)
+        audio_name = f"day-{number:03d}.mp3"
+        (voice_dir / audio_name).write_bytes(b"fake audio")
+        voice_items.append({"day_number": number, "audio_file": audio_name})
+    (voice_dir / "manifest.json").write_text(
+        json.dumps({"items": voice_items}), encoding="utf-8"
+    )
+
+    rendered = []
+    def fake_render(day_number, scenes, image_root, audio_path, output_path, srt_path):
+        output_path.write_bytes(b"fake mp4")
+        srt_path.write_text("1\\n00:00:00,000 --> 00:00:01,000\\nCaption", encoding="utf-8")
+        rendered.append(day_number)
+        return {"day_number": day_number, "video_file": output_path.name,
+                "subtitle_file": srt_path.name, "source_signature": []}
+
+    monkeypatch.setattr(video_rendering, "_render_day", fake_render)
+    progress = []
+    await video_rendering.render_video_batch(
+        {"payload": {"project_id": project["id"], "batch_number": 1}},
+        progress.append, lambda: False,
+    )
+    manifest = json.loads((base / "video" / "manifest.json").read_text(encoding="utf-8"))
+    assert rendered == list(range(1, 11))
+    assert len(manifest["items"]) == 10
+    assert manifest["format"] == "daily_vertical_clips_not_a_batch_short"
+    assert progress[-1] == 95
+
+
+def test_video_render_queue_requires_generated_images_and_voiceover(client: TestClient) -> None:
+    project = client.post(
+        "/api/projects", json={"title": "Video queue gate", "format": "series"}
+    ).json()
+    response = client.post(f"/api/projects/{project['id']}/render-video?batch=1")
+    assert response.status_code == 409
+    assert "voiceover" in response.json()["detail"].lower()
