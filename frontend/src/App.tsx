@@ -90,10 +90,13 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
     let active = true;
     const load = async () => {
       const base = "http://127.0.0.1:8765/api/projects/" + projectId;
-      const [bibleResponse, daysResponse, plansResponse] = await Promise.all([
+      const [bibleResponse, daysResponse, plansResponse, allDaysResponse, shortScriptResponse, longScriptResponse] = await Promise.all([
         fetch(base + "/story-bible"),
         fetch(base + "/story-days?batch=" + batch),
         fetch(base + "/scene-plans?batch=" + batch),
+        fetch(base + "/story-days"),
+        fetch(base + "/editorial/short-script?batch=" + batch),
+        fetch(base + "/editorial/long-script"),
       ]);
       if (bibleResponse.ok) {
         const data = await bibleResponse.json() as Bible;
@@ -106,6 +109,18 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
       if (plansResponse.ok) {
         const data = await plansResponse.json() as { items: ScenePlan[] };
         if (active) setScenePlans(data.items);
+      }
+      if (allDaysResponse.ok) {
+        const data = await allDaysResponse.json() as { items: StudioDay[] };
+        if (active) setAllDaysApproved(data.items.length === 100 && data.items.every((day) => day.status === "approved"));
+      }
+      if (shortScriptResponse.ok) {
+        const data = await shortScriptResponse.json() as { script: EditorialScript | null };
+        if (active) setShortScript(data.script);
+      }
+      if (longScriptResponse.ok) {
+        const data = await longScriptResponse.json() as { script: EditorialScript | null };
+        if (active) setLongScript(data.script);
       }
       const videosResponse = await fetch(base + "/videos?batch=" + batch);
       if (videosResponse.ok) {
