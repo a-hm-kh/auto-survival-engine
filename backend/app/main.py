@@ -682,8 +682,9 @@ async def youtube_oauth_callback(code: str, state: str, error: str | None = None
         result = youtube_integration.complete_authorization(code, state)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"YouTube authorization failed: {exc}") from exc
+    import html
     title = result.get("channel", {}).get("title", "YouTube channel") if result.get("connected") else "YouTube"
-    return HTMLResponse(f"<h2>Connected: {title}</h2><p>You can close this tab and return to Auto Survival Engine.</p>")
+    return HTMLResponse(f"<h2>Connected: {html.escape(title)}</h2><p>You can close this tab and return to Auto Survival Engine.</p>")
 
 
 @app.delete("/api/youtube/connection", tags=["youtube"])
