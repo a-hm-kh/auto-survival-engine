@@ -45,7 +45,7 @@ This stage is a production plan only: it does not generate image files or claim 
 
 ## Image generation
 
-Image generation is an optional hosted provider integration. The backend currently supports an OpenAI Images API-compatible `/images/generations` endpoint that returns `b64_json` or a downloadable image URL. Configure the following in the private local `.env` file (copy the root `.env.example` as a starting point):
+Image generation is an optional hosted provider integration. The backend currently supports an OpenAI Images API-compatible `/images/generations` endpoint that returns `b64_json` or a downloadable image URL. Copy the root `.env.example` to `%LOCALAPPDATA%\\AutoSurvivalEngine\\.env` (create the folder if needed), then configure the following values in that private file:
 
 ```dotenv
 ASE_IMAGE_BASE_URL=https://api.openai.com/v1
