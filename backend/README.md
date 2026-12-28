@@ -20,3 +20,17 @@ pytest
 ```
 
 The API binds to localhost only. Do not expose it to the LAN or public internet by default.
+
+
+## Voiceover and sound design
+
+Voiceover generation uses Edge TTS and requires an internet connection. Sound effects are generated locally as lightweight procedural WAV ambience/effects; no GPU or model download is required.
+
+To mix the effects with narration, install a Windows FFmpeg build that includes both `ffmpeg.exe` and `ffprobe.exe`, add its `bin` directory to the Windows PATH, then restart the desktop app. Verify in PowerShell:
+
+```powershell
+ffmpeg -version
+ffprobe -version
+```
+
+In Content Studio, approve all ten days, generate the voiceover batch, then choose **Add sound effects**. The mixer keeps narration at 100%, starts effects at 18% (about 15 dB lower), ducks effects while speech is present, and applies a peak limiter. Original voice MP3s, effect WAVs, mixed MP3s, and a JSON manifest are retained under the local AutoSurvivalEngine project folder.
