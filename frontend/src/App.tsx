@@ -570,6 +570,56 @@ function YouTubeSettings({ apiConnected, onNotice }: { apiConnected: boolean; on
   </section>;
 }
 
+
+type LearningVideo = { video_id: string; title: string; url: string; views: number; watch_time_hours: number; average_view_duration_seconds: number; average_view_percentage: number; likes: number; comments: number; shares: number; subscribers_gained: number };
+type LearningReport = { start_date: string; end_date: string; summary: { video_count: number; total_views: number; median_views: number; total_watch_time_hours: number; subscribers_gained: number; median_average_view_percentage: number | null }; videos: LearningVideo[]; insights: Array<{ kind: string; title: string; detail: string; confidence: string }>; limitations: string[]; history: Array<{ id: string; start_date: string; end_date: string; created_at: string }> };
+
+function AnalyticsLearning({ apiConnected, onNotice }: { apiConnected: boolean; onNotice: (message: string) => void }) {
+  const [days, setDays] = useState(28);
+  const [report, setReport] = useState<LearningReport | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    if (!apiConnected) { onNotice("Start the local API before loading channel analytics."); return; }
+    setBusy(true);
+    try {
+      const response = await fetch(`http://127.0.0.1:8765/api/youtube/learning?days=${days}`);
+      const data = await response.json() as LearningReport & { detail?: string };
+      if (!response.ok) throw new Error(data.detail || "Could not load performance analysis.");
+      setReport(data);
+    } catch (error) {
+      onNotice(error instanceof Error ? error.message : "Could not load performance analysis.");
+    } finally { setBusy(false); }
+  };
+  return <section className="studio-panel">
+    <div className="studio-panel-heading"><div><h2>Analytics & Learning</h2><p>Measure your own videos and turn repeatable signals into cautious production suggestions.</p></div><span className="system-badge"><span /> {report ? "REPORT LOADED" : "WAITING FOR DATA"}</span></div>
+    <div className="studio-actions">
+      <select className="studio-select" value={days} onChange={(event) => setDays(Number(event.target.value))} aria-label="Analytics period">
+        <option value={7}>Last 7 days</option><option value={28}>Last 28 days</option><option value={90}>Last 90 days</option>
+      </select>
+      <button className="studio-generate" disabled={!apiConnected || busy} onClick={() => void load()}>{busy ? "Analyzing…" : "Analyze channel performance"}</button>
+    </div>
+    {!report ? <p className="studio-muted">Connect your YouTube account in Settings, then run an analysis. The first run creates a local history snapshot.</p> : <>
+      <p className="studio-muted">Reporting period: {report.start_date} to {report.end_date}. The newest two days are excluded to allow for reporting delays.</p>
+      <div className="studio-editorial-grid">
+        <article className="studio-editorial-card"><strong>Views</strong><h3>{report.summary.total_views.toLocaleString()}</h3><p>Across {report.summary.video_count} videos returned by Analytics</p></article>
+        <article className="studio-editorial-card"><strong>Watch time</strong><h3>{report.summary.total_watch_time_hours.toLocaleString()} h</h3><p>Estimated watch hours in this period</p></article>
+        <article className="studio-editorial-card"><strong>Subscribers gained</strong><h3>{report.summary.subscribers_gained.toLocaleString()}</h3><p>Attributed to these videos in the report</p></article>
+        <article className="studio-editorial-card"><strong>Median viewed</strong><h3>{report.summary.median_average_view_percentage === null ? "—" : report.summary.median_average_view_percentage + "%"}</h3><p>Median average view percentage</p></article>
+      </div>
+      <div className="studio-section-heading"><div><h3>Learning signals</h3><p>Relative to your own channel in this period, not universal YouTube benchmarks.</p></div></div>
+      <div className="studio-editorial-grid">{report.insights.map((item) => <article className="studio-editorial-card" key={item.kind}><div className="studio-card-meta">{item.confidence.toUpperCase()} CONFIDENCE</div><h3>{item.title}</h3><p>{item.detail}</p></article>)}</div>
+      <div className="studio-section-heading"><div><h3>Video performance</h3><p>Sorted by views during the selected period.</p></div></div>
+      <div className="competitor-results">{report.videos.slice(0, 20).map((video) => <article className="competitor-result" key={video.video_id}>
+        <div className="competitor-result-main"><strong><a href={video.url} target="_blank" rel="noreferrer">{video.title}</a></strong><span>{video.video_id}</span></div>
+        <div className="competitor-result-stats"><strong>{video.views.toLocaleString()}</strong><span>views</span><strong>{video.average_view_percentage ? video.average_view_percentage + "%" : "—"}</strong><span>avg viewed</span><strong>{video.average_view_duration_seconds ? Math.round(video.average_view_duration_seconds) + "s" : "—"}</strong><span>avg view</span></div>
+      </article>)}</div>
+      <div className="studio-section-heading"><div><h3>Saved analysis history</h3><p>Recent reports stored locally (metadata only).</p></div></div>
+      <div className="studio-muted">{report.history.length ? report.history.map((item) => <p key={item.id}>{item.start_date} → {item.end_date} · saved {item.created_at}</p>) : "No saved reports yet."}</div>
+      <div className="studio-editorial-card"><strong>Interpretation limits</strong>{report.limitations.map((item) => <p key={item}>{item}</p>)}</div>
+    </>}
+  </section>;
+}
+
 function App() {
   const [active, setActive] = useState("Overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -623,7 +673,7 @@ function App() {
   const selectNav = (label: string) => {
     setActive(label);
     setSidebarOpen(false);
-    if (!["Overview", "Content Studio", "Competitor Research", "Settings"].includes(label)) setNotice(label + " workspace is being built. The overview is the current preview.");
+    if (!["Overview", "Content Studio", "Competitor Research", "Analytics & Learning", "Settings"].includes(label)) setNotice(label + " workspace is being built. The overview is the current preview.");
     else setNotice("");
   };
 
@@ -667,7 +717,7 @@ function App() {
 
         <div className="page-content">
           {notice && <div className="notice"><AlertCircle size={16} /><span>{notice}</span><button onClick={() => setNotice("")}>Dismiss</button></div>}
-          {active === "Competitor Research" ? <CompetitorResearch apiConnected={apiConnected} onNotice={setNotice} /> : active === "Settings" ? <YouTubeSettings apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Studio" ? <ContentStudio apiConnected={apiConnected} workerReady={Boolean(workerState?.registered_handlers.includes("script"))} voiceoverReady={Boolean(workerState?.registered_handlers.includes("voiceover"))} soundEffectsReady={Boolean(workerState?.registered_handlers.includes("sound_effects"))} imageGenerationReady={Boolean(workerState?.registered_handlers.includes("images"))} videoReady={Boolean(workerState?.registered_handlers.includes("video"))} editorialReady={Boolean(workerState?.registered_handlers.includes("short_script") && workerState?.registered_handlers.includes("long_script"))} videoAssemblyReady={Boolean(workerState?.registered_handlers.includes("editorial_video"))} onNotice={setNotice} /> : <>
+          {active === "Competitor Research" ? <CompetitorResearch apiConnected={apiConnected} onNotice={setNotice} /> : active === "Analytics & Learning" ? <AnalyticsLearning apiConnected={apiConnected} onNotice={setNotice} /> : active === "Settings" ? <YouTubeSettings apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Studio" ? <ContentStudio apiConnected={apiConnected} workerReady={Boolean(workerState?.registered_handlers.includes("script"))} voiceoverReady={Boolean(workerState?.registered_handlers.includes("voiceover"))} soundEffectsReady={Boolean(workerState?.registered_handlers.includes("sound_effects"))} imageGenerationReady={Boolean(workerState?.registered_handlers.includes("images"))} videoReady={Boolean(workerState?.registered_handlers.includes("video"))} editorialReady={Boolean(workerState?.registered_handlers.includes("short_script") && workerState?.registered_handlers.includes("long_script"))} videoAssemblyReady={Boolean(workerState?.registered_handlers.includes("editorial_video"))} onNotice={setNotice} /> : <>
           <section className="welcome-row">
             <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR CHANNEL COMMAND CENTER</div><h1>Good to see you<span className="accent">.</span></h1><p className="welcome-sub">Everything happening with Auto Survival, in one place.</p></div>
             <div className="welcome-actions"><button className={`secondary-button ${paused ? "paused" : ""}`} onClick={() => void toggleAutomation()}>{paused ? <Play size={15} /> : <Pause size={15} />}{paused ? "Resume automation" : "Pause automation"}</button><button className="primary-button" onClick={() => selectNav("Content Studio")}><Plus size={17} /> Create content</button></div>
