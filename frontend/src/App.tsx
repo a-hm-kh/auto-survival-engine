@@ -257,8 +257,9 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
 
   return <section className="studio-page">
     <div className="studio-heading"><div><div className="eyebrow"><span className="eyebrow-line" /> STORY WORKSPACE</div><h1>Content Studio<span className="accent">.</span></h1><p>Build the 100-day survival story in ten recoverable batches.</p></div>
-      <div className="studio-status">{workerReady ? "AI story generator ready" : "AI provider not configured"}</div>
+      <div className="studio-status"><span>{workerReady ? "AI story generator ready" : "Story AI not configured"}</span><span>{imageGenerationReady ? "Image provider ready" : "Image provider not configured"}</span></div>
     </div>
+    {!imageGenerationReady && <div className="studio-provider-note">To enable real image creation, add ASE_IMAGE_MODEL and ASE_IMAGE_API_KEY to your private AutoSurvivalEngine .env file, then restart the app. Hosted image generation may incur charges.</div>}
     <div className="studio-layout">
       <aside className="studio-panel">
         <h2>Projects</h2>
