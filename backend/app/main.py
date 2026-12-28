@@ -19,6 +19,7 @@ from app.image_generation import generate_images_batch, image_is_configured
 from app.video_rendering import render_video_batch
 from app.editorial import generate_batch_short_script, generate_long_script, read_editorial_script
 from app.editorial_voiceover import generate_editorial_voiceover, editorial_voiceover_status
+from app.editorial_video import render_editorial_video
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
@@ -37,7 +38,7 @@ async def lifespan(_: FastAPI):
         await worker.stop()
 
 
-worker = JobWorker(handlers={**({"script": generate_story_batch} if llm_is_configured() else {}), **({"images": generate_images_batch} if image_is_configured() else {}), "voiceover": generate_voiceover_batch, "sound_effects": generate_sound_effects_batch, "video": render_video_batch, "short_script": generate_batch_short_script, "long_script": generate_long_script, "editorial_voiceover": generate_editorial_voiceover})
+worker = JobWorker(handlers={**({"script": generate_story_batch} if llm_is_configured() else {}), **({"images": generate_images_batch} if image_is_configured() else {}), "voiceover": generate_voiceover_batch, "sound_effects": generate_sound_effects_batch, "video": render_video_batch, "short_script": generate_batch_short_script, "long_script": generate_long_script, "editorial_voiceover": generate_editorial_voiceover, "editorial_video": render_editorial_video})
 
 app = FastAPI(title="Auto Survival Engine API", version="0.5.0",
               description="Local API for the Auto Survival Engine desktop application.",
@@ -76,7 +77,7 @@ class ProjectCreate(BaseModel):
 
 
 class JobCreate(BaseModel):
-    kind: Literal["research", "script", "short_script", "long_script", "images", "voiceover", "sound_effects", "video", "publish"]
+    kind: Literal["research", "script", "short_script", "long_script", "images", "voiceover", "sound_effects", "video", "editorial_voiceover", "editorial_video", "publish"]
     title: str = Field(min_length=1, max_length=160)
 
 
@@ -115,7 +116,7 @@ async def worker_status() -> dict:
         "sound_effects_configured": "sound_effects" in worker.handlers,
         "image_generation_configured": "images" in worker.handlers,
         "editorial_configured": "short_script" in worker.handlers and "long_script" in worker.handlers,
-        "editorial_voiceover_configured": "editorial_voiceover" in worker.handlers,
+        "editorial_voiceover_configured": "editorial_voiceover" in worker.handlers,\n        "editorial_video_configured": "editorial_video" in worker.handlers,
     }
 
 
@@ -307,6 +308,90 @@ async def get_long_editorial_audio(project_id: str):
         raise HTTPException(status_code=404, detail="Current long-form voiceover is not available.")
     path = Path.home() / "AppData" / "Local" / "AutoSurvivalEngine" / "projects" / project_id / "editorial" / status["audio_file"]
     return FileResponse(path, media_type="audio/mpeg")
+
+@app.post("/api/projects/{project_id}/editorial/short-video", status_code=202, tags=["editorial"])
+async def queue_editorial_short_video(project_id: str, batch: int = Query(default=1, ge=1, le=10)) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    if read_editorial_script(project_id, batch) is None:
+        raise HTTPException(status_code=409, detail="Generate and review the batch Short script first.")
+    if not editorial_voiceover_status(project_id, "short", batch):
+        raise HTTPException(status_code=409, detail="Generate the current Short voiceover first.")
+    days = fetch_story_days(project_id, batch)
+    expected = list(range((batch - 1) * 10 + 1, batch * 10 + 1))
+    by_number = {item["day_number"]: item for item in days}
+    if set(by_number) != set(expected) or any(by_number[number]["status"] != "approved" for number in expected):
+        raise HTTPException(status_code=409, detail="All ten source days must remain approved.")
+    if len(fetch_scene_plans(project_id, batch)) != 10:
+        raise HTTPException(status_code=409, detail="Build shot lists for all ten days first.")
+    if get_setting("automation_paused", "false") == "true":
+        raise HTTPException(status_code=409, detail="Automation is paused.")
+    job = create_job("editorial_video", f"Assemble final Short for batch {batch}",
+                     {"project_id": project_id, "script_type": "short", "batch_number": batch})
+    return {"job": job, "batch": batch, "format": "1080x1920", "target": "one final batch Short"}
+
+
+@app.post("/api/projects/{project_id}/editorial/long-video", status_code=202, tags=["editorial"])
+async def queue_editorial_long_video(project_id: str) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    if read_editorial_script(project_id) is None:
+        raise HTTPException(status_code=409, detail="Generate and review the full-film script first.")
+    if not editorial_voiceover_status(project_id, "long"):
+        raise HTTPException(status_code=409, detail="Generate the current film voiceover first.")
+    days = fetch_story_days(project_id)
+    by_number = {item["day_number"]: item for item in days}
+    if set(by_number) != set(range(1, 101)) or any(by_number[number]["status"] != "approved" for number in range(1, 101)):
+        raise HTTPException(status_code=409, detail="All 100 source days must remain approved.")
+    if get_setting("automation_paused", "false") == "true":
+        raise HTTPException(status_code=409, detail="Automation is paused.")
+    job = create_job("editorial_video", "Assemble final 8-10 minute survival film",
+                     {"project_id": project_id, "script_type": "long"})
+    return {"job": job, "format": "1920x1080", "target": "one final 8-10 minute film"}
+
+
+@app.get("/api/projects/{project_id}/editorial/short-video", tags=["editorial"])
+async def get_editorial_short_video(project_id: str, batch: int = Query(default=1, ge=1, le=10)) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    folder = Path.home() / "AppData" / "Local" / "AutoSurvivalEngine" / "projects" / project_id / "editorial" / f"batch-{batch:02d}"
+    manifest_path = folder / "video-manifest.json"
+    if not manifest_path.is_file():
+        return {"video": None, "video_url": None}
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    return {"video": data, "video_url": f"/api/projects/{project_id}/editorial/short-video/file?batch={batch}"}
+
+
+@app.get("/api/projects/{project_id}/editorial/long-video", tags=["editorial"])
+async def get_editorial_long_video(project_id: str) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    folder = Path.home() / "AppData" / "Local" / "AutoSurvivalEngine" / "projects" / project_id / "editorial"
+    manifest_path = folder / "video-manifest.json"
+    if not manifest_path.is_file():
+        return {"video": None, "video_url": None}
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    return {"video": data, "video_url": f"/api/projects/{project_id}/editorial/long-video/file"}
+
+
+@app.get("/api/projects/{project_id}/editorial/short-video/file", tags=["editorial"])
+async def get_editorial_short_video_file(project_id: str, batch: int = Query(default=1, ge=1, le=10)):
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    path = Path.home() / "AppData" / "Local" / "AutoSurvivalEngine" / "projects" / project_id / "editorial" / f"batch-{batch:02d}" / "batch-short.mp4"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Final Short is not available.")
+    return FileResponse(path, media_type="video/mp4")
+
+
+@app.get("/api/projects/{project_id}/editorial/long-video/file", tags=["editorial"])
+async def get_editorial_long_video_file(project_id: str):
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    path = Path.home() / "AppData" / "Local" / "AutoSurvivalEngine" / "projects" / project_id / "editorial" / "full-film.mp4"
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Final film is not available.")
+    return FileResponse(path, media_type="video/mp4")
 
 
 @app.post("/api/projects/{project_id}/voiceover", status_code=202, tags=["media"])
