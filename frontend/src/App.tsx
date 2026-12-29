@@ -81,7 +81,7 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
   const [pilotFormat, setPilotFormat] = useState<"short" | "long">("short");
   const [pilotSources, setPilotSources] = useState("[]");
   const [pilotDraft, setPilotDraft] = useState<{title:string;narration:string;word_count:number;visual_beats:string[];status:string;warnings:string[]} | null>(null);
-  const [pilotProduction, setPilotProduction] = useState<{status:string;video_file:string;video_available:boolean;voiceover_available:boolean;scene_count:number;warnings:string[];render?:{scene_timing?:{scene_index:number;duration_seconds:number;caption:string;camera_motion:string}[];timing_method?:string;technical_check?:{verified:boolean;video_codec:string;audio_codec:string;width:number;height:number;duration_seconds:number;has_audio:boolean;has_video:boolean}}|null>(null);
+  const [pilotProduction, setPilotProduction] = useState<{status:string;video_file:string;video_available:boolean;voiceover_available:boolean;scene_count:number;warnings:string[];render?:{scene_timing?:{scene_index:number;duration_seconds:number;caption:string;camera_motion:string}[];timing_method?:string;technical_check?:{verified:boolean;video_codec:string;audio_codec:string;width:number;height:number;duration_seconds:number;has_audio:boolean;has_video:boolean}}}|null>(null);
 
   const loadProjects = async () => {
     const response = await fetch("http://127.0.0.1:8765/api/projects");
