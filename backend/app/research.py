@@ -10,14 +10,15 @@ import httpx
 from backend.app.integrations import get_api_key
 
 TIMEOUT = 35.0
-GEMINI_MODEL = "gemini-2.0-flash"
+GEMINI_MODEL = "gemini-2.5-flash"
 
 
 def web_search(query: str, max_results: int = 8) -> list[dict[str, Any]]:
     key = get_api_key("tavily")
     response = httpx.post(
         "https://api.tavily.com/search",
-        json={"api_key": key, "query": query, "search_depth": "advanced",
+        headers={"Authorization": f"Bearer {key}"},
+        json={"query": query, "search_depth": "advanced",
               "max_results": max_results, "include_answer": False},
         timeout=TIMEOUT,
     )
@@ -32,7 +33,7 @@ def gemini_text(prompt: str) -> str:
     key = get_api_key("gemini")
     response = httpx.post(
         f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
-        params={"key": key},
+        headers={"x-goog-api-key": key},
         json={"contents": [{"parts": [{"text": prompt}]}],
               "generationConfig": {"temperature": 0.55, "maxOutputTokens": 6000}},
         timeout=TIMEOUT,
@@ -97,7 +98,7 @@ def topic_demand(query: str, max_videos: int = 25) -> dict[str, Any]:
             "published_at": snip.get("publishedAt", ""), "views": int(stat.get("viewCount", 0)),
             "url": f"https://www.youtube.com/watch?v={item['id']}"})
     views = sorted(v["views"] for v in videos)
-    median = views[len(views)//2] if views else 0
+    median = (views[len(views)//2] if len(views) % 2 else\n              (views[len(views)//2 - 1] + views[len(views)//2]) // 2) if views else 0
     return {"query": query, "window_days": 90, "sample_size": len(videos),
             "total_views": sum(views), "median_views": median,
             "videos": sorted(videos, key=lambda x: x["views"], reverse=True)}
