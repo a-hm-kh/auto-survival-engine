@@ -467,6 +467,8 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
   const [scan, setScan] = useState<NicheScan | null>(null);
   const [history, setHistory] = useState<Array<{ id: string; created_at: string; result: NicheScan }>>([]);
   const [busy, setBusy] = useState(false);
+  const [deepBusy, setDeepBusy] = useState<string | null>(null);
+  const [deepDive, setDeepDive] = useState<any>(null);
 
   const loadHistory = async () => {
     if (!apiConnected) return;
@@ -493,6 +495,19 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
     finally { setBusy(false); }
   };
 
+  const runDeepDive = async (nicheId: string) => {
+    setDeepBusy(nicheId);
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/intelligence/niches/" + nicheId + "/deep-dive?max_results=10", { method: "POST" });
+      const data = await response.json() as any;
+      if (!response.ok) throw new Error(data.detail || "Niche deep dive failed");
+      setDeepDive(data);
+      await loadHistory();
+      onNotice("Second-stage research completed: " + data.query_count + " query variants and " + data.unique_video_count + " unique videos.");
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Niche deep dive failed."); }
+    finally { setDeepBusy(null); }
+  };
+
   const fmt = (value: number | null | undefined) => value === null || value === undefined ? "—" : value.toLocaleString(undefined, { maximumFractionDigits: 1 });
   return <section className="studio-panel competitor-workspace">
     <div className="studio-panel-heading"><div><h2>Niche intelligence</h2><p>Explore global English-language opportunities for Shorts and long-form video.</p></div><span className="system-badge"><span /> {apiConnected ? "LOCAL API READY" : "API OFFLINE"}</span></div>
@@ -512,7 +527,17 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
           <div className="competitor-video-main"><strong>{index + 1}. {item.name}</strong><span>Sample: {item.video_count} videos · Confidence: {item.evidence.confidence}</span><small>{item.evidence.limitations[0]}</small></div>
           <div className="competitor-video-stats"><strong>{fmt(item.evidence.provisional_score)}</strong><span>provisional signal / 100</span><strong>{fmt(item.evidence.components.median_public_views_per_day)}</strong><span>median views/day</span></div>
           {item.videos.slice(0, 3).map((video) => <div className="competitor-video-main" key={video.video_id}><a href={video.url} target="_blank" rel="noreferrer">{video.title}</a><span>{video.channel_title} · {fmt(video.views)} views · {fmt(video.views_per_day)} views/day</span></div>)}
+          <div className="studio-actions"><button className="studio-voice" disabled={busy || deepBusy !== null} onClick={() => void runDeepDive(item.id)}>{deepBusy === item.id ? "Running five query variants..." : "Deep-dive this niche"}</button></div>
         </article>)}</div>
+      {deepDive && <div className="studio-editorial-card">
+        <strong>Second-stage research: {deepDive.niche_name}</strong>
+        <p className="studio-muted">{deepDive.unique_video_count} unique public videos across {deepDive.query_count} query variants. Provisional signal: {fmt(deepDive.evidence?.provisional_score)} / 100 ({deepDive.evidence?.confidence} confidence).</p>
+        <p className="studio-muted">{deepDive.methodology?.quota_warning}</p>
+        <strong>Frequent sampled title terms</strong>
+        <p>{(deepDive.topic_signals || []).slice(0, 20).map((term: any) => term.term + " (" + term.occurrences + ")").join(" · ") || "No recurring terms found."}</p>
+        <div className="competitor-video-list">{(deepDive.videos || []).slice(0, 15).map((video: any) => <div className="competitor-video-main" key={video.video_id}><a href={video.url} target="_blank" rel="noreferrer">{video.title}</a><span>{video.channel_title} · {fmt(video.views)} views · {fmt(video.views_per_day)} views/day · matched {video.matched_queries?.length || 0} queries</span></div>)}</div>
+        <p className="studio-muted">{deepDive.methodology?.status}. Query overlap and title frequency are exploratory signals, not measured keyword volume.</p>
+      </div>}
         <div className="studio-editorial-card"><strong>What this scan cannot decide yet</strong><ul>{scan.next_research_needed.map((item) => <li key={item}>{item}</li>)}</ul><p className="studio-muted">{scan.methodology.quota_warning} {scan.methodology.status}.</p></div>
       </>}
     </>}
