@@ -707,6 +707,79 @@ function PublishingQueue({ apiConnected, onNotice }: { apiConnected: boolean; on
   </section>;
 }
 
+type CalendarDraft = PublishingDraft & { scheduled_at: string | null; schedule_timezone: string | null };
+function ContentCalendar({ apiConnected, onNotice }: { apiConnected: boolean; onNotice: (message: string) => void }) {
+  const [drafts, setDrafts] = useState<CalendarDraft[]>([]);
+  const [selectedId, setSelectedId] = useState("");
+  const [scheduledLocal, setScheduledLocal] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const base = "http://127.0.0.1:8765";
+  const load = async () => {
+    const response = await fetch(base + "/api/publishing/drafts?limit=200");
+    if (!response.ok) throw new Error("Could not load calendar drafts");
+    const data = await response.json() as { items: CalendarDraft[] };
+    setDrafts(data.items);
+    if (selectedId && !data.items.some((item) => item.id === selectedId)) setSelectedId("");
+  };
+  useEffect(() => { if (apiConnected) void load().catch(() => onNotice("Could not load the content calendar.")); }, [apiConnected, refresh]);
+  const schedule = async () => {
+    if (!selectedId || !scheduledLocal) { onNotice("Choose a draft and a date/time."); return; }
+    const date = new Date(scheduledLocal);
+    if (Number.isNaN(date.getTime())) { onNotice("Choose a valid date and time."); return; }
+    const offsetMinutes = -date.getTimezoneOffset();
+    const sign = offsetMinutes >= 0 ? "+" : "-";
+    const absolute = Math.abs(offsetMinutes);
+    const offset = sign + String(Math.floor(absolute / 60)).padStart(2, "0") + ":" + String(absolute % 60).padStart(2, "0");
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    setBusy(true);
+    try {
+      const response = await fetch(base + "/api/publishing/drafts/" + selectedId + "/schedule", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scheduled_at: scheduledLocal + ":00" + offset, timezone }) });
+      const data = await response.json() as { draft?: CalendarDraft; detail?: string };
+      if (!response.ok || !data.draft) throw new Error(data.detail || "Could not save schedule");
+      setDrafts((items) => items.map((item) => item.id === selectedId ? data.draft! : item));
+      setScheduledLocal("");
+      onNotice("Planning time saved. The app will not upload or publish the video.");
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Could not save schedule."); }
+    finally { setBusy(false); }
+  };
+  const unschedule = async (draft: CalendarDraft) => {
+    setBusy(true);
+    try {
+      const response = await fetch(base + "/api/publishing/drafts/" + draft.id + "/schedule", { method: "DELETE" });
+      const data = await response.json() as { draft?: CalendarDraft; detail?: string };
+      if (!response.ok || !data.draft) throw new Error(data.detail || "Could not remove schedule");
+      setDrafts((items) => items.map((item) => item.id === draft.id ? data.draft! : item));
+      onNotice("Planning time removed.");
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Could not remove schedule."); }
+    finally { setBusy(false); }
+  };
+  const scheduled = drafts.filter((item) => item.scheduled_at && item.status !== "rejected").sort((a, b) => (a.scheduled_at || "").localeCompare(b.scheduled_at || ""));
+  const unscheduled = drafts.filter((item) => !item.scheduled_at && item.status !== "rejected");
+  return <section className="section-block content-calendar">
+    <div className="section-heading"><div><h2>Content calendar</h2><p>Plan your release dates and keep the publishing queue organised.</p></div><span className="system-badge"><span /> PLANNING ONLY</span></div>
+    {!apiConnected ? <div className="empty-inline">Start the local API to use the content calendar.</div> : <>
+      <div className="panel calendar-editor">
+        <div className="panel-heading"><div><h2>Plan a release</h2><p>Choose an existing review draft and set a local date and time.</p></div></div>
+        <div className="calendar-editor-fields">
+          <label>Video draft<select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}><option value="">Choose a draft</option>{unscheduled.map((draft) => <option key={draft.id} value={draft.id}>{draft.title} · {draft.content_type === "short" ? "Short batch " + draft.batch_number : "Long film"} · {draft.status.replace(/_/g, " ")}</option>)}</select></label>
+          <label>Planned date and time<input type="datetime-local" value={scheduledLocal} onChange={(event) => setScheduledLocal(event.target.value)} /></label>
+        </div>
+        <div className="publishing-actions"><button className="primary-button" disabled={busy || !selectedId || !scheduledLocal} onClick={() => void schedule()}>Save planned release</button><button className="secondary-button" disabled={busy} onClick={() => setRefresh((value) => value + 1)}>Refresh calendar</button></div>
+        <p className="publishing-warning"><ShieldCheck size={15} /> Times use your computer timezone. This is a reminder only, not a YouTube scheduled upload.</p>
+      </div>
+      <div className="calendar-agenda">
+        <div className="panel-heading"><div><h2>Upcoming releases</h2><p>{scheduled.length} planned item{scheduled.length === 1 ? "" : "s"}</p></div></div>
+        {scheduled.length === 0 ? <div className="empty-inline"><CalendarDays size={18} /><span>No release times planned yet. Add a draft above to start your calendar.</span></div> : scheduled.map((draft) => <article className="calendar-entry" key={draft.id}>
+          <div className="calendar-date"><strong>{new Date(draft.scheduled_at!).toLocaleDateString(undefined, { day: "2-digit", month: "short" })}</strong><span>{new Date(draft.scheduled_at!).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</span></div>
+          <div className="calendar-entry-copy"><strong>{draft.title}</strong><span>{draft.content_type === "short" ? "Batch " + draft.batch_number + " Short" : "Long-form film"} · {draft.status.replace(/_/g, " ")}</span><small>Timezone: {draft.schedule_timezone || "UTC"}</small></div>
+          <button className="secondary-button" disabled={busy} onClick={() => void unschedule(draft)}>Remove time</button>
+        </article>)}
+      </div>
+    </>}
+  </section>;
+}
+
 function App() {
   const [active, setActive] = useState("Overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -804,7 +877,7 @@ function App() {
 
         <div className="page-content">
           {notice && <div className="notice"><AlertCircle size={16} /><span>{notice}</span><button onClick={() => setNotice("")}>Dismiss</button></div>}
-          {active === "Competitor Research" ? <CompetitorResearch apiConnected={apiConnected} onNotice={setNotice} /> : active === "Analytics & Learning" ? <AnalyticsLearning apiConnected={apiConnected} onNotice={setNotice} /> : active === "Settings" ? <YouTubeSettings apiConnected={apiConnected} onNotice={setNotice} /> : active === "Publishing Queue" ? <PublishingQueue apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Studio" ? <ContentStudio apiConnected={apiConnected} workerReady={Boolean(workerState?.registered_handlers.includes("script"))} voiceoverReady={Boolean(workerState?.registered_handlers.includes("voiceover"))} soundEffectsReady={Boolean(workerState?.registered_handlers.includes("sound_effects"))} imageGenerationReady={Boolean(workerState?.registered_handlers.includes("images"))} videoReady={Boolean(workerState?.registered_handlers.includes("video"))} editorialReady={Boolean(workerState?.registered_handlers.includes("short_script") && workerState?.registered_handlers.includes("long_script"))} videoAssemblyReady={Boolean(workerState?.registered_handlers.includes("editorial_video"))} onNotice={setNotice} /> : <>
+          {active === "Competitor Research" ? <CompetitorResearch apiConnected={apiConnected} onNotice={setNotice} /> : active === "Analytics & Learning" ? <AnalyticsLearning apiConnected={apiConnected} onNotice={setNotice} /> : active === "Settings" ? <YouTubeSettings apiConnected={apiConnected} onNotice={setNotice} /> : active === "Publishing Queue" ? <PublishingQueue apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Calendar" ? <ContentCalendar apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Studio" ? <ContentStudio apiConnected={apiConnected} workerReady={Boolean(workerState?.registered_handlers.includes("script"))} voiceoverReady={Boolean(workerState?.registered_handlers.includes("voiceover"))} soundEffectsReady={Boolean(workerState?.registered_handlers.includes("sound_effects"))} imageGenerationReady={Boolean(workerState?.registered_handlers.includes("images"))} videoReady={Boolean(workerState?.registered_handlers.includes("video"))} editorialReady={Boolean(workerState?.registered_handlers.includes("short_script") && workerState?.registered_handlers.includes("long_script"))} videoAssemblyReady={Boolean(workerState?.registered_handlers.includes("editorial_video"))} onNotice={setNotice} /> : <>
           <section className="welcome-row">
             <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR CHANNEL COMMAND CENTER</div><h1>Good to see you<span className="accent">.</span></h1><p className="welcome-sub">Everything happening with Auto Survival, in one place.</p></div>
             <div className="welcome-actions"><button className={`secondary-button ${paused ? "paused" : ""}`} onClick={() => void toggleAutomation()}>{paused ? <Play size={15} /> : <Pause size={15} />}{paused ? "Resume automation" : "Pause automation"}</button><button className="primary-button" onClick={() => selectNav("Content Studio")}><Plus size={17} /> Create content</button></div>
