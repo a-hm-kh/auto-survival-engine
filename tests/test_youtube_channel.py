@@ -118,5 +118,20 @@ class YouTubeChannelTests(unittest.TestCase):
         self.assertEqual(result["based_on"]["sample_size"], 3)
         self.assertEqual(result["timezone"], "UTC")
 
+
+    def test_auto_upload_after_render_requires_both_opt_ins_and_connected_channel(self):
+        from unittest.mock import patch
+        with patch.object(youtube_channel.keyring, "get_password", return_value="true"), \
+             patch.object(youtube_channel, "oauth_status", return_value={"connected": True}), \
+             patch.object(youtube_channel.keyring, "set_password") as set_password:
+            result = youtube_channel.set_auto_upload_after_render(True)
+        self.assertEqual(result, {"auto_upload_after_render": True})
+        set_password.assert_called_once_with(youtube_channel.SERVICE, "auto_upload_after_render", "true")
+
+    @patch("backend.app.youtube_channel.keyring.get_password", return_value="false")
+    def test_auto_upload_after_render_is_blocked_without_scheduled_publish_opt_in(self, _key):
+        with self.assertRaisesRegex(RuntimeError, "Enable scheduled publishing"):
+            youtube_channel.set_auto_upload_after_render(True)
+
 if __name__ == "__main__":
     unittest.main()
