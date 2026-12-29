@@ -101,7 +101,24 @@ const viewButtons=[...document.querySelectorAll("[data-view]")];
 viewButtons.forEach(btn=>btn.addEventListener("click",()=>{viewButtons.forEach(x=>x.classList.toggle("active",x===btn));document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id===btn.dataset.view));}));
 function showOutput(id,value){$(id).textContent=typeof value==="string"?value:JSON.stringify(value,null,2)}
 async function researchPost(path,body){return api(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})}
-$("competitorRun").onclick=async()=>{try{showOutput("competitorOutput","Collecting public YouTube video samples…");const d=await researchPost("/api/research/competitors",{query:$("competitorQuery").value,max_videos:25});showOutput("competitorOutput",d)}catch(e){showOutput("competitorOutput",e.message)}};
+function renderCompetitorResults(data){
+ const root=$("competitorOutput");root.innerHTML="";
+ const summary=document.createElement("p");summary.className="muted";
+ summary.textContent="Sample: "+data.sample_size+" public videos · visual thumbnail sample: "+(data.thumbnail_visual_sample_size||0)+". Pixel-level analysis only; competitor CTR is not public here.";
+ root.append(summary);
+ (data.videos||[]).slice(0,25).forEach(video=>{
+  const card=document.createElement("div");card.className="audio-card";
+  if(video.thumbnail_url){const img=document.createElement("img");img.src=video.thumbnail_url;img.alt="Public thumbnail: "+video.title;img.loading="lazy";img.style.cssText="width:220px;max-width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px;display:block;margin-bottom:8px";card.append(img)}
+  const title=document.createElement("b");title.textContent=video.title||"Untitled video";card.append(title);
+  const meta=document.createElement("p");meta.className="muted";meta.textContent=(video.channel||"Unknown channel")+" · "+Number(video.views||0).toLocaleString()+" views";card.append(meta);
+  const visual=video.thumbnail_visual||{};
+  const detail=document.createElement("p");detail.className="muted";
+  detail.textContent=visual.status==="analyzed"?"Visual signals · brightness "+visual.mean_luminance+" · contrast "+visual.contrast_index+" · saturation "+visual.mean_saturation+" · dominant colors "+(visual.dominant_colors||[]).join(", "):"Visual analysis: "+(visual.reason||"not available");
+  card.append(detail);const link=document.createElement("a");link.href=video.url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open video";card.append(link);root.append(card);
+ });
+ const insights=document.createElement("pre");insights.style.whiteSpace="pre-wrap";insights.textContent=data.insights||"No written insights available.";root.append(insights);
+}
+$("competitorRun").onclick=async()=>{try{showOutput("competitorOutput","Collecting public YouTube samples and inspecting a bounded set of thumbnails…");const d=await researchPost("/api/research/competitors",{query:$("competitorQuery").value,max_videos:25});renderCompetitorResults(d)}catch(e){showOutput("competitorOutput",e.message)}};
 $("researchRun").onclick=async()=>{try{showOutput("researchOutput","Searching sources and assessing claims…");const d=await researchPost("/api/research/topic",{topic:$("researchTopic").value});showOutput("researchOutput",d)}catch(e){showOutput("researchOutput",e.message)}};
 let latestScript="";
 $("scriptRun").onclick=async()=>{try{$("useScript").disabled=true;showOutput("scriptOutput","Researching the topic, then writing the script…");const d=await researchPost("/api/research/script",{topic:$("scriptTopic").value,format:$("scriptFormat").value,target_minutes:Number($("scriptMinutes").value),tone:$("scriptTone").value});latestScript=d.script;showOutput("scriptOutput",d.script);$("useScript").disabled=!latestScript}catch(e){showOutput("scriptOutput",e.message)}};
