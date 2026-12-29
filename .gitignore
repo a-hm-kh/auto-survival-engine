@@ -8,3 +8,4 @@ output/
 *.mp3
 *.wav
 *.srt
+private_data/
