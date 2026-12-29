@@ -49,6 +49,20 @@ The former fixed "100 Days" story format is not part of the approved channel str
 
 **Not yet implemented:** the main production pipeline (script-to-scene planning, broad scene-specific asset construction, stylized 3D environment renderer, voice-over generation/import and alignment, sound-effect generation/planning and audio mixing, editing timeline, preview playback, FFmpeg video encoding, desktop integration, YouTube connection, analytics ingestion, and publishing). Advanced character physics, finger gripping, and realistic rigging are out of scope. Do not treat UI controls or planned integrations as implemented unless their backend behaviour and tests exist.
 
+
+## 48-hour MVP release scope
+
+The first release is intentionally narrow: turn an approved English narration script into a validated scene blueprint, allow the creator to review/edit the scene directions, render a consistent simple Stickman-led visual sequence, add narration and a restrained sound bed, export an MP4, and complete a human quality check. Research automation, channel analytics, competitor intelligence, auto-publishing, advanced 3D modelling, and complex character animation are not release blockers and are deferred.
+
+The initial script planner is deterministic and transparent. It preserves narration and proposes visual categories from simple cues and optional per-scene visual notes. It is not an autonomous factual researcher or a universal image generator. The example workflow is:
+
+```bash
+python -m engine.production.cli examples/columbus_script.json output/columbus_blueprint.json
+python -m unittest discover -s tests -v
+```
+
+A scene blueprint is an intermediate production plan, not an MP4. Voice-over, visual rendering, audio mixing, and final video assembly must each be implemented and validated before the MVP can be called end-to-end complete.
+
 ## Run tests and demos
 
 ```bash
