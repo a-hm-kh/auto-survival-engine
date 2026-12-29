@@ -36,10 +36,22 @@ The former fixed "100 Days" story format is not part of the approved channel str
 
 - [Channel strategy](docs/CHANNEL_STRATEGY.md)
 - [Minimal Stickman video engine](docs/STICKMAN_VIDEO_ENGINE.md)
+- [First Stickman foundation](docs/STICKMAN_FOUNDATION.md)
 
 ## Current status
 
-The repository contains early workspace and niche-intelligence work. The approved channel strategy and animation-engine specification are now documented. The deterministic Stickman renderer, complete production pipeline, channel connection, analytics ingestion, and publishing workflow still require implementation and tests. Do not treat UI controls or planned integrations as implemented unless their backend behaviour and tests exist.
+**Implemented and locally tested:** the first dependency-free Python Stickman foundation under `engine/stickman/`. It includes a named-joint pose model, validation, deterministic pose interpolation, keyframe motion sampling, and single-frame SVG output. Seven standard-library unit tests pass, and the demo generates `stickman-demo.svg`.
+
+**Not yet implemented:** full inverse kinematics, a reusable production motion library, multi-scene timeline, props and expressions, camera movement, FFmpeg video encoding, audio mixing, desktop integration, YouTube connection, analytics ingestion, and publishing. Do not treat UI controls or planned integrations as implemented unless their backend behaviour and tests exist.
+
+## Run the foundation
+
+```bash
+python -m unittest discover -s tests -v
+python -m engine.stickman.demo
+```
+
+The demo writes `stickman-demo.svg` in the current working directory.
 
 ## Security
 
