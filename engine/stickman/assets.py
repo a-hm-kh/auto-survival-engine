@@ -38,7 +38,8 @@ class AssetTemplate:
                 raise ValidationError(f"Asset '{self.name}' contains unsupported shape '{shape.kind}'")
             if not all(math.isfinite(v) for v in (shape.x, shape.y, shape.width, shape.height)):
                 raise ValidationError(f"Asset '{self.name}' contains non-finite geometry")
-            if shape.width < 0 or shape.height < 0:
+            # Lines use signed width/height as endpoint offsets.
+            if shape.kind != "line" and (shape.width < 0 or shape.height < 0):
                 raise ValidationError(f"Asset '{self.name}' contains negative dimensions")
 
 
