@@ -1,6 +1,28 @@
 # Auto Survival Engine
 
-A local-first desktop automation workspace for the Auto Survival YouTube channel.
+A local-first, niche-led YouTube intelligence and content operations workspace.
+
+## Strategic direction (current)
+
+The previous 100-day survival-story concept is retired as the active product direction. The application is being redesigned to research the global English-language YouTube market, compare Shorts and long-form opportunities, validate a niche, and only then build a repeatable content operation around the selected audience.
+
+The approved research profile is:
+- Market: global.
+- Language: English.
+- Formats: YouTube Shorts and long-form.
+- Risk profile: balanced.
+- Niche choice: not predetermined; the engine must compare evidence before recommending one.
+
+The first implementation stage adds **Niche Intelligence**:
+- Ten broad niche hypotheses across unrelated categories, not just survival.
+- Public YouTube search and video statistics for an initial scan.
+- Transparent provisional demand and competitive-opportunity signals.
+- Local persistence of scan history.
+- Explicit sample-bias, quota, and data-availability warnings.
+- No automatic niche lock-in.
+
+This first pass is deliberately not called a deep market verdict. It uses one broad query per candidate and a small view-ranked sample. It does not yet include independent trend history, multi-query sub-niche expansion, validated monetization evidence, or production-cost benchmarking. Those are subsequent research stages. It must not infer competitor RPM, revenue, retention, CTR, or subscriber conversion from public views.
+
 
 ## Current foundation
 - React + TypeScript dashboard and functional Content Studio in a Tauri 2 Windows desktop shell; create series projects, edit Story Bible fields, select batches, and review saved day drafts.
@@ -176,3 +198,13 @@ The Content Calendar stores planned release dates for existing Publishing Queue 
 ## Local Media Library
 
 The Media Library scans the application's local project-media directory and indexes generated PNG/JPEG/WebP images, MP3/WAV audio, and MP4 videos. It supports filtering by project and media type, shows file size and modification date, and previews supported media in the desktop UI. Files are addressed through opaque SHA-256 identifiers; the API does not accept arbitrary filesystem paths. Resolved files must remain inside the configured projects directory, and unsupported file types are not served. The library is a local index, not cloud storage or a backup service.
+
+
+## Niche Intelligence API
+
+- `POST /api/intelligence/niches/discover?max_results=5` runs the first-pass scan across ten broad English-language niche hypotheses. It requires the read-only YouTube connection.
+- `GET /api/intelligence/niches/history?limit=10` returns saved scans.
+- The initial scan uses up to ten YouTube `search.list` requests (typically 1,000 quota units), plus video-stat enrichment. Avoid repeated scans without a reason.
+- Scores are provisional discovery signals only. Search results are view-ranked and not a representative market sample. Growth, seasonality, monetization, production workload, and audience retention are not validated by this stage.
+
+The old 100-day story generator remains in the repository temporarily for migration safety and existing test coverage, but its creation and generation flow is removed from the active desktop navigation. The new production workspace is intentionally gated until a niche has been researched and approved. Legacy story endpoints are not the current product workflow and will be removed or migrated in a later cleanup after dependent data paths are audited.
