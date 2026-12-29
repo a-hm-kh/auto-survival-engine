@@ -112,7 +112,6 @@ def score_evidence(videos: list[dict[str, Any]]) -> dict[str, Any]:
     channel_ids = [str(v.get("channel_id") or "") for v in videos if v.get("channel_id")]
     channel_counts = Counter(channel_ids)
     views = [int(v.get("views", 0)) for v in videos]
-    total_views = sum(views)
     top_three_share = (
         sum(count for _, count in channel_counts.most_common(3)) / len(channel_ids)
         if channel_ids else 1.0
@@ -133,17 +132,33 @@ def score_evidence(videos: list[dict[str, Any]]) -> dict[str, Any]:
     channel_diversity = min(100.0, len(set(channel_ids)) / max(1, len(videos)) * 100)
     competition_opportunity = round(max(0.0, min(100.0, (100 - top_three_share * 100) * 0.65 + channel_diversity * 0.35)), 1)
     recency_signal = round(recent_count / dated_count * 100, 1) if dated_count else None
-    sample_confidence = "low" if len(videos) < 15 else "medium" if len(videos) < 40 else "high"
+    dated_coverage = round(dated_count / len(videos) * 100, 1)
+    views_coverage = round(len(views_per_day) / len(videos) * 100, 1)
+    distinct_channels = len(set(channel_ids))
+    # Confidence reflects sample breadth and source coverage, not statistical certainty.
+    if len(videos) >= 40 and distinct_channels >= 10 and dated_coverage >= 80 and views_coverage >= 80:
+        sample_confidence = "high"
+    elif len(videos) >= 15 and distinct_channels >= 5 and dated_coverage >= 60 and views_coverage >= 60:
+        sample_confidence = "medium"
+    else:
+        sample_confidence = "low"
 
     return {
         "provisional_score": round(demand * 0.55 + competition_opportunity * 0.45, 1),
-        "confidence": "low" if sample_confidence == "low" else "medium",
+        "confidence": sample_confidence,
+        "sample_quality": {
+            "sample_size": len(videos),
+            "distinct_channels": distinct_channels,
+            "date_coverage_percent": dated_coverage,
+            "views_per_day_coverage_percent": views_coverage,
+            "confidence_rule": "High: 40+ videos, 10+ channels, and >=80% date/views coverage. Medium: 15+ videos, 5+ channels, and >=60% coverage. Otherwise low.",
+        },
         "components": {
             "public_demand_signal": demand,
             "competitive_opportunity_signal": competition_opportunity,
             "recent_upload_share_90d": recency_signal,
             "median_public_views_per_day": round(median_vpd, 1),
-            "distinct_channels_in_sample": len(set(channel_ids)),
+            "distinct_channels_in_sample": distinct_channels,
             "top_three_channel_video_share": round(top_three_share * 100, 1),
             "sample_size": len(videos),
         },
