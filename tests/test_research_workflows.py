@@ -34,6 +34,18 @@ class ResearchWorkflowTests(unittest.TestCase):
         self.assertEqual(post.call_args.kwargs["json"]["model"], "gemini-3.8-flash")
         self.assertFalse(post.call_args.kwargs["json"]["store"])
 
+
+    @patch("backend.app.research.get_api_key", return_value="youtube-test-secret")
+    @patch("backend.app.research.httpx.get")
+    def test_youtube_key_is_sent_in_header_not_url(self, get, _key):
+        response = Mock()
+        response.json.return_value = {"items": []}
+        response.raise_for_status.return_value = None
+        get.return_value = response
+        self.assertEqual(research._youtube_get("search", {"part": "snippet"}), {"items": []})
+        self.assertEqual(get.call_args.kwargs["headers"]["x-goog-api-key"], "youtube-test-secret")
+        self.assertNotIn("key", get.call_args.kwargs["params"])
+
     @patch("backend.app.research._youtube_get")
     def test_topic_demand_uses_recent_sample_and_computes_median(self, youtube):
         youtube.side_effect = [
