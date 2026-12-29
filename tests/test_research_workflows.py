@@ -107,5 +107,34 @@ class ResearchWorkflowTests(unittest.TestCase):
         self.assertIn("FACTS TO REVIEW", prompt)
 
 
+
+    @patch("backend.app.research.gemini_text", return_value="Channel learning notes")
+    @patch("backend.app.youtube_channel.sync_channel_learning")
+    def test_owned_channel_analysis_uses_video_performance_and_posting_history(self, sync, gemini):
+        sync.return_value = {
+            "channel": {"title": "My channel"},
+            "period_days": 90,
+            "daily": [{"date": "2026-12-01", "views": 100}],
+            "posting_recommendations": [{"weekday": "Tuesday", "hour": 18, "sample_size": 3}],
+            "public_video_sample": 3,
+            "videos": [
+                {"privacy_status": "public", "title": "Strong history story",
+                 "published_at": "2026-12-01T18:00:00Z", "published_weekday": "Tuesday",
+                 "published_hour": 18, "views": 5000, "views_per_day": 100,
+                 "average_view_percentage": 60, "average_view_duration": 40,
+                 "likes": 100, "comments": 20},
+                {"privacy_status": "private", "title": "Private draft",
+                 "published_at": "2026-12-02T18:00:00Z", "views": 0}
+            ],
+            "limitations": "Small sample",
+        }
+        result = research.analyze_owned_channel(90, "Europe/Paris")
+        self.assertEqual(result["analysis"], "Channel learning notes")
+        self.assertEqual(result["public_video_sample"], 3)
+        prompt = gemini.call_args.args[0]
+        self.assertIn("Strong history story", prompt)
+        self.assertNotIn("Private draft", prompt)
+        self.assertIn("posting_recommendations", prompt)
+
 if __name__ == "__main__":
     unittest.main()
