@@ -31,7 +31,7 @@ from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
     fetch_story_bible, fetch_story_days, initialize_database, retry_job, save_story_bible,
     save_story_day, set_setting, update_job_status, save_scene_plan, fetch_scene_plans,
-    fetch_research_runs, fetch_niche_scans,
+    fetch_research_runs, fetch_niche_scans, save_trend_scan, fetch_trend_scans,
 )
 
 
@@ -832,11 +832,19 @@ async def run_sub_niche_research(
 @app.get("/api/intelligence/trends", tags=["intelligence"])
 async def get_independent_trend_signals(months: int = Query(default=24, ge=12, le=60)) -> dict:
     try:
-        return collect_independent_trends(months=months)
+        result = collect_independent_trends(months=months)
+        scan_id = save_trend_scan(result)
+        return {"id": scan_id, **result}
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Independent trend collection failed: {exc}") from exc
+
+
+@app.get("/api/intelligence/trends/history", tags=["intelligence"])
+async def list_independent_trend_history(limit: int = Query(default=20, ge=1, le=50)) -> dict:
+    items = fetch_trend_scans(limit)
+    return {"items": items, "total": len(items)}
 
 
 @app.get("/api/intelligence/niches/history", tags=["intelligence"])
