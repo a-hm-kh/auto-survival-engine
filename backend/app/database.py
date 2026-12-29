@@ -4,6 +4,7 @@ import json
 import os
 import sqlite3
 from pathlib import Path
+from datetime import datetime, timezone
 from uuid import uuid4
 
 DEFAULT_DATA_DIR = Path.home() / "AppData" / "Local" / "AutoSurvivalEngine"
@@ -513,9 +514,10 @@ def fetch_niche_scans(limit: int = 10) -> list[dict]:
 def save_trend_scan(result: dict) -> str:
     scan_id = str(uuid4())
     with connect() as connection:
+        created_at = datetime.now(timezone.utc).isoformat(timespec="microseconds")
         connection.execute(
-            "INSERT INTO trend_scan_history (id, result_json) VALUES (?, ?)",
-            (scan_id, json.dumps(result, ensure_ascii=False)),
+            "INSERT INTO trend_scan_history (id, result_json, created_at) VALUES (?, ?, ?)",
+            (scan_id, json.dumps(result, ensure_ascii=False), created_at),
         )
         connection.execute(
             """DELETE FROM trend_scan_history WHERE id NOT IN
