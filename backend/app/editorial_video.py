@@ -120,6 +120,49 @@ def _write_scene_aligned_srt(path: Path, groups: list[str], durations: list[floa
     path.write_text("\\n\\n".join(blocks) + "\\n", encoding="utf-8-sig")
 
 
+def _validate_rendered_output(path: Path, expected_width: int, expected_height: int,
+                             expected_duration: float) -> dict[str, Any]:
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        raise EditorialVideoError("FFprobe is missing; rendered output cannot be verified.")
+    if not path.is_file() or path.stat().st_size == 0:
+        raise EditorialVideoError("FFmpeg did not create a non-empty output video.")
+    try:
+        result = subprocess.run(
+            [ffprobe, "-v", "error", "-show_streams", "-show_format", "-of", "json", str(path)],
+            capture_output=True, text=True, check=True, timeout=45,
+        )
+        metadata = json.loads(result.stdout)
+    except (subprocess.CalledProcessError, json.JSONDecodeError, OSError, TimeoutError) as error:
+        raise EditorialVideoError(f"Could not inspect rendered video: {error}") from error
+    streams = metadata.get("streams", []) if isinstance(metadata, dict) else []
+    video_streams = [stream for stream in streams if stream.get("codec_type") == "video"]
+    audio_streams = [stream for stream in streams if stream.get("codec_type") == "audio"]
+    if not video_streams or not audio_streams:
+        raise EditorialVideoError("Rendered video must contain both video and audio streams.")
+    video = video_streams[0]
+    width, height = video.get("width"), video.get("height")
+    if width != expected_width or height != expected_height:
+        raise EditorialVideoError(
+            f"Rendered dimensions are {width}x{height}; expected {expected_width}x{expected_height}."
+        )
+    try:
+        actual_duration = float(metadata.get("format", {}).get("duration"))
+    except (TypeError, ValueError):
+        raise EditorialVideoError("Rendered video has no valid duration metadata.")
+    if actual_duration <= 0 or abs(actual_duration - expected_duration) > max(1.0, expected_duration * 0.03):
+        raise EditorialVideoError(
+            f"Rendered duration {actual_duration:.2f}s differs from voiceover duration {expected_duration:.2f}s."
+        )
+    return {
+        "verified": True, "video_codec": video.get("codec_name"),
+        "audio_codec": audio_streams[0].get("codec_name"),
+        "width": width, "height": height,
+        "duration_seconds": round(actual_duration, 2),
+        "has_audio": True, "has_video": True,
+    }
+
+
 def _render_slideshow(images: list[Path], audio: Path, output: Path, subtitles: Path,
                       narration: str, width: int, height: int) -> dict[str, Any]:
     ffmpeg = shutil.which("ffmpeg")
@@ -164,11 +207,12 @@ def _render_slideshow(images: list[Path], audio: Path, output: Path, subtitles: 
     except subprocess.CalledProcessError as error:
         detail = (error.stderr or error.stdout or "Unknown FFmpeg error")[-1800:]
         raise EditorialVideoError(f"Editorial video rendering failed: {detail}") from error
+    technical_check = _validate_rendered_output(output, width, height, duration)
     _write_scene_aligned_srt(subtitles, scene_groups, scene_durations)
     return {
         "video_file": output.name, "subtitle_file": subtitles.name,
         "duration_seconds": round(duration, 2), "resolution": f"{width}x{height}",
-        "fps": 30, "image_count": len(images), "audio_file": audio.name,
+        "fps": 30, "image_count": len(images), "audio_file": audio.name,\n        "technical_check": technical_check,
         "scene_timing": [
             {"scene_index": index + 1, "duration_seconds": round(seconds, 3),
              "caption": group, "camera_motion": (
