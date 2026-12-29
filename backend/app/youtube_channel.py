@@ -368,6 +368,7 @@ def sync_channel_learning(days: int = 90, timezone_name: str = "UTC") -> dict[st
     recommendations.sort(key=lambda x: (x["average_views_per_day"],
                                          x["average_view_percentage"] or 0), reverse=True)
     conn.close()
+    keyring.set_password(SERVICE, "posting_recommendations", json.dumps(recommendations[:10]))
     return {
         "channel": channel_profile(), "period_days": days, "timezone": timezone_name,
         "daily": daily, "videos": videos, "public_video_sample": len(eligible),
@@ -405,3 +406,28 @@ def learning_worker(stop_event, interval_seconds: int = 24 * 60 * 60) -> None:
                 sync_channel_learning(90, zone)
         except Exception:
             logger.exception("Automatic YouTube channel learning sync failed")
+
+
+def suggest_next_publish_time(timezone_name: str = "UTC") -> dict[str, Any]:
+    try:
+        zone = ZoneInfo(timezone_name)
+    except ZoneInfoNotFoundError as exc:
+        raise ValueError("Choose a valid IANA timezone.") from exc
+    raw = keyring.get_password(SERVICE, "posting_recommendations")
+    recommendations = json.loads(raw) if raw else []
+    if not recommendations:
+        raise RuntimeError("Sync channel analytics first. At least three public videos in a repeated upload slot are needed.")
+    best = recommendations[0]
+    target_weekday = WEEKDAYS.index(best["weekday"])
+    now = datetime.now(zone)
+    days_ahead = (target_weekday - now.weekday()) % 7
+    candidate = (now + timedelta(days=days_ahead)).replace(
+        hour=int(best["hour"]), minute=0, second=0, microsecond=0)
+    if candidate <= now + timedelta(hours=2):
+        candidate += timedelta(days=7)
+    return {
+        "scheduled_at": candidate.astimezone(timezone.utc).isoformat(),
+        "local_time": candidate.isoformat(),
+        "timezone": timezone_name,
+        "based_on": best,
+    }
