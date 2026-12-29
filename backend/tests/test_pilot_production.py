@@ -49,7 +49,7 @@ async def test_production_builds_images_voice_mix_and_video(monkeypatch, tmp_pat
     }), encoding="utf-8")
     monkeypatch.setattr(pilot_production.image_generation, "image_is_configured", lambda: True)
     async def fake_image(prompt):
-        return b"\\x89PNG\\r\\n\\x1a\\n" + b"fake-png"
+        return b"\x89PNG\r\n\x1a\n" + b"fake-png"
     monkeypatch.setattr(pilot_production.image_generation, "_generate_image", fake_image)
     monkeypatch.setattr(pilot_production.shutil, "which", lambda _: "ffmpeg")
     class FakeCommunicate:
@@ -69,7 +69,7 @@ async def test_production_builds_images_voice_mix_and_video(monkeypatch, tmp_pat
     monkeypatch.setattr(pilot_production.sound_effects, "_mix_day", fake_mix)
     def fake_render(images, audio, output, subtitles, narration, width, height):
         output.write_bytes(b"mp4")
-        subtitles.write_text("1\\n00:00:00,000 --> 00:00:12,000\\nCaption", encoding="utf-8")
+        subtitles.write_text("1\n00:00:00,000 --> 00:00:12,000\nCaption", encoding="utf-8")
         return {"duration_seconds": 12, "resolution": f"{width}x{height}"}
     monkeypatch.setattr(pilot_production, "_render_slideshow", fake_render)
     progress = []
