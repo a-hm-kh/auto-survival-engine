@@ -229,3 +229,12 @@ def test_scene_effect_track_rejects_empty_scene_list(tmp_path):
         sound_effects._write_scene_effect_track(
             tmp_path / "empty.wav", "Narration.", [], 5.0, 7
         )
+
+
+def test_scene_groups_split_long_single_sentence_across_all_visual_beats():
+    from app.editorial_video import _scene_narration_groups
+    narration = "A single but sufficiently detailed sentence describes five distinct visual moments in sequence"
+    groups = _scene_narration_groups(narration, 5)
+    assert len(groups) == 5
+    assert " ".join(groups).split() == narration.split()
+    assert all(groups)
