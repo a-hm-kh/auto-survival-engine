@@ -4,6 +4,9 @@ on:
   push:
     paths:
       - "engine/**"
+      - "backend/**"
+      - "requirements.txt"
+      - "run_windows.bat"
       - "tests/**"
       - ".github/workflows/stickman-tests.yml"
   pull_request:
