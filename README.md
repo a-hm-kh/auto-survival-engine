@@ -211,6 +211,13 @@ The Content Calendar stores planned release dates for existing Publishing Queue 
 The Media Library scans the application's local project-media directory and indexes generated PNG/JPEG/WebP images, MP3/WAV audio, and MP4 videos. It supports filtering by project and media type, shows file size and modification date, and previews supported media in the desktop UI. Files are addressed through opaque SHA-256 identifiers; the API does not accept arbitrary filesystem paths. Resolved files must remain inside the configured projects directory, and unsupported file types are not served. The library is a local index, not cloud storage or a backup service.
 
 
+## Niche pilot production pipeline
+
+- A generated pilot script must be explicitly approved via `POST /api/projects/{project_id}/pilot-script/approve` before production can start.
+- `POST /api/editorial/pilot-production` queues a complete local production job: AI storyboard images, Edge TTS narration, a procedural ambience track mixed under the voice using sidechain ducking and limiting, then FFmpeg slideshow rendering with SRT subtitles.
+- `GET /api/projects/{project_id}/pilot-production` returns the production manifest and artifact availability. Output is saved under the per-user project folder in `pilot/`.
+- The current renderer uses one generated image per visual beat and sentence-timed subtitles. It does not yet perform word-level alignment, motion graphics, bespoke sound-effect generation, source fact-checking, or YouTube upload. Human review remains mandatory.
+
 ## Niche pilot script generation
 
 - `POST /api/editorial/pilot-script` queues a generic niche-led English script draft using the configured LLM provider. It does not depend on the legacy 100-day story days.
