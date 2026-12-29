@@ -89,6 +89,8 @@ class YouTubeChannelTests(unittest.TestCase):
         download.content = csv_data
         with patch.object(youtube_channel, "_authorized_request",
                           side_effect=[jobs, created, reports, download]) as request, \\
+             patch("engine.production.thumbnail_learning.has_imported_report",
+                   return_value=False), \\
              patch("engine.production.thumbnail_learning.import_reach_csv",
                    return_value={"imported_rows": 1, "ignored_rows": 0,
                                  "already_imported": False, "report_id": "reach-report-1"}):
