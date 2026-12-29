@@ -60,9 +60,10 @@ async def test_production_builds_images_voice_mix_and_video(monkeypatch, tmp_pat
             Path(path).write_bytes(b"fake-mp3")
     monkeypatch.setattr(pilot_production.edge_tts, "Communicate", FakeCommunicate)
     monkeypatch.setattr(pilot_production.sound_effects, "_probe_duration", lambda _: 12.0)
-    def fake_effects(path, duration, profile, seed):
+    def fake_effects(path, narration, descriptions, duration, seed):
         path.write_bytes(b"wav")
-    monkeypatch.setattr(pilot_production.sound_effects, "_write_effect_track", fake_effects)
+        return {"mode": "scene-specific-procedural-ambience", "scene_profiles": ["wind"] * len(descriptions)}
+    monkeypatch.setattr(pilot_production.sound_effects, "_write_scene_effect_track", fake_effects)
     def fake_mix(voice, output, effects, voice_gain, effects_gain):
         output.write_bytes(b"mixed")
         return {"voice_gain": voice_gain, "effects_gain": effects_gain, "ducking": True}
@@ -201,3 +202,30 @@ def test_render_preflight_rejects_wrong_resolution(tmp_path, monkeypatch):
                         lambda *args, **kwargs: SimpleNamespace(stdout=json.dumps(metadata)))
     with pytest.raises(editorial_video.EditorialVideoError, match="expected 720x1280"):
         editorial_video._validate_rendered_output(video, 720, 1280, 12.0)
+
+
+def test_scene_effect_track_uses_scene_specific_profiles(tmp_path):
+    from app import sound_effects
+    path = tmp_path / "scenes.wav"
+    result = sound_effects._write_scene_effect_track(
+        path,
+        "Rain begins. A fire burns nearby. Water flows through the valley.",
+        ["heavy rain storm", "campfire flame", "river water"],
+        9.0,
+        1234,
+    )
+    assert result["scene_count"] == 3
+    assert result["scene_profiles"] == ["rain", "fire", "water"]
+    import wave
+    with wave.open(str(path), "rb") as wav:
+        assert wav.getnchannels() == 1
+        assert wav.getframerate() == sound_effects.SAMPLE_RATE
+        assert wav.getnframes() == 9 * sound_effects.SAMPLE_RATE
+
+
+def test_scene_effect_track_rejects_empty_scene_list(tmp_path):
+    from app import sound_effects
+    with pytest.raises(sound_effects.SoundEffectsError, match="needs scenes"):
+        sound_effects._write_scene_effect_track(
+            tmp_path / "empty.wav", "Narration.", [], 5.0, 7
+        )
