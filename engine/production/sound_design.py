@@ -1,9 +1,10 @@
 """Generate a small, deterministic procedural sound-effects bed from scene cues."""
 from __future__ import annotations
 
+from array import array
 import math
 import random
-import struct
+import sys
 import wave
 from pathlib import Path
 from typing import Any
@@ -42,7 +43,7 @@ def generate_effects_track(
     if duration<=0:
         raise ValueError("Blueprint duration must be positive")
     total_frames=int(math.ceil(duration*sample_rate))
-    track=[0.0]*total_frames
+    track=array('f',[0.0])*total_frames
     rng=random.Random(seed)
     cursor=0.0
     cue_count=0
@@ -61,17 +62,18 @@ def generate_effects_track(
     peak=max((abs(value) for value in track),default=0.0)
     if peak>0:
         gain=min(0.82,0.82/peak)
-        track=[max(-0.95,min(0.95,value*gain)) for value in track]
+        for index,value in enumerate(track):
+            track[index]=max(-0.95,min(0.95,value*gain))
     path=Path(output)
     path.parent.mkdir(parents=True,exist_ok=True)
     with wave.open(str(path),"wb") as stream:
         stream.setnchannels(1)
         stream.setsampwidth(2)
         stream.setframerate(sample_rate)
-        frames=bytearray()
-        for value in track:
-            frames.extend(struct.pack("<h",int(value*32767)))
-        stream.writeframes(frames)
+        pcm=array('h',(int(value*32767) for value in track))
+        if sys.byteorder != "little":
+            pcm.byteswap()
+        stream.writeframes(pcm.tobytes())
     return {"path":str(path),"duration_seconds":round(total_frames/sample_rate,3),
             "cue_count":cue_count,"sample_rate":sample_rate}
 
