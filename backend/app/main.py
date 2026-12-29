@@ -102,7 +102,8 @@ def research_topic_demand(payload: CompetitorRequest):
     except Exception as exc:
         raise HTTPException(502, f"YouTube topic-demand research failed: {exc}") from exc
 
-\nclass BlueprintRequest(BaseModel):
+
+class BlueprintRequest(BaseModel):
     title:str=Field(min_length=1,max_length=160)
     narration:str=Field(min_length=20,max_length=30000)
     format:Literal["short","long"]="short"
