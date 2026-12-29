@@ -173,7 +173,7 @@ def _access_token() -> str:
 def _authorized_request(method: str, url: str, **kwargs: Any) -> httpx.Response:
     headers = dict(kwargs.pop("headers", {}))
     headers["Authorization"] = "Bearer " + _access_token()
-    response = httpx.request(method, url, headers=headers, timeout=60, **kwargs)
+    response = httpx.request(method, url, headers=headers, timeout=httpx.Timeout(600, connect=30), **kwargs)
     if response.status_code == 401:
         token = _load_token()
         token["expires_at"] = 0
@@ -279,6 +279,7 @@ def list_recent_videos(max_results: int = 25) -> list[dict[str, Any]]:
         "likes": int(x.get("statistics", {}).get("likeCount", 0)),
         "comments": int(x.get("statistics", {}).get("commentCount", 0)),
         "privacy_status": x.get("status", {}).get("privacyStatus", ""),
+        "publish_at": x.get("status", {}).get("publishAt", ""),
         "url": "https://www.youtube.com/watch?v=" + x["id"],
     } for x in videos.json().get("items", [])]
 
@@ -362,16 +363,16 @@ def sync_channel_learning(days: int = 90, timezone_name: str = "UTC") -> dict[st
     }
 
 
-def update_video_metadata(video_id: str, title: str, description: str,
-                          tags: list[str]) -> dict[str, Any]:
+def update_video_metadata(video_id: str, title: str, description: str | None,
+                          tags: list[str] | None) -> dict[str, Any]:
     existing = _authorized_request("GET", DATA_API + "/videos",
                                    params={"part": "snippet", "id": video_id}).json().get("items", [])
     if not existing:
         raise ValueError("Video was not found on the connected channel.")
     snippet = existing[0]["snippet"]
     body = {"id": video_id, "snippet": {
-        "title": title.strip(), "description": description[:5000],
-        "tags": [x.strip()[:100] for x in tags[:30] if x.strip()],
+        "title": title.strip(), "description": (description if description is not None else snippet.get("description", ""))[:5000],
+        "tags": ([x.strip()[:100] for x in tags[:30] if x.strip()] if tags is not None else snippet.get("tags", [])),
         "categoryId": snippet.get("categoryId", "27"),
     }}
     result = _authorized_request("PUT", DATA_API + "/videos",
