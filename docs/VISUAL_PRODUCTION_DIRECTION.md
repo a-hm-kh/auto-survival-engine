@@ -56,3 +56,8 @@ The renderer should expose a consistent visual style, asset metadata, camera pre
 - Keep existing Stickman pose, expression, timeline, and basic attachment code as a lightweight foundation; maintain tests, but treat it as a supporting subsystem.
 - Prioritize a working end-to-end vertical slice: script → scene plan → visuals → voice-over → sound mix → edit → MP4.
 - Build the production pipeline in testable stages. Do not mark a feature complete until it has an executable implementation and automated or reproducible validation.
+
+
+## 48-hour release constraint
+
+Freeze feature scope around one dependable end-to-end output. The release must prioritize the script/scene plan, a usable visual fallback for every scene, narration, basic sound mixing, MP4 export, and a final QA pass. Advanced asset generation, automatic research, YouTube analytics, and auto-publishing are deferred unless the core video path is already stable. Do not label the product launch-ready while any required stage is only a specification or mock UI.
