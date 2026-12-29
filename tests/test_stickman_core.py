@@ -1,7 +1,7 @@
 import unittest
 
 from engine.stickman.core import (
-    CharacterStyle, MotionClip, Pose, Scene, SceneActor, ValidationError,
+    CharacterStyle, FaceExpression, MotionClip, Pose, Scene, SceneActor, ValidationError,
     interpolate_pose, render_svg, validate_scene,
 )
 from engine.stickman.presets import motion_library, standing_pose
@@ -33,7 +33,22 @@ class StickmanCoreTests(unittest.TestCase):
         self.assertIn('<g id="hero"', svg)
         self.assertIn("<circle", svg)
         self.assertEqual(svg.count("<line"), 10)
+        self.assertIn("<circle", svg)
         self.assertTrue(svg.endswith("</svg>"))
+
+    def test_expression_rendering_adds_eyes_and_mouth(self):
+        scene = Scene(400, 300, actors=[
+            SceneActor("hero", POSE_A, expression=FaceExpression("happy"))
+        ])
+        svg = render_svg(scene)
+        self.assertIn("<circle", svg)
+        self.assertIn("<path", svg)
+
+    def test_expression_validation_rejects_invalid_values(self):
+        with self.assertRaises(ValidationError):
+            FaceExpression("unknown").validate()
+        with self.assertRaises(ValidationError):
+            FaceExpression("happy", mouth_open=2).validate()
 
     def test_motion_library_contains_reusable_clips(self):
         library = motion_library()
