@@ -13,7 +13,7 @@ class StudioUiTests(unittest.TestCase):
     def test_new_research_and_integration_views_are_present(self):
         html = STUDIO.read_text(encoding="utf-8")
         for marker in ('id="competitorsView"', 'id="researchView"', 'id="scriptView"',
-                       'id="demandView"', 'id="integrationsView"', 'id="productionView"'):
+                       'id="demandView"', 'id="integrationsView"', 'id="channelView"', 'id="productionView"'):
             self.assertIn(marker, html)
 
 
@@ -29,6 +29,13 @@ class StudioUiTests(unittest.TestCase):
             "/api/research/script",
             "/api/research/discover",
             "/api/research/demand",
+            "/api/youtube/status",
+            "/api/youtube/oauth-client",
+            "/api/youtube/oauth/start",
+            "/api/youtube/oauth/callback",
+            "/api/youtube/publish",
+            "/api/youtube/learning/sync",
+            "/api/youtube/videos",
         }
         self.assertTrue(expected.issubset(paths), expected - paths)
 
