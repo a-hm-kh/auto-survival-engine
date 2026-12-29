@@ -612,6 +612,9 @@ def sync_thumbnail_reach_reports() -> dict[str, Any]:
         download_url = report.get("downloadUrl")
         if not report_id or not download_url:
             continue
+        if thumbnail_learning.has_imported_report(report_id):
+            skipped_reports += 1
+            continue
         download = _authorized_request(
             "GET", download_url, headers={"Accept-Encoding": "gzip"})
         try:
