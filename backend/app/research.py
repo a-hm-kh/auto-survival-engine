@@ -52,7 +52,7 @@ def gemini_text(prompt: str) -> str:
 def _youtube_get(endpoint: str, params: dict[str, Any]) -> dict[str, Any]:
     key = get_api_key("youtube")
     response = httpx.get(f"https://www.googleapis.com/youtube/v3/{endpoint}",
-                          params={**params, "key": key}, timeout=TIMEOUT)
+                          params=params, headers={"x-goog-api-key": key}, timeout=TIMEOUT)
     response.raise_for_status()
     return response.json()
 
