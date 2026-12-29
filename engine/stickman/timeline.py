@@ -116,7 +116,9 @@ class Prop:
         values = (self.x, self.y, self.width, self.height, self.start)
         if not all(math.isfinite(v) for v in values):
             raise ValidationError(f"Prop '{self.prop_id}' has non-finite values")
-        if self.width < 0 or self.height < 0 or self.start < 0:
+        # A line's width/height are signed endpoint offsets, so negative values
+        # are valid for diagonals that rise or travel left.
+        if (self.kind != "line" and (self.width < 0 or self.height < 0)) or self.start < 0:
             raise ValidationError(f"Prop '{self.prop_id}' has invalid dimensions or start")
         end = timeline_duration if self.end is None else self.end
         if not math.isfinite(end) or end < self.start or end > timeline_duration:
