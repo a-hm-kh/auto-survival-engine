@@ -62,5 +62,30 @@ class ChannelRenderWorkflowTests(unittest.TestCase):
         upload.assert_not_called()
 
 
+
+    @patch("backend.app.main.youtube_channel.upload_scheduled_video",
+           return_value={"video_id": "coldStart123"})
+    @patch("backend.app.main.youtube_channel.suggest_next_publish_time",
+           side_effect=RuntimeError("Not enough channel history"))
+    @patch("backend.app.main.youtube_channel.oauth_status",
+           return_value={"auto_upload_after_render": True, "auto_publish_enabled": True})
+    @patch("backend.app.main.assemble_video", return_value={"resolution": "720x1280", "duration_seconds": 60})
+    @patch("backend.app.main.generate_effects_track")
+    @patch("backend.app.main.probe_media_duration", return_value=60)
+    @patch("backend.app.main.fit_scene_durations_to_audio", side_effect=lambda data, duration: data)
+    def test_auto_upload_uses_creator_fallback_time_for_a_new_channel(
+            self, _fit, _probe, _effects, _assemble, _status, _slot, upload):
+        fallback = "2027-01-02T18:00:00+00:00"
+        with tempfile.TemporaryDirectory() as folder:
+            project = self._project(folder)
+            with patch.object(main, "_project_path", return_value=project):
+                result = main.render_project(
+                    "b" * 32,
+                    main.RenderRequest(auto_upload_after_render=True, timezone="Europe/Paris",
+                                       fallback_scheduled_at=fallback),
+                )
+        self.assertEqual(result["publication"]["video_id"], "coldStart123")
+        self.assertEqual(upload.call_args.args[4], fallback)
+
 if __name__ == "__main__":
     unittest.main()
