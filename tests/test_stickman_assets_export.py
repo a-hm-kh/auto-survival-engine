@@ -54,6 +54,18 @@ class SvgExportTests(unittest.TestCase):
             saved = json.loads((Path(temp) / "frame-manifest.json").read_text())
             self.assertEqual(saved["frames"], manifest["frames"])
 
+    def test_exported_frame_contains_catalogue_assets(self):
+        from engine.stickman.assets import instantiate_asset
+        base = self.make_timeline()
+        timeline = Timeline(
+            base.width, base.height, base.duration, base.actors,
+            props=instantiate_asset("phone", "prop-phone", 120, 40),
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            export_svg_frames(timeline, temp, fps=1)
+            svg = (Path(temp) / "frame-000000.svg").read_text(encoding="utf-8")
+            self.assertIn('id="prop-phone-1"', svg)
+
     def test_refuses_to_overwrite_by_default(self):
         with tempfile.TemporaryDirectory() as temp:
             export_svg_frames(self.make_timeline(), temp, fps=2)
