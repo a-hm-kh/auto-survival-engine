@@ -48,7 +48,7 @@ async def restrict_local_browser_origins(request, call_next):
 
 
 
-from backend.app import integrations, research, youtube_channel
+from backend.app import integrations, research, youtube_channel, niche_intelligence, trend_sources
 
 class ApiKeyRequest(BaseModel):
     api_key: str = Field(min_length=12, max_length=512)
@@ -144,6 +144,44 @@ def discover_topics(payload: DiscoveryRequest):
         raise HTTPException(400, str(exc)) from exc
     except Exception as exc:
         raise HTTPException(502, f"Automatic topic discovery failed: {exc}") from exc
+
+@app.get("/api/intelligence/niches/history")
+def niche_research_history(limit: int = 10):
+    try:
+        return niche_intelligence.history(limit)
+    except Exception as exc:
+        raise HTTPException(500, f"Could not load niche research history: {exc}") from exc
+
+
+@app.post("/api/intelligence/niches/discover")
+def discover_niches(max_results: int = 5):
+    try:
+        return niche_intelligence.discover(max_results)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"Niche discovery failed: {exc}") from exc
+
+
+@app.post("/api/intelligence/niches/{niche_id}/deep-dive")
+def deep_dive_niche(niche_id: str, max_results: int = 10):
+    try:
+        return niche_intelligence.deep_dive(niche_id, max_results)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"Niche deep-dive failed: {exc}") from exc
+
+
+@app.get("/api/intelligence/trends")
+def independent_niche_trends(months: int = 24):
+    try:
+        return trend_sources.collect_independent_trends(months)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"Independent trend collection failed: {exc}") from exc
+
 
 @app.post("/api/research/demand")
 def research_topic_demand(payload: CompetitorRequest):
