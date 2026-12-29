@@ -477,7 +477,14 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
       if (!response.ok) throw new Error("Could not load niche research history");
       const data = await response.json() as { items: typeof history };
       setHistory(data.items);
-      if (!scan && data.items.length) { const latest = data.items[0]; if (latest.result.scan_type === "deep-dive") setDeepDive({ ...latest.result, id: latest.id, created_at: latest.created_at }); else setScan({ ...latest.result, id: latest.id, created_at: latest.created_at }); }
+      if (!scan && data.items.length) {
+        const firstPass = data.items.find((item) => item.result.scan_type !== "deep-dive");
+        if (firstPass) setScan({ ...firstPass.result, id: firstPass.id, created_at: firstPass.created_at });
+      }
+      if (!deepDive) {
+        const latestDeepDive = data.items.find((item) => item.result.scan_type === "deep-dive");
+        if (latestDeepDive) setDeepDive({ ...latestDeepDive.result, id: latestDeepDive.id, created_at: latestDeepDive.created_at });
+      }
     } catch { onNotice("Could not load niche research history."); }
   };
   useEffect(() => { void loadHistory(); }, [apiConnected]);
