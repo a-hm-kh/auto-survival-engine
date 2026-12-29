@@ -204,6 +204,21 @@ def test_topic_clusters_require_multiple_videos_and_rank_observed_terms():
     assert automation["median_views_per_day"] == 150
     assert all(item["term"] != "business" for item in clusters)
 
+    
+def test_topic_clusters_extract_recurring_multiword_phrases():
+    videos = [
+        {"title": "Budget planner for beginners", "channel_id": "a", "views": 1000, "views_per_day": 100},
+        {"title": "Best budget planner apps", "channel_id": "b", "views": 2000, "views_per_day": 200},
+        {"title": "How to use a budget planner", "channel_id": "c", "views": 1500, "views_per_day": 150},
+        {"title": "Saving money every month", "channel_id": "d", "views": 500, "views_per_day": 50},
+    ]
+    clusters = niche_intelligence._build_topic_clusters(videos, Counter({"budget": 3, "planner": 3, "saving": 1}))
+    phrase = next(item for item in clusters if item["term"] == "budget planner")
+    assert phrase["pattern_type"] == "phrase"
+    assert phrase["video_count"] == 3
+    assert phrase["distinct_channels"] == 3
+    assert phrase["median_views_per_day"] == 150
+
 
 def test_score_confidence_is_high_only_with_broad_well_covered_sample():
     published = datetime.now(timezone.utc).isoformat()
