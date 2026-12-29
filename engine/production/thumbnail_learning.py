@@ -33,6 +33,13 @@ def _db() -> sqlite3.Connection:
         )
     """)
     conn.execute("""
+        CREATE TABLE IF NOT EXISTS imported_reports (
+            report_id TEXT PRIMARY KEY,
+            imported_at TEXT NOT NULL,
+            imported_rows INTEGER NOT NULL
+        )
+    """)
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS reach_daily (
             video_id TEXT NOT NULL,
             report_date TEXT NOT NULL,
@@ -64,7 +71,7 @@ def record_applied_thumbnail(video_id: str, project_id: str, variant: str,
             "applied_at": now}
 
 
-def import_reach_csv(csv_text: str) -> dict[str, Any]:
+def import_reach_csv(csv_text: str, report_id: str | None = None) -> dict[str, Any]:
     """Import official YouTube Reporting API channel reach CSV rows."""
     if not csv_text or len(csv_text.encode("utf-8")) > 20 * 1024 * 1024:
         raise ValueError("Reach report is empty or exceeds 20 MB.")
@@ -79,6 +86,15 @@ def import_reach_csv(csv_text: str) -> dict[str, Any]:
     now = datetime.now(timezone.utc).isoformat()
     conn = _db()
     with conn:
+        if report_id:
+            previous = conn.execute(
+                "SELECT imported_rows FROM imported_reports WHERE report_id=?",
+                (report_id,),
+            ).fetchone()
+            if previous:
+                conn.close()
+                return {"imported_rows": 0, "ignored_rows": 0,
+                        "already_imported": True, "report_id": report_id}
         for row in reader:
             video_id = (row.get("video_id") or "").strip()
             date_value = (row.get("date") or "").strip()
@@ -97,8 +113,14 @@ def import_reach_csv(csv_text: str) -> dict[str, Any]:
                 VALUES(?,?,?,?,?)
             """, (video_id, date_value, impressions, ctr, now))
             imported += 1
+        if report_id:
+            conn.execute(
+                "INSERT OR REPLACE INTO imported_reports VALUES(?,?,?)",
+                (report_id, now, imported),
+            )
     conn.close()
-    return {"imported_rows": imported, "ignored_rows": ignored}
+    return {"imported_rows": imported, "ignored_rows": ignored,
+            "already_imported": False, "report_id": report_id}
 
 
 def learning_summary(min_impressions: int = 5000,
