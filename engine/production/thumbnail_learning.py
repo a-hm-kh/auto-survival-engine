@@ -103,7 +103,7 @@ def import_reach_csv(csv_text: str, report_id: str | None = None) -> dict[str, A
     """Import official YouTube Reporting API channel reach CSV rows."""
     if not csv_text or len(csv_text.encode("utf-8")) > 20 * 1024 * 1024:
         raise ValueError("Reach report is empty or exceeds 20 MB.")
-    reader = csv.DictReader(io.StringIO(csv_text.lstrip("\\ufeff")))
+    reader = csv.DictReader(io.StringIO(csv_text.lstrip("\ufeff")))
     required = {"video_id", "date", "video_thumbnail_impressions",
                 "video_thumbnail_impressions_ctr"}
     fields = set(reader.fieldnames or [])
