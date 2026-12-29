@@ -13,7 +13,8 @@ from engine.production.scene_renderer import render_storyboard
 from engine.production.video_export import assemble_video, fit_scene_durations_to_audio, probe_media_duration
 from engine.production.sound_design import generate_effects_track
 from engine.production.thumbnail_engine import render_thumbnail_variants
-from engine.production import thumbnail_learning\nfrom engine.production.thumbnail_strategy import build_thumbnail_strategy
+from engine.production import thumbnail_learning
+from engine.production.thumbnail_strategy import build_thumbnail_strategy
 
 ROOT=Path(__file__).resolve().parents[2]
 WORKSPACE=ROOT/"workspace"
