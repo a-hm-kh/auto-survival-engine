@@ -61,6 +61,18 @@ def put_integration(provider: str, payload: ApiKeyRequest):
         raise HTTPException(503, f"Could not store the key in the operating-system credential vault: {exc}") from exc
     return {"saved": True, "provider": provider}
 
+
+@app.post("/api/integrations/{provider}/test")
+def test_integration(provider: str):
+    try:
+        return research.test_integration(provider)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"Integration test failed: {exc}") from exc
+
 @app.delete("/api/integrations/{provider}")
 def remove_integration(provider: str):
     try:
