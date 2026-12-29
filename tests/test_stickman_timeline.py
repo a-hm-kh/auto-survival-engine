@@ -1,0 +1,75 @@
+import unittest
+
+from engine.stickman.core import MotionClip, ValidationError
+from engine.stickman.presets import motion_library, standing_pose
+from engine.stickman.timeline import (
+    ActorTrack, CameraKeyframe, CameraTrack, Prop, Timeline, render_timeline_svg,
+)
+
+
+class TimelineTests(unittest.TestCase):
+    def make_timeline(self):
+        clip = motion_library()["wave"]
+        return Timeline(
+            width=640, height=360, duration=3.0,
+            actors=[
+                ActorTrack("host", clip, start=0, duration=2.0, x=30, y=20),
+                ActorTrack("guest", MotionClip(1.0, [(0, standing_pose()), (1, standing_pose())]),
+                           start=1.0, duration=2.0, x=300, y=20, scale=0.8),
+            ],
+            props=[
+                Prop("title-card", "rect", 420, 70, 150, 55, fill="#f3f3f3", start=0.5, end=2.5),
+                Prop("label", "text", 430, 105, text="HELLO", start=0.5, end=2.5),
+            ],
+            camera=CameraTrack([
+                CameraKeyframe(0, 0, 0, 1.0),
+                CameraKeyframe(3, -20, 0, 1.2),
+            ]),
+        )
+
+    def test_composes_two_actors_props_and_camera(self):
+        svg = render_timeline_svg(self.make_timeline(), 1.5)
+        self.assertIn('id="host"', svg)
+        self.assertIn('id="guest"', svg)
+        self.assertIn('id="title-card"', svg)
+        self.assertIn("HELLO", svg)
+        self.assertIn('transform="translate(', svg)
+
+    def test_actor_visibility_respects_track_interval(self):
+        svg = render_timeline_svg(self.make_timeline(), 0.25)
+        self.assertIn('id="host"', svg)
+        self.assertNotIn('id="guest"', svg)
+
+    def test_props_respect_visibility_interval(self):
+        svg = render_timeline_svg(self.make_timeline(), 2.8)
+        self.assertNotIn('id="title-card"', svg)
+        self.assertNotIn("HELLO", svg)
+
+    def test_camera_interpolates(self):
+        camera = CameraTrack([CameraKeyframe(0, 0, 0, 1), CameraKeyframe(2, 10, 4, 2)])
+        camera.validate(2)
+        sampled = camera.sample(1)
+        self.assertAlmostEqual(sampled.x, 5)
+        self.assertAlmostEqual(sampled.zoom, 1.5)
+
+    def test_rejects_duplicate_actor_tracks(self):
+        timeline = self.make_timeline()
+        duplicate = Timeline(640, 360, 3, [timeline.actors[0], timeline.actors[0]])
+        with self.assertRaises(ValidationError):
+            duplicate.validate()
+
+    def test_rejects_invalid_prop_kind(self):
+        timeline = Timeline(640, 360, 3, [timeline.actors[0]], [Prop("bad", "sprite", 0, 0)])
+        with self.assertRaises(ValidationError):
+            timeline.validate()
+
+    def test_rejects_actor_outside_timeline(self):
+        timeline = Timeline(640, 360, 3, [
+            ActorTrack("late", motion_library()["idle"], start=2.5, duration=1)
+        ])
+        with self.assertRaises(ValidationError):
+            timeline.validate()
+
+
+if __name__ == "__main__":
+    unittest.main()
