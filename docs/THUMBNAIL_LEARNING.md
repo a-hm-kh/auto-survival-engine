@@ -2,6 +2,10 @@
 
 The thumbnail-learning ledger records which generated variant was manually applied to
 each owned video, then imports daily reach-report CSV rows from YouTube Reporting API.
+The studio can now create the `channel_reach_basic_a1` reporting job, list available
+reports, download their CSV files and import them automatically. The daily background
+worker repeats this process while the studio is running. Manual CSV import remains
+available as a fallback.
 
 ## Supported report fields
 
