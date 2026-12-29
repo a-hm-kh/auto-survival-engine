@@ -1,6 +1,6 @@
 """Local-first production MVP API and browser workspace."""
 from __future__ import annotations
-import json, re, shutil, uuid
+import html, json, re, shutil, uuid
 from pathlib import Path
 from typing import Literal
 import edge_tts
@@ -219,7 +219,7 @@ def youtube_oauth_callback(code: str = "", state: str = "", error: str = ""):
         return HTMLResponse("<h2>YouTube connection was not completed.</h2><p>Return to the local studio and try again.</p>", status_code=400)
     try:
         result = youtube_channel.complete_oauth(code, state)
-        title = result["channel"].get("title", "your channel")
+        title = html.escape(result["channel"].get("title", "your channel"))
         return HTMLResponse(f"<h2>YouTube connected successfully</h2><p>Connected channel: {title}</p><p>You can close this tab and return to Auto Survival Engine.</p>")
     except Exception as exc:
         return HTMLResponse(f"<h2>YouTube connection failed</h2><p>{str(exc)}</p><p>Return to the local studio and try again.</p>", status_code=400)
