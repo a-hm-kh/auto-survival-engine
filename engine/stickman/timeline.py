@@ -7,7 +7,7 @@ import math
 from typing import Sequence
 
 from .core import (
-    CharacterStyle, FaceExpression, MotionClip, Pose, Scene, SceneActor, ValidationError,
+    CharacterStyle, ExpressionClip, FaceExpression, MotionClip, Pose, Scene, SceneActor, ValidationError,
     render_svg,
 )
 
@@ -66,6 +66,7 @@ class ActorTrack:
     style: CharacterStyle = field(default_factory=CharacterStyle)
     loop: bool = False
     expression: FaceExpression = field(default_factory=FaceExpression)
+    expression_clip: ExpressionClip | None = None
 
     def resolved_duration(self) -> float:
         return self.clip.duration if self.duration is None else self.duration
@@ -83,6 +84,16 @@ class ActorTrack:
             raise ValidationError(f"Actor '{self.actor_id}' scale must be positive")
         self.style.validate()
         self.expression.validate()
+        if self.expression_clip is not None:
+            self.expression_clip.validate()
+            if self.expression_clip.duration > duration + 1e-9:
+                raise ValidationError(f"Actor '{self.actor_id}' expression clip exceeds actor duration")
+
+    def sample_expression(self, time: float) -> FaceExpression:
+        if self.expression_clip is None:
+            return self.expression
+        local = min(max(time - self.start, 0.0), self.expression_clip.duration)
+        return self.expression_clip.sample(local)
 
     def sample(self, time: float) -> Pose | None:
         end = self.start + self.resolved_duration()
@@ -180,7 +191,8 @@ def render_timeline_svg(timeline: Timeline, time: float) -> str:
         pose = track.sample(t)
         if pose is not None:
             actors.append(SceneActor(
-                track.actor_id, pose, track.x, track.y, track.scale, track.style, track.expression
+                track.actor_id, pose, track.x, track.y, track.scale, track.style,
+                track.sample_expression(t)
             ))
     if not actors:
         # Keep a valid SVG timeline frame even during a deliberate gap.
