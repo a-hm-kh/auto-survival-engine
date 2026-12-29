@@ -173,5 +173,37 @@ class YouTubeChannelTests(unittest.TestCase):
             self.assertFalse(legacy.exists())
             self.assertNotIn(workspace, private_db.parents)
 
+    @patch("backend.app.youtube_channel.channel_profile", return_value={"channel_id": "UC-owned"})
+    @patch("backend.app.youtube_channel._authorized_request")
+    def test_custom_thumbnail_upload_checks_ownership_and_sends_image(self, request, _profile):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "thumbnail.png"
+            Image.new("RGB", (1280, 720), "navy").save(path)
+            owned = Mock()
+            owned.json.return_value = {"items": [{"id": "abc123XYZ", "snippet": {"channelId": "UC-owned"}}]}
+            uploaded = Mock()
+            uploaded.json.return_value = {"items": [{"width": 1280, "height": 720}]}
+            request.side_effect = [owned, uploaded]
+            result = youtube_channel.upload_custom_thumbnail("abc123XYZ", path)
+            self.assertTrue(result["thumbnail_set"])
+            self.assertEqual(request.call_count, 2)
+            self.assertEqual(request.call_args.kwargs["headers"]["Content-Type"], "image/png")
+
+    @patch("backend.app.youtube_channel.channel_profile", return_value={"channel_id": "UC-other"})
+    @patch("backend.app.youtube_channel._authorized_request")
+    def test_custom_thumbnail_rejects_video_from_another_channel(self, request, _profile):
+        from PIL import Image
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "thumbnail.png"
+            Image.new("RGB", (1280, 720), "navy").save(path)
+            owned = Mock()
+            owned.json.return_value = {"items": [{"id": "abc123XYZ", "snippet": {"channelId": "UC-not-mine"}}]}
+            request.return_value = owned
+            with self.assertRaisesRegex(ValueError, "does not belong"):
+                youtube_channel.upload_custom_thumbnail("abc123XYZ", path)
+            self.assertEqual(request.call_count, 1)
+
+
 if __name__ == "__main__":
     unittest.main()
