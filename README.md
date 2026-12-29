@@ -146,3 +146,7 @@ The demos write SVG files in the current working directory.
 ## Competitor thumbnail visual analysis
 
 The Competitors workspace now displays public YouTube thumbnails and extracts lightweight pixel-level signals (dimensions, luminance, contrast, saturation, quadrant brightness and dominant colors) for up to 12 videos per search. Downloads are restricted to YouTube image hosts and capped at 5 MB. This does not perform OCR or face recognition and does not reveal competitor CTR, impressions, retention or revenue. Treat the results as descriptive research signals, not proof of what causes views. See [the detailed documentation](docs/COMPETITOR_THUMBNAIL_ANALYSIS.md).
+
+## Thumbnail strategy and experiment planning
+
+The Studio can build a conservative manual experiment plan from owned-channel reach reports and the latest public competitor thumbnail sample. It summarizes observed variants only when evidence thresholds are met, keeps competitor pixel patterns descriptive, and never auto-replaces thumbnails. See [thumbnail strategy documentation](docs/THUMBNAIL_STRATEGY.md).
