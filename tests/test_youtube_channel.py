@@ -117,19 +117,19 @@ class YouTubeChannelTests(unittest.TestCase):
                     "views": index * 1000, "likes": 20, "comments": 2,
                     "privacy_status": "public", "url": "https://youtube.com/watch?v=" + video_id,
                 })
-                video_rows.append([video_id, index * 500, index * 20,
-                                   30.0, 55.0 + index])
+                video_rows.append([video_id, index * 500, index * 20, 30.0])
             reports = [
                 {"rows": [[now.date().isoformat(), 100, 50.0, 30.0, 3]]},
                 {"rows": video_rows},
             ]
             with patch.object(youtube_channel, "DB_PATH", db_path), \
-                 patch.object(youtube_channel, "_analytics", side_effect=reports), \
+                 patch.object(youtube_channel, "_analytics", side_effect=reports) as analytics_call, \
                  patch.object(youtube_channel, "list_recent_videos", return_value=videos), \
                  patch.object(youtube_channel, "channel_profile", return_value={"title": "Test channel"}), \
                  patch.object(youtube_channel.keyring, "set_password"):
                 result = youtube_channel.sync_channel_learning(90, "UTC")
             self.assertEqual(result["public_video_sample"], 3)
+            self.assertNotIn("averageViewPercentage", analytics_call.call_args_list[1].args[0]["metrics"])
             self.assertEqual(len(result["posting_recommendations"]), 1)
             recommendation = result["posting_recommendations"][0]
             self.assertEqual(recommendation["hour"], 10)
