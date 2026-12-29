@@ -80,7 +80,7 @@ def update_blueprint(project_id:str,blueprint:dict):
             language=blueprint["language"],format=blueprint["format"],
             total_duration_seconds=blueprint["total_duration_seconds"],
             scenes=tuple(SceneBeat(**{**s,"suggested_assets":tuple(s["suggested_assets"]),
-                                      "sound_cues":tuple(s["sound_cues"])}) for s in blueprint["scenes"]))
+                                      "sound_cues":tuple(s["sound_cues"])}) for s in blueprint["scenes"])
         )
         parsed.validate()
     except Exception as exc: raise HTTPException(400,f"Invalid blueprint: {exc}") from exc
