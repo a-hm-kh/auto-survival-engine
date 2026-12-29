@@ -20,7 +20,7 @@ def _scan():
 
 def test_blueprint_uses_saved_scan_and_separates_format_length_evidence():
     result = build_pilot_blueprint(_scan())
-    assert result["youtube_quota_used"] if "youtube_quota_used" in result else result["methodology"]["youtube_quota_used"] == 0
+    assert result["methodology"]["youtube_quota_used"] == 0
     assert result["sample"]["video_count"] == 3
     assert result["sample"]["distinct_channels"] == 2
     assert result["sample"]["median_views_per_day"] == 80
