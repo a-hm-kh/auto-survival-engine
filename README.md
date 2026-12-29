@@ -19,11 +19,12 @@ The first implementation stage adds **Niche Intelligence**:
 - Transparent provisional demand and competitive-opportunity signals.
 - Local persistence of scan history.
 - Explicit sample-bias, quota, and data-availability warnings.
+- Independent monthly English Wikipedia pageviews for ten mapped topics, with recent three-month and year-over-year comparisons; unavailable provider data is shown as unavailable rather than fabricated.
 - No automatic niche lock-in.
 
-This first pass is deliberately not called a deep market verdict. It uses one broad query per candidate and a small view-ranked sample. It does not yet include independent trend history, multi-query sub-niche expansion, validated monetization evidence, or production-cost benchmarking. Those are subsequent research stages. It must not infer competitor RPM, revenue, retention, CTR, or subscriber conversion from public views.
+This first pass is deliberately not called a deep market verdict. It uses one broad query per candidate and a small view-ranked sample. It does not yet include multi-query sub-niche expansion beyond the current deep dive, validated monetization evidence, or production-cost benchmarking. Those are subsequent research stages. It must not infer competitor RPM, revenue, retention, CTR, or subscriber conversion from public views.
 
-Evidence confidence is separate from the provisional opportunity score. It now reflects sample size, distinct channel count, and coverage of publication dates and views/day: high requires at least 40 videos, 10 channels, and 80% coverage; medium requires at least 15 videos, 5 channels, and 60% coverage; otherwise it is low. These are internal evidence-quality labels, not statistical confidence intervals or guarantees of representativeness.
+The independent trend endpoint (`GET /api/intelligence/trends?months=24`) uses the Wikimedia Pageviews REST API. It reports monthly English Wikipedia article pageviews for one mapped article per broad niche, comparing the latest three complete months with the preceding three and with the same three-month period one year earlier. This is an independent public-attention proxy, not YouTube search volume, total audience size, purchase intent, or monetization evidence. A single article is an imperfect representation of a broad niche, and news or events can move its traffic. Provider failures are returned as unavailable; they are not converted into zero-growth claims. The endpoint does not require YouTube OAuth, but does require internet access.\n\nEvidence confidence is separate from the provisional opportunity score. It now reflects sample size, distinct channel count, and coverage of publication dates and views/day: high requires at least 40 videos, 10 channels, and 80% coverage; medium requires at least 15 videos, 5 channels, and 60% coverage; otherwise it is low. These are internal evidence-quality labels, not statistical confidence intervals or guarantees of representativeness.
 
 
 ## Current foundation
@@ -206,6 +207,7 @@ The Media Library scans the application's local project-media directory and inde
 
 - `POST /api/intelligence/niches/discover?max_results=5` runs the first-pass scan across ten broad English-language niche hypotheses. It requires the read-only YouTube connection.
 - `GET /api/intelligence/niches/history?limit=10` returns saved scans.
+- `GET /api/intelligence/trends?months=24` returns independent monthly Wikipedia pageview attention proxies (12–60 complete months).
 - `POST /api/intelligence/niches/{niche_id}/deep-dive?max_results=10` runs five distinct English query variants for one candidate, deduplicates videos, records query overlap, and extracts recurring title terms. Valid IDs are the ten candidate IDs in the first-pass response.
 - A deep dive makes five YouTube `search.list` requests (typically 500 quota units), plus video-stat enrichment. Run it selectively for promising candidates rather than for all ten by default.
 - Deep-dive title terms are descriptive sample observations, not keyword-volume measurements. Query overlap is not proof of demand.
