@@ -13,6 +13,7 @@ from engine.production.scene_renderer import render_storyboard
 from engine.production.video_export import assemble_video, fit_scene_durations_to_audio, probe_media_duration
 from engine.production.sound_design import generate_effects_track
 from engine.production.thumbnail_engine import render_thumbnail_variants
+from engine.production import thumbnail_learning
 
 ROOT=Path(__file__).resolve().parents[2]
 WORKSPACE=ROOT/"workspace"
@@ -362,11 +363,40 @@ def set_youtube_video_thumbnail(video_id: str, payload: YouTubeThumbnailRequest)
     if not image.is_file():
         raise HTTPException(404, "Generate the selected project thumbnail first.")
     try:
-        return youtube_channel.upload_custom_thumbnail(video_id, image)
+        result = youtube_channel.upload_custom_thumbnail(video_id, image)
+        blueprint = json.loads((project / "blueprint.json").read_text(encoding="utf-8"))
+        thumbnail_learning.record_applied_thumbnail(
+            video_id, payload.project_id, payload.variant, blueprint.get("title", ""))
+        return result
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     except Exception as exc:
         raise HTTPException(502, f"Could not set YouTube thumbnail: {exc}") from exc
+
+@app.get("/api/youtube/thumbnails/learning")
+def get_thumbnail_learning():
+    try:
+        return thumbnail_learning.learning_summary()
+    except Exception as exc:
+        raise HTTPException(500, f"Could not load thumbnail learning data: {exc}") from exc
+
+
+@app.post("/api/youtube/thumbnails/learning/import")
+async def import_thumbnail_reach_report(file: UploadFile = File(...)):
+    if not file.filename or Path(file.filename).suffix.lower() != ".csv":
+        raise HTTPException(400, "Upload a YouTube Reporting API reach report CSV.")
+    raw = await file.read()
+    if not raw or len(raw) > 20 * 1024 * 1024:
+        raise HTTPException(400, "CSV is empty or larger than 20 MB.")
+    try:
+        return thumbnail_learning.import_reach_csv(raw.decode("utf-8-sig"))
+    except UnicodeDecodeError as exc:
+        raise HTTPException(400, "Reach report CSV must be UTF-8 encoded.") from exc
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(500, f"Could not import reach report: {exc}") from exc
+
 
 @app.post("/api/projects/{project_id}/thumbnails")
 def create_project_thumbnails(project_id: str):
