@@ -72,8 +72,8 @@ class YouTubeChannelTests(unittest.TestCase):
 
     def test_reporting_api_creates_job_and_imports_available_reach_report(self):
         csv_data = (
-            b"video_id,date,video_thumbnail_impressions,video_thumbnail_impressions_ctr\\n"
-            b"video123,2026-12-27,1200,0.08\\n"
+            b"video_id,date,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n"
+            b"video123,2026-12-27,1200,0.08\n"
         )
         jobs = Mock()
         jobs.json.return_value = {"jobs": []}
