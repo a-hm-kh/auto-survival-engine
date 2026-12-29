@@ -1,0 +1,380 @@
+"""YouTube OAuth, scheduled uploads and first-party channel learning."""
+from __future__ import annotations
+
+import json
+import secrets
+import sqlite3
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from statistics import mean
+from typing import Any
+from urllib.parse import urlencode
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+import httpx
+import keyring
+
+from backend.app import integrations
+
+SERVICE = "AutoSurvivalEngine.YouTube"
+SCOPES = [
+    "https://www.googleapis.com/auth/youtube.upload",
+    "https://www.googleapis.com/auth/youtube.readonly",
+    "https://www.googleapis.com/auth/yt-analytics.readonly",
+]
+REDIRECT_URI = "http://127.0.0.1:8765/api/youtube/oauth/callback"
+AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
+TOKEN_URL = "https://oauth2.googleapis.com/token"
+DATA_API = "https://www.googleapis.com/youtube/v3"
+ANALYTICS_API = "https://youtubeanalytics.googleapis.com/v2/reports"
+WORKSPACE = Path(__file__).resolve().parents[2] / "workspace"
+DB_PATH = WORKSPACE / "channel_learning.sqlite3"
+_pending_states: dict[str, datetime] = {}
+WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+
+
+def _db() -> sqlite3.Connection:
+    WORKSPACE.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS video_snapshots (
+            video_id TEXT NOT NULL, snapshot_date TEXT NOT NULL,
+            views INTEGER NOT NULL, likes INTEGER NOT NULL, comments INTEGER NOT NULL,
+            average_view_duration REAL, average_view_percentage REAL,
+            PRIMARY KEY(video_id, snapshot_date)
+        )
+    """)
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS channel_daily (
+            snapshot_date TEXT PRIMARY KEY, views INTEGER NOT NULL,
+            watch_minutes REAL NOT NULL, average_view_duration REAL NOT NULL,
+            subscribers_gained INTEGER NOT NULL
+        )
+    """)
+    conn.commit()
+    return conn
+
+
+def save_oauth_client(client_id: str, client_secret: str) -> None:
+    client_id, client_secret = client_id.strip(), client_secret.strip()
+    if not client_id or len(client_id) > 512 or not client_secret or len(client_secret) > 512:
+        raise ValueError("Enter a valid Google OAuth client ID and client secret.")
+    keyring.set_password(SERVICE, "client_id", client_id)
+    keyring.set_password(SERVICE, "client_secret", client_secret)
+
+
+def oauth_status() -> dict[str, Any]:
+    token = _load_token(required=False)
+    return {
+        "client_configured": bool(keyring.get_password(SERVICE, "client_id")
+                                  and keyring.get_password(SERVICE, "client_secret")),
+        "connected": bool(token and token.get("refresh_token")),
+        "auto_publish_enabled": keyring.get_password(SERVICE, "auto_publish") == "true",
+        "channel": token.get("channel", {}) if token else {},
+    }
+
+
+def set_auto_publish_enabled(enabled: bool) -> dict[str, bool]:
+    keyring.set_password(SERVICE, "auto_publish", "true" if enabled else "false")
+    return {"auto_publish_enabled": enabled}
+
+
+def _load_token(required: bool = True) -> dict[str, Any] | None:
+    raw = keyring.get_password(SERVICE, "oauth_token")
+    if not raw:
+        if required:
+            raise RuntimeError("Connect your YouTube channel with Google OAuth first.")
+        return None
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError as exc:
+        raise RuntimeError("Stored YouTube OAuth token is invalid; disconnect and reconnect.") from exc
+
+
+def start_oauth() -> dict[str, str]:
+    client_id = keyring.get_password(SERVICE, "client_id")
+    if not client_id or not keyring.get_password(SERVICE, "client_secret"):
+        raise RuntimeError("Save your Google OAuth client ID and secret first.")
+    state = secrets.token_urlsafe(32)
+    _pending_states[state] = datetime.now(timezone.utc) + timedelta(minutes=10)
+    params = {
+        "client_id": client_id, "redirect_uri": REDIRECT_URI,
+        "response_type": "code", "scope": " ".join(SCOPES),
+        "access_type": "offline", "prompt": "consent",
+        "include_granted_scopes": "true", "state": state,
+    }
+    return {"authorization_url": AUTH_URL + "?" + urlencode(params), "state": state}
+
+
+def complete_oauth(code: str, state: str) -> dict[str, Any]:
+    expires = _pending_states.pop(state, None)
+    if not expires or expires < datetime.now(timezone.utc):
+        raise ValueError("OAuth state is missing, expired or already used. Start connection again.")
+    client_id = keyring.get_password(SERVICE, "client_id")
+    client_secret = keyring.get_password(SERVICE, "client_secret")
+    if not client_id or not client_secret:
+        raise RuntimeError("Google OAuth client credentials are not configured.")
+    response = httpx.post(TOKEN_URL, data={
+        "code": code, "client_id": client_id, "client_secret": client_secret,
+        "redirect_uri": REDIRECT_URI, "grant_type": "authorization_code",
+    }, timeout=30)
+    response.raise_for_status()
+    token = response.json()
+    if not token.get("refresh_token"):
+        raise RuntimeError("Google did not return a refresh token. Revoke app access and reconnect with consent.")
+    token["expires_at"] = (datetime.now(timezone.utc) +
+                           timedelta(seconds=int(token.get("expires_in", 3600)))).timestamp()
+    keyring.set_password(SERVICE, "oauth_token", json.dumps(token))
+    channel = channel_profile()
+    token["channel"] = channel
+    keyring.set_password(SERVICE, "oauth_token", json.dumps(token))
+    return {"connected": True, "channel": channel}
+
+
+def disconnect() -> dict[str, bool]:
+    token = _load_token(required=False)
+    if token and token.get("refresh_token"):
+        try:
+            httpx.post("https://oauth2.googleapis.com/revoke",
+                       data={"token": token["refresh_token"]}, timeout=15)
+        except httpx.HTTPError:
+            pass
+    for name in ("oauth_token", "client_id", "client_secret", "auto_publish"):
+        try:
+            keyring.delete_password(SERVICE, name)
+        except keyring.errors.PasswordDeleteError:
+            pass
+    return {"connected": False, "auto_publish_enabled": False}
+
+
+def _access_token() -> str:
+    token = _load_token()
+    if token.get("access_token") and token.get("expires_at", 0) > datetime.now(timezone.utc).timestamp() + 60:
+        return token["access_token"]
+    refresh = token.get("refresh_token")
+    if not refresh:
+        raise RuntimeError("YouTube OAuth refresh token is missing; reconnect the channel.")
+    response = httpx.post(TOKEN_URL, data={
+        "client_id": keyring.get_password(SERVICE, "client_id"),
+        "client_secret": keyring.get_password(SERVICE, "client_secret"),
+        "refresh_token": refresh, "grant_type": "refresh_token",
+    }, timeout=30)
+    response.raise_for_status()
+    refreshed = response.json()
+    token.update(refreshed)
+    token["refresh_token"] = refresh
+    token["expires_at"] = (datetime.now(timezone.utc) +
+                           timedelta(seconds=int(refreshed.get("expires_in", 3600)))).timestamp()
+    keyring.set_password(SERVICE, "oauth_token", json.dumps(token))
+    return token["access_token"]
+
+
+def _authorized_request(method: str, url: str, **kwargs: Any) -> httpx.Response:
+    headers = dict(kwargs.pop("headers", {}))
+    headers["Authorization"] = "Bearer " + _access_token()
+    response = httpx.request(method, url, headers=headers, timeout=60, **kwargs)
+    if response.status_code == 401:
+        token = _load_token()
+        token["expires_at"] = 0
+        keyring.set_password(SERVICE, "oauth_token", json.dumps(token))
+        headers["Authorization"] = "Bearer " + _access_token()
+        response = httpx.request(method, url, headers=headers, timeout=60, **kwargs)
+    response.raise_for_status()
+    return response
+
+
+def channel_profile() -> dict[str, Any]:
+    response = _authorized_request("GET", DATA_API + "/channels",
+                                    params={"part": "snippet,statistics,contentDetails", "mine": "true"})
+    items = response.json().get("items", [])
+    if not items:
+        raise RuntimeError("No YouTube channel was found for this Google account.")
+    item = items[0]
+    return {
+        "channel_id": item["id"],
+        "title": item.get("snippet", {}).get("title", ""),
+        "custom_url": item.get("snippet", {}).get("customUrl", ""),
+        "subscribers": int(item.get("statistics", {}).get("subscriberCount", 0)),
+        "views": int(item.get("statistics", {}).get("viewCount", 0)),
+        "video_count": int(item.get("statistics", {}).get("videoCount", 0)),
+        "uploads_playlist": item.get("contentDetails", {}).get("relatedPlaylists", {}).get("uploads", ""),
+    }
+
+
+def _parse_utc(value: str) -> datetime:
+    return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
+
+
+def upload_scheduled_video(video_path: Path, title: str, description: str,
+                            tags: list[str], scheduled_at: str,
+                            category_id: str = "27") -> dict[str, Any]:
+    if not video_path.is_file() or video_path.suffix.lower() != ".mp4":
+        raise ValueError("A rendered MP4 file is required.")
+    if keyring.get_password(SERVICE, "auto_publish") != "true":
+        raise RuntimeError("Enable scheduled publishing explicitly in Channel & Publishing first.")
+    try:
+        publish_time = _parse_utc(scheduled_at)
+    except (ValueError, TypeError) as exc:
+        raise ValueError("Choose a valid scheduled date and time with a timezone.") from exc
+    if publish_time < datetime.now(timezone.utc) + timedelta(minutes=10):
+        raise ValueError("Schedule the video at least 10 minutes in the future.")
+    metadata = {
+        "snippet": {"title": title.strip(), "description": description[:5000],
+                    "tags": [x.strip()[:100] for x in tags[:30] if x.strip()],
+                    "categoryId": category_id},
+        "status": {"privacyStatus": "private",
+                   "publishAt": publish_time.isoformat(timespec="seconds").replace("+00:00", "Z"),
+                   "selfDeclaredMadeForKids": False},
+    }
+    size = video_path.stat().st_size
+    init = _authorized_request(
+        "POST", "https://www.googleapis.com/upload/youtube/v3/videos",
+        params={"uploadType": "resumable", "part": "snippet,status"},
+        headers={"Content-Type": "application/json; charset=UTF-8",
+                 "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": str(size)},
+        json=metadata,
+    )
+    upload_url = init.headers.get("Location")
+    if not upload_url:
+        raise RuntimeError("YouTube did not return a resumable upload URL.")
+    def chunks(handle):
+        while True:
+            chunk = handle.read(8 * 1024 * 1024)
+            if not chunk:
+                break
+            yield chunk
+    with video_path.open("rb") as handle:
+        response = _authorized_request(
+            "PUT", upload_url, headers={"Content-Type": "video/mp4",
+                                        "Content-Length": str(size)},
+            content=chunks(handle),
+        )
+    item = response.json()
+    return {"video_id": item.get("id"), "title": title,
+            "scheduled_at": metadata["status"]["publishAt"],
+            "privacy_status": item.get("status", {}).get("privacyStatus", "private"),
+            "url": "https://www.youtube.com/watch?v=" + item.get("id", "")}
+
+
+def list_recent_videos(max_results: int = 25) -> list[dict[str, Any]]:
+    profile = channel_profile()
+    playlist_id = profile["uploads_playlist"]
+    if not playlist_id:
+        return []
+    playlist = _authorized_request("GET", DATA_API + "/playlistItems",
+                                    params={"part": "snippet,contentDetails",
+                                            "playlistId": playlist_id, "maxResults": min(max_results, 50)})
+    ids = [x.get("contentDetails", {}).get("videoId") for x in playlist.json().get("items", [])]
+    ids = [x for x in ids if x]
+    if not ids:
+        return []
+    videos = _authorized_request("GET", DATA_API + "/videos",
+                                 params={"part": "snippet,statistics,status,contentDetails",
+                                         "id": ",".join(ids)})
+    return [{
+        "video_id": x["id"], "title": x.get("snippet", {}).get("title", ""),
+        "published_at": x.get("snippet", {}).get("publishedAt", ""),
+        "views": int(x.get("statistics", {}).get("viewCount", 0)),
+        "likes": int(x.get("statistics", {}).get("likeCount", 0)),
+        "comments": int(x.get("statistics", {}).get("commentCount", 0)),
+        "privacy_status": x.get("status", {}).get("privacyStatus", ""),
+        "url": "https://www.youtube.com/watch?v=" + x["id"],
+    } for x in videos.json().get("items", [])]
+
+
+def _analytics(params: dict[str, str]) -> dict[str, Any]:
+    return _authorized_request("GET", ANALYTICS_API, params=params).json()
+
+
+def sync_channel_learning(days: int = 90, timezone_name: str = "UTC") -> dict[str, Any]:
+    try:
+        zone = ZoneInfo(timezone_name)
+    except ZoneInfoNotFoundError as exc:
+        raise ValueError("Choose a valid IANA timezone, for example Europe/Paris.") from exc
+    end = datetime.now(timezone.utc).date() - timedelta(days=2)
+    start = end - timedelta(days=days - 1)
+    daily_report = _analytics({
+        "ids": "channel==MINE", "startDate": start.isoformat(), "endDate": end.isoformat(),
+        "metrics": "views,estimatedMinutesWatched,averageViewDuration,subscribersGained",
+        "dimensions": "day", "sort": "day",
+    })
+    daily = []
+    for row in daily_report.get("rows", []):
+        daily.append({"date": row[0], "views": int(row[1]),
+                      "watch_minutes": float(row[2]), "average_view_duration": float(row[3]),
+                      "subscribers_gained": int(row[4])})
+    conn = _db()
+    with conn:
+        for row in daily:
+            conn.execute("INSERT OR REPLACE INTO channel_daily VALUES(?,?,?,?,?)",
+                         (row["date"], row["views"], row["watch_minutes"],
+                          row["average_view_duration"], row["subscribers_gained"]))
+    videos = list_recent_videos(50)
+    video_report = _analytics({
+        "ids": "channel==MINE", "startDate": start.isoformat(), "endDate": end.isoformat(),
+        "metrics": "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage",
+        "dimensions": "video", "sort": "-views",
+    })
+    by_id = {}
+    for row in video_report.get("rows", []):
+        by_id[row[0]] = {"period_views": int(row[1]), "watch_minutes": float(row[2]),
+                         "average_view_duration": float(row[3]),
+                         "average_view_percentage": float(row[4])}
+    today = datetime.now(timezone.utc).date().isoformat()
+    for video in videos:
+        video.update(by_id.get(video["video_id"], {}))
+        published = _parse_utc(video["published_at"]).astimezone(zone)
+        age_days = max((datetime.now(zone) - published).total_seconds() / 86400, 1)
+        video["published_weekday"] = published.strftime("%A")
+        video["published_hour"] = published.hour
+        video["views_per_day"] = round(video["views"] / age_days, 2)
+        conn.execute(
+            "INSERT OR REPLACE INTO video_snapshots VALUES(?,?,?,?,?,?,?)",
+            (video["video_id"], today, video["views"], video["likes"], video["comments"],
+             video.get("average_view_duration"), video.get("average_view_percentage")),
+        )
+    conn.commit()
+    slots: dict[tuple[str, int], list[dict[str, Any]]] = {}
+    for video in videos:
+        slots.setdefault((video["published_weekday"], video["published_hour"]), []).append(video)
+    recommendations = []
+    for (weekday, hour), group in slots.items():
+        if len(group) < 2:
+            continue
+        recommendations.append({
+            "weekday": weekday, "hour": hour, "sample_size": len(group),
+            "average_views_per_day": round(mean(x["views_per_day"] for x in group), 2),
+            "average_view_percentage": round(mean(x["average_view_percentage"] for x in group
+                                                   if "average_view_percentage" in x), 2)
+                if any("average_view_percentage" in x for x in group) else None,
+        })
+    recommendations.sort(key=lambda x: (x["average_views_per_day"],
+                                         x["average_view_percentage"] or 0), reverse=True)
+    conn.close()
+    return {
+        "channel": channel_profile(), "period_days": days, "timezone": timezone_name,
+        "daily": daily, "videos": videos,
+        "posting_recommendations": recommendations[:10],
+        "learning_status": "historical patterns" if recommendations else
+            "collect more published videos; at least two videos in a time slot are required",
+        "limitations": "Recommendations compare this channel's historical upload slots and performance. They are correlations, not causal proof or a direct viewer-online heatmap.",
+    }
+
+
+def update_video_metadata(video_id: str, title: str, description: str,
+                          tags: list[str]) -> dict[str, Any]:
+    existing = _authorized_request("GET", DATA_API + "/videos",
+                                   params={"part": "snippet", "id": video_id}).json().get("items", [])
+    if not existing:
+        raise ValueError("Video was not found on the connected channel.")
+    snippet = existing[0]["snippet"]
+    body = {"id": video_id, "snippet": {
+        "title": title.strip(), "description": description[:5000],
+        "tags": [x.strip()[:100] for x in tags[:30] if x.strip()],
+        "categoryId": snippet.get("categoryId", "27"),
+    }}
+    result = _authorized_request("PUT", DATA_API + "/videos",
+                                 params={"part": "snippet"}, json=body).json()
+    return {"video_id": video_id, "title": result.get("snippet", {}).get("title"),
+            "url": "https://www.youtube.com/watch?v=" + video_id}
