@@ -81,7 +81,7 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
   const [pilotFormat, setPilotFormat] = useState<"short" | "long">("short");
   const [pilotSources, setPilotSources] = useState("[]");
   const [pilotDraft, setPilotDraft] = useState<{title:string;narration:string;word_count:number;visual_beats:string[];status:string;warnings:string[]} | null>(null);
-  const [pilotProduction, setPilotProduction] = useState<{status:string;video_file:string;video_available:boolean;voiceover_available:boolean;scene_count:number;warnings:string[]}|null>(null);
+  const [pilotProduction, setPilotProduction] = useState<{status:string;video_file:string;video_available:boolean;voiceover_available:boolean;scene_count:number;warnings:string[];render?:{scene_timing?:{scene_index:number;duration_seconds:number;caption:string;camera_motion:string}[];timing_method?:string}}|null>(null);
 
   const loadProjects = async () => {
     const response = await fetch("http://127.0.0.1:8765/api/projects");
@@ -491,7 +491,8 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
               <button disabled={busy || pilotDraft.status === "approved-for-production"} onClick={() => void approvePilotScript()}>Approve script for production</button>
               <button className="studio-generate" disabled={busy || pilotDraft.status !== "approved-for-production" || !imageGenerationReady} onClick={() => void queuePilotProduction()}>Generate complete pilot video</button>
             </div>}
-            {pilotProduction && <div className="studio-result"><strong>Latest production: {pilotProduction.status}</strong><p>{pilotProduction.scene_count} scenes · video {pilotProduction.video_available ? "available" : "not found"} · voiceover {pilotProduction.voiceover_available ? "available" : "not found"}</p>{pilotProduction.video_available && <video controls preload="metadata" style={{ width: "100%", maxWidth: 520, borderRadius: 12 }} src={"http://127.0.0.1:8765/api/projects/" + projectId + "/pilot-production/video"} />}{pilotProduction.warnings?.map((warning,index)=><p key={index} className="studio-muted">{warning}</p>)}</div>}
+            {pilotProduction && <div className="studio-result"><strong>Latest production: {pilotProduction.status}</strong><p>{pilotProduction.scene_count} scenes · video {pilotProduction.video_available ? "available" : "not found"} · voiceover {pilotProduction.voiceover_available ? "available" : "not found"}</p>{pilotProduction.video_available && <video controls preload="metadata" style={{ width: "100%", maxWidth: 520, borderRadius: 12 }} src={"http://127.0.0.1:8765/api/projects/" + projectId + "/pilot-production/video"} />}{pilotProduction.render?.scene_timing && <><strong>Scene timeline</strong><ol>{pilotProduction.render.scene_timing.map((scene)=><li key={scene.scene_index}>Scene {scene.scene_index} · {scene.duration_seconds.toFixed(1)}s · {scene.camera_motion}<p>{scene.caption}</p></li>)}</ol><p className="studio-muted">{pilotProduction.render.timing_method}</p></>}
+              {pilotProduction.warnings?.map((warning,index)=><p key={index} className="studio-muted">{warning}</p>)}</div>}
           </section>
           <section className="studio-panel">
             <div className="studio-panel-heading"><div><h2>Legacy Story Bible</h2><p>Retained for compatibility; niche pilot production does not use this workflow.</p></div><button disabled={busy || !apiConnected} onClick={() => void saveBible()}>Save Bible</button></div>
