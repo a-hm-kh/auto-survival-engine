@@ -68,5 +68,44 @@ class YouTubeChannelTests(unittest.TestCase):
         set_password.assert_called_once_with(youtube_channel.SERVICE, "auto_publish", "true")
 
 
+
+    def test_learning_sync_ranks_repeated_public_upload_slots(self):
+        from datetime import datetime, timedelta, timezone
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as folder:
+            db_path = Path(folder) / "learning.sqlite3"
+            now = datetime.now(timezone.utc)
+            videos = []
+            video_rows = []
+            for index, weeks_ago in enumerate((7, 14, 21), start=1):
+                published = (now - timedelta(days=weeks_ago)).replace(
+                    hour=10, minute=0, second=0, microsecond=0)
+                video_id = f"video{index}XYZ"
+                videos.append({
+                    "video_id": video_id, "title": f"Video {index}",
+                    "published_at": published.isoformat().replace("+00:00", "Z"),
+                    "views": index * 1000, "likes": 20, "comments": 2,
+                    "privacy_status": "public", "url": "https://youtube.com/watch?v=" + video_id,
+                })
+                video_rows.append([video_id, index * 500, index * 20,
+                                   30.0, 55.0 + index])
+            reports = [
+                {"rows": [[now.date().isoformat(), 100, 50.0, 30.0, 3]]},
+                {"rows": video_rows},
+            ]
+            with patch.object(youtube_channel, "DB_PATH", db_path), \
+                 patch.object(youtube_channel, "_analytics", side_effect=reports), \
+                 patch.object(youtube_channel, "list_recent_videos", return_value=videos), \
+                 patch.object(youtube_channel, "channel_profile", return_value={"title": "Test channel"}), \
+                 patch.object(youtube_channel.keyring, "set_password"):
+                result = youtube_channel.sync_channel_learning(90, "UTC")
+            self.assertEqual(result["public_video_sample"], 3)
+            self.assertEqual(len(result["posting_recommendations"]), 1)
+            recommendation = result["posting_recommendations"][0]
+            self.assertEqual(recommendation["hour"], 10)
+            self.assertEqual(recommendation["sample_size"], 3)
+            self.assertTrue(db_path.exists())
+
+
 if __name__ == "__main__":
     unittest.main()
