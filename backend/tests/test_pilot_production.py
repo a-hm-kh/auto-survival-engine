@@ -81,3 +81,57 @@ async def test_production_builds_images_voice_mix_and_video(monkeypatch, tmp_pat
     assert manifest["audio_mix"]["ducking"] is True
     assert (tmp_path / "pilot-short.mp4").is_file()
     assert progress[-1] == 95
+
+
+def test_scene_narration_groups_cover_sentences_in_order():
+    from app.editorial_video import _scene_narration_groups
+    narration = "First sentence. Second sentence has more words. Third sentence. Fourth sentence is longer still."
+    groups = _scene_narration_groups(narration, 2)
+    assert len(groups) == 2
+    assert groups[0] == "First sentence. Second sentence has more words."
+    assert groups[1] == "Third sentence. Fourth sentence is longer still."
+
+
+def test_scene_durations_follow_narration_word_weights():
+    from app.editorial_video import _scene_durations
+    groups, durations = _scene_durations(
+        "One. Two three four five six. Seven eight nine ten eleven twelve thirteen fourteen.",
+        3, 20.0)
+    assert len(groups) == len(durations) == 3
+    assert sum(durations) == pytest.approx(20.0)
+    assert durations[2] > durations[0]
+
+
+def test_scene_aligned_srt_uses_exact_scene_intervals(tmp_path):
+    from app.editorial_video import _write_scene_aligned_srt
+    target = tmp_path / "captions.srt"
+    _write_scene_aligned_srt(target, ["Opening scene.", "Closing scene."], [2.5, 3.5])
+    content = target.read_text(encoding="utf-8-sig")
+    assert "00:00:00,000 --> 00:00:02,500" in content
+    assert "00:00:02,500 --> 00:00:06,000" in content
+    assert content.index("Opening scene.") < content.index("Closing scene.")
+
+
+def test_renderer_builds_alternating_camera_motion_and_scene_specific_inputs(monkeypatch, tmp_path):
+    from app import editorial_video
+    monkeypatch.setattr(editorial_video.shutil, "which", lambda _: "ffmpeg")
+    monkeypatch.setattr(editorial_video, "_probe_duration", lambda _: 10.0)
+    commands = []
+    def fake_run(command, **kwargs):
+        commands.append(command)
+        return None
+    monkeypatch.setattr(editorial_video.subprocess, "run", fake_run)
+    images = [tmp_path / f"scene-{i}.png" for i in range(3)]
+    audio = tmp_path / "voice.mp3"
+    output = tmp_path / "out.mp4"
+    subtitles = tmp_path / "out.srt"
+    result = editorial_video._render_slideshow(
+        images, audio, output, subtitles,
+        "Opening. Middle sentence has more words. Final scene.", 720, 1280)
+    assert result["image_count"] == 3
+    assert len(result["scene_timing"]) == 3
+    filter_graph = commands[0][commands[0].index("-filter_complex") + 1]
+    assert "slow-left-to-right-push" in [item["camera_motion"] for item in result["scene_timing"]]
+    assert "zoompan" in filter_graph
+    assert filter_graph.count("zoompan") == 3
+    assert output.name in commands[0][-1]
