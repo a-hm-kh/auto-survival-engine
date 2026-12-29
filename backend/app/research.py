@@ -30,24 +30,85 @@ def web_search(query: str, max_results: int = 8) -> list[dict[str, Any]]:
             for item in payload.get("results", [])]
 
 
+def _gemini_post_with_retry(url: str, key: str, payload: dict[str, Any]) -> httpx.Response:
+    """Retry transient Gemini failures briefly; never retry permanent 4xx errors."""
+    last_error: Exception | None = None
+    for attempt, delay in enumerate((0, 1, 2), start=1):
+        if delay:
+            import time
+            time.sleep(delay)
+        try:
+            response = httpx.post(
+                url, headers={"x-goog-api-key": key}, json=payload,
+                timeout=httpx.Timeout(TIMEOUT, connect=10),
+            )
+            if response.status_code not in (408, 429, 500, 502, 503, 504):
+                response.raise_for_status()
+                return response
+            last_error = RuntimeError(
+                f"Gemini HTTP {response.status_code}: {response.text[:500]}"
+            )
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code not in (408, 429, 500, 502, 503, 504):
+                raise
+            last_error = exc
+        except (httpx.TimeoutException, httpx.TransportError) as exc:
+            last_error = exc
+    assert last_error is not None
+    raise last_error
+
+
 def gemini_text(prompt: str) -> str:
+    """Use Interactions API, then fall back to the mature generateContent API.
+
+    A 5xx/timeout from the beta Interactions endpoint must not prevent channel
+    learning when the same model is reachable through generateContent.
+    """
     key = get_api_key("gemini")
-    response = httpx.post(
-        "https://generativelanguage.googleapis.com/v1beta/interactions",
-        headers={"x-goog-api-key": key},
-        json={"model": GEMINI_MODEL, "input": prompt, "store": False},
-        timeout=TIMEOUT,
-    )
-    response.raise_for_status()
-    data = response.json()
-    chunks = []
-    for step in data.get("steps", []):
-        if step.get("type") == "model_output":
-            chunks.extend(item.get("text", "") for item in step.get("content", [])
-                          if item.get("type") == "text")
-    if not chunks:
-        raise RuntimeError("Gemini returned no text output")
-    return "".join(chunks)
+    headers_payload = {"model": GEMINI_MODEL, "input": prompt, "store": False}
+    interactions_error: Exception | None = None
+    try:
+        response = _gemini_post_with_retry(
+            "https://generativelanguage.googleapis.com/v1beta/interactions",
+            key, headers_payload,
+        )
+        data = response.json()
+        chunks = []
+        for step in data.get("steps", []):
+            if step.get("type") == "model_output":
+                chunks.extend(item.get("text", "") for item in step.get("content", [])
+                              if item.get("type") == "text")
+        if chunks:
+            return "".join(chunks)
+        interactions_error = RuntimeError("Gemini Interactions API returned no text output")
+    except (httpx.HTTPError, RuntimeError) as exc:
+        interactions_error = exc
+
+    # Fallback to the standard content-generation endpoint on transient
+    # Interactions API failures or an empty beta response.
+    try:
+        response = _gemini_post_with_retry(
+            f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
+            key,
+            {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
+             "generationConfig": {"temperature": 0.2}},
+        )
+        data = response.json()
+        chunks = [
+            part.get("text", "")
+            for candidate in data.get("candidates", [])
+            for part in candidate.get("content", {}).get("parts", [])
+            if part.get("text")
+        ]
+        if chunks:
+            return "".join(chunks)
+        raise RuntimeError("Gemini generateContent returned no text output")
+    except (httpx.HTTPError, RuntimeError) as fallback_error:
+        raise RuntimeError(
+            "Gemini analysis failed on both API endpoints. "
+            f"Interactions API: {interactions_error}. "
+            f"generateContent fallback: {fallback_error}"
+        ) from fallback_error
 
 
 def _youtube_get(endpoint: str, params: dict[str, Any]) -> dict[str, Any]:
