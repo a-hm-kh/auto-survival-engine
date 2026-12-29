@@ -1,6 +1,6 @@
 import unittest
 
-from engine.stickman.core import FaceExpression, MotionClip, ValidationError
+from engine.stickman.core import ExpressionClip, FaceExpression, MotionClip, ValidationError
 from engine.stickman.presets import motion_library, standing_pose
 from engine.stickman.timeline import (
     ActorTrack, CameraKeyframe, CameraTrack, Prop, Timeline, render_timeline_svg,
@@ -26,6 +26,21 @@ class TimelineTests(unittest.TestCase):
                 CameraKeyframe(3, -20, 0, 1.2),
             ]),
         )
+
+    def test_actor_track_samples_expression_keyframes_over_time(self):
+        timeline = Timeline(640, 360, 2, [
+            ActorTrack(
+                "host", motion_library()["idle"], duration=2,
+                expression_clip=ExpressionClip(2, [
+                    (0, FaceExpression("neutral", mouth_open=0)),
+                    (2, FaceExpression("surprised", mouth_open=1)),
+                ]),
+            )
+        ])
+        first = render_timeline_svg(timeline, 0.0)
+        last = render_timeline_svg(timeline, 2.0)
+        self.assertNotIn("<ellipse", first)
+        self.assertIn("<ellipse", last)
 
     def test_actor_track_expression_is_rendered(self):
         timeline = Timeline(640, 360, 2, [
