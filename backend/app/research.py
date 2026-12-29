@@ -133,9 +133,23 @@ def topic_demand(query: str, max_videos: int = 25) -> dict[str, Any]:
     views = sorted(v["views"] for v in videos)
     median = (views[len(views)//2] if len(views) % 2 else
               (views[len(views)//2 - 1] + views[len(views)//2]) // 2) if views else 0
+    ranked_videos = sorted(videos, key=lambda x: x["views"], reverse=True)
+    ideas = "Connect Google Gemini to turn the observed demand sample into topic opportunities."
+    try:
+        ideas = gemini_text(
+            "You are a YouTube niche analyst. Based ONLY on this sample of videos published in the "
+            "last 90 days, propose 10 original English video topics for a hybrid educational storytelling "
+            "channel. For each, include: topic title, why the sample suggests interest, a distinctive angle, "
+            "and the sample video titles supporting the hypothesis. Do not invent search volumes or claim "
+            "that the sample proves demand. Separate direct evidence from hypotheses.\n\n"
+            + json.dumps({"niche": query, "sample": ranked_videos[:20]}, ensure_ascii=False)
+        )
+    except RuntimeError:
+        pass
     return {"query": query, "window_days": 90, "sample_size": len(videos),
             "total_views": sum(views), "median_views": median,
-            "videos": sorted(videos, key=lambda x: x["views"], reverse=True)}
+            "videos": ranked_videos, "topic_opportunities": ideas,
+            "limitations": "A ranked YouTube sample, not total search volume or guaranteed future demand."}
 
 
 def research_topic(topic: str) -> dict[str, Any]:
