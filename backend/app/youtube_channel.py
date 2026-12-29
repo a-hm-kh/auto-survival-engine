@@ -41,7 +41,7 @@ logger = logging.getLogger(__name__)
 
 
 def _db() -> sqlite3.Connection:
-    PRIVATE_DATA.mkdir(parents=True, exist_ok=True)
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("""
