@@ -545,7 +545,7 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
 }
 
 function CompetitorResearch({ apiConnected, onNotice }: { apiConnected: boolean; onNotice: (message: string) => void }) {
-  const [queryText, setQueryText] = useState("post apocalyptic survival story\n100 days survival challenge\nwilderness survival story");
+  const [queryText, setQueryText] = useState("AI tools practical workflows\npersonal finance beginner guide\nhistory documentary explainers");
   const [result, setResult] = useState<CompetitorResult | null>(null);
   const [history, setHistory] = useState<Array<{ id: string; queries: string[]; created_at: string; result: CompetitorResult }>>([]);
   const [busy, setBusy] = useState(false);
@@ -584,7 +584,7 @@ function CompetitorResearch({ apiConnected, onNotice }: { apiConnected: boolean;
   const formatDate = (value: string) => value ? new Date(value).toLocaleDateString() : "Date unavailable";
 
   return <section className="studio-panel competitor-workspace">
-    <div className="studio-panel-heading"><div><h2>Competitor research</h2><p>Discover public videos in the survival-story niche and compare visible performance.</p></div><span className="system-badge"><span /> {apiConnected ? "LOCAL API READY" : "API OFFLINE"}</span></div>
+    <div className="studio-panel-heading"><div><h2>Competitor research</h2><p>Investigate public videos in a selected niche and compare visible performance.</p></div><span className="system-badge"><span /> {apiConnected ? "LOCAL API READY" : "API OFFLINE"}</span></div>
     {!apiConnected ? <p className="studio-muted">Start the local API and connect YouTube in Settings before running research.</p> : <>
       <p className="studio-muted">Search up to three phrases. Results use public YouTube Data API metadata; this does not expose competitors' private retention, CTR, revenue, or watch time.</p>
       <label className="competitor-label" htmlFor="competitor-queries">Search phrases (one per line)</label>
