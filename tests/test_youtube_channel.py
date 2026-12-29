@@ -152,5 +152,22 @@ class YouTubeChannelTests(unittest.TestCase):
         self.assertEqual(request.call_args_list[1].kwargs["headers"]["Content-Range"], "bytes 4-7/8")
         self.assertEqual(request.call_args_list[1].kwargs["content"], b"efgh")
 
+
+    def test_private_analytics_database_is_migrated_out_of_web_workspace(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            workspace = root / "workspace"
+            workspace.mkdir()
+            legacy = workspace / "channel_learning.sqlite3"
+            legacy.write_bytes(b"legacy")
+            private_db = root / "private_data" / "channel_learning.sqlite3"
+            with patch.object(youtube_channel, "WORKSPACE", workspace), \
+                 patch.object(youtube_channel, "DB_PATH", private_db):
+                conn = youtube_channel._db()
+                conn.close()
+            self.assertTrue(private_db.exists())
+            self.assertFalse(legacy.exists())
+            self.assertNotIn(workspace, private_db.parents)
+
 if __name__ == "__main__":
     unittest.main()
