@@ -10,7 +10,7 @@ from uuid import UUID
 
 import edge_tts
 
-from app import image_generation, sound_effects
+from app import image_generation, sound_effects, visual_direction
 from app.editorial_video import _render_slideshow
 
 
@@ -100,16 +100,14 @@ async def generate_pilot_production(job: dict[str, Any], report_progress, cancel
                    ensure_ascii=False, sort_keys=True).encode("utf-8")
     ).hexdigest()
     report_progress(5)
+    direction = visual_direction.build_visual_direction(beats, str(script.get("title") or ""))
+    direction_path = directory / "visual-direction.json"
+    direction_path.write_text(json.dumps(direction, ensure_ascii=False, indent=2), encoding="utf-8")
     image_files: list[Path] = []
-    for index, beat in enumerate(beats, start=1):
+    for index, scene in enumerate(direction["scenes"], start=1):
         if cancelled():
             return
-        prompt = (
-            "Create one original cinematic YouTube storyboard image, no text, captions, logos, "
-            "watermarks, borders or collage. Depict this scene faithfully: " + str(beat).strip() +
-            ". Keep a coherent visual style, realistic proportions, clear focal subject, "
-            "and visually readable composition. Avoid implying real people or events unless stated."
-        )
+        prompt = "Create one original cinematic YouTube storyboard image. " + scene["prompt"]
         image_bytes = await image_generation._generate_image(prompt)
         if not (image_bytes.startswith(b"\x89PNG\r\n\x1a\n") or image_bytes.startswith(b"\xff\xd8\xff")):
             raise PilotProductionError(f"Image provider returned an unsupported image for scene {index}.")
@@ -160,7 +158,7 @@ async def generate_pilot_production(job: dict[str, Any], report_progress, cancel
     manifest = {
         "project_id": project_id, "script_title": script.get("title"),
         "content_format": script.get("content_format"), "status": "rendered-needs-review",
-        "source_sha256": source_hash, "scene_count": len(image_files),
+        "source_sha256": source_hash, "scene_count": len(image_files),\n        "visual_direction_file": direction_path.name, "visual_direction": direction,
         "scene_files": [path.name for path in image_files],
         "voiceover_file": voice_path.name, "effects_file": effects_path.name,
         "mixed_audio_file": mixed_path.name, "sound_design": sound_design,
