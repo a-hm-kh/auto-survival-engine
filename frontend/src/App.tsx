@@ -453,7 +453,7 @@ function ProductionWorkspace() {
 
 type NicheCandidate = {
   id: string; name: string; query: string; video_count: number;
-  evidence: { provisional_score: number | null; confidence: string; components: Record<string, number | null>; limitations: string[] };
+  evidence: { provisional_score: number | null; confidence: string; components: Record<string, number | null>; limitations: string[]; sample_quality?: { sample_size: number; distinct_channels: number; date_coverage_percent: number; views_per_day_coverage_percent: number; confidence_rule: string } };
   videos: Array<{ video_id: string; title: string; channel_title: string; views: number; views_per_day: number | null; duration_seconds?: number | null; url: string }>;
 };
 type NicheScan = {
