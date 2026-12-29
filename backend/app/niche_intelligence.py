@@ -101,15 +101,15 @@ def _format_sample_summary(videos: list[dict[str, Any]]) -> dict[str, Any]:
 def commercial_intent_signals(videos: list[dict[str, Any]]) -> dict[str, Any]:
     """Count observable commercial language without estimating revenue or buyer intent."""
     disclosure_patterns = {
-        "sponsorship": r"\b(sponsor|sponsored|paid partnership)\b",
+        "sponsorship": r"\b(sponsor|sponsored|sponsorship|paid partnership)\b",
         "affiliate": r"\b(affiliate|commission)\b",
         "discount_code": r"\b(discount code|coupon|promo code|use code)\b",
         "advertisement": r"(#ad\b|\bpaid promotion\b|\badvertisement\b)",
     }
     offer_patterns = {
         "pricing_or_cost": r"\b(price|pricing|cost|cheap|budget)\b",
-        "review_or_comparison": r"\b(review|reviews|comparison|versus|\bvs\b)\b",
-        "product_or_service": r"\b(product|service|software|tool|app|course|template|subscription)\b",
+        "review_or_comparison": r"\b(review|reviews|compare|comparison|versus|\bvs\b)\b",
+        "product_or_service": r"\b(product|products|service|services|software|tools?|apps?|course|template|subscription)\b",
         "purchase_action": r"\b(buy|purchase|order|download|sign up|subscribe)\b",
     }
     disclosure_counts = {key: 0 for key in disclosure_patterns}
