@@ -151,7 +151,7 @@ async def generate_pilot_production(job: dict[str, Any], report_progress, cancel
     subtitle_path = directory / "pilot-short.srt" if is_short else directory / "pilot-long.srt"
     render = await asyncio.to_thread(
         _render_slideshow, image_files, mixed_path, video_path, subtitle_path,
-        narration, width, height
+        narration, width, height, direction["scenes"]
     )
     if cancelled():
         return
