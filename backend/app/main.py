@@ -297,6 +297,18 @@ def publish_youtube_video(payload: YouTubePublishRequest):
         raise HTTPException(502, f"YouTube upload failed: {exc}") from exc
 
 
+
+@app.post("/api/youtube/learning/analyze")
+def analyze_youtube_channel(payload: LearningSyncRequest):
+    try:
+        return research.analyze_owned_channel(payload.days, payload.timezone)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"AI channel analysis failed: {exc}") from exc
+
 @app.get("/api/youtube/learning/next-slot")
 def suggest_youtube_publish_time(timezone: str = "UTC"):
     try:
