@@ -30,6 +30,7 @@ from app.market_outlook import build_market_outlook
 from app.decision_brief import build_decision_brief
 from app.pilot_blueprint import build_pilot_blueprint
 from app.content_quality import audit_editorial_package
+from app.pilot_script import generate_pilot_script, read_pilot_script
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
@@ -50,7 +51,7 @@ async def lifespan(_: FastAPI):
         await worker.stop()
 
 
-worker = JobWorker(handlers={**({"script": generate_story_batch} if llm_is_configured() else {}), **({"images": generate_images_batch} if image_is_configured() else {}), "voiceover": generate_voiceover_batch, "sound_effects": generate_sound_effects_batch, "video": render_video_batch, "short_script": generate_batch_short_script, "long_script": generate_long_script, "editorial_voiceover": generate_editorial_voiceover, "editorial_video": render_editorial_video})
+worker = JobWorker(handlers={**({"script": generate_story_batch} if llm_is_configured() else {}), **({"images": generate_images_batch} if image_is_configured() else {}), "voiceover": generate_voiceover_batch, "sound_effects": generate_sound_effects_batch, "video": render_video_batch, "short_script": generate_batch_short_script, "long_script": generate_long_script, "editorial_voiceover": generate_editorial_voiceover, "editorial_video": render_editorial_video, **({"pilot_script": generate_pilot_script} if llm_is_configured() else {})})
 
 app = FastAPI(title="Auto Survival Engine API", version="0.5.0",
               description="Local API for the Auto Survival Engine desktop application.",
@@ -89,7 +90,7 @@ class ProjectCreate(BaseModel):
 
 
 class JobCreate(BaseModel):
-    kind: Literal["research", "script", "short_script", "long_script", "images", "voiceover", "sound_effects", "video", "editorial_voiceover", "editorial_video", "publish"]
+    kind: Literal["research", "script", "short_script", "long_script", "images", "voiceover", "sound_effects", "video", "editorial_voiceover", "editorial_video", "pilot_script", "publish"]
     title: str = Field(min_length=1, max_length=160)
 
 
@@ -901,6 +902,36 @@ async def list_independent_trend_history(limit: int = Query(default=20, ge=1, le
 async def list_niche_discovery_runs(limit: int = Query(default=10, ge=1, le=20)) -> dict:
     items = fetch_niche_scans(limit)
     return {"items": items, "total": len(items)}
+
+
+class PilotScriptRequest(BaseModel):
+    project_id: str = Field(min_length=36, max_length=36)
+    niche: str = Field(min_length=2, max_length=120)
+    angle: str = Field(min_length=3, max_length=180)
+    audience: str = Field(min_length=3, max_length=180)
+    content_format: Literal["short", "long"] = "short"
+    evidence: dict = Field(default_factory=dict)
+    sources: list[dict] = Field(default_factory=list, max_length=20)
+
+
+@app.post("/api/editorial/pilot-script", status_code=202, tags=["editorial"])
+async def queue_pilot_script(request: PilotScriptRequest) -> dict:
+    if not any(item["id"] == request.project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    if "pilot_script" not in worker.handlers:
+        raise HTTPException(status_code=503, detail="Configure ASE_LLM_MODEL and restart the app.")
+    if get_setting("automation_paused", "false") == "true":
+        raise HTTPException(status_code=409, detail="Automation is paused.")
+    job = create_job("pilot_script", "Generate niche pilot script",
+                     request.model_dump())
+    return {"job": job, "status": "queued", "human_review_required": True}
+
+
+@app.get("/api/projects/{project_id}/pilot-script", tags=["editorial"])
+async def get_pilot_script(project_id: str) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    return {"script": read_pilot_script(project_id)}
 
 
 @app.post("/api/editorial/audit", tags=["editorial"])
