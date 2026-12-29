@@ -249,3 +249,48 @@ def test_integration(provider: str) -> dict[str, Any]:
         return {"provider": provider, "connected": True,
                 "message": f"YouTube Data API responded with {len(data.get('items', []))} result(s)."}
     raise ValueError("Unsupported integration provider")
+
+
+def analyze_owned_channel(days: int = 90, timezone_name: str = "UTC") -> dict[str, Any]:
+    """Turn first-party YouTube performance and upload history into explicit learning notes."""
+    from backend.app import youtube_channel
+
+    learning = youtube_channel.sync_channel_learning(days, timezone_name)
+    videos = sorted(
+        [v for v in learning["videos"] if v.get("privacy_status") == "public"],
+        key=lambda v: v.get("views_per_day", 0), reverse=True,
+    )
+    sample = [{
+        "title": v["title"], "published_at": v["published_at"],
+        "weekday": v.get("published_weekday"), "hour": v.get("published_hour"),
+        "views": v.get("views"), "views_per_day": v.get("views_per_day"),
+        "average_view_percentage": v.get("average_view_percentage"),
+        "average_view_duration": v.get("average_view_duration"),
+        "likes": v.get("likes"), "comments": v.get("comments"),
+    } for v in videos[:30]]
+    prompt = (
+        "You are the performance analyst for this creator's own YouTube channel. Analyze only "
+        "the supplied first-party video and channel analytics. Return: (1) observed patterns in "
+        "topics and title framing among stronger and weaker videos, (2) watch-performance signals "
+        "where available, (3) upload weekday/hour patterns, (4) three controlled experiments for "
+        "the next month, and (5) concrete guidance for future topic selection and scripts. "
+        "Clearly separate measured observations from hypotheses. Do not claim causation, infer "
+        "viewer demographics, or invent retention data. Treat views-per-day as a rough age-normalized "
+        "signal, not a perfect comparison. Explain small-sample limitations.\n\n"
+        + json.dumps({
+            "channel": learning["channel"],
+            "period_days": days,
+            "daily_metrics": learning["daily"][-30:],
+            "posting_recommendations": learning["posting_recommendations"],
+            "public_video_sample": learning["public_video_sample"],
+            "videos_ranked_by_views_per_day": sample,
+        }, ensure_ascii=False)
+    )
+    analysis = gemini_text(prompt)
+    return {
+        "channel": learning["channel"], "period_days": days,
+        "public_video_sample": learning["public_video_sample"],
+        "posting_recommendations": learning["posting_recommendations"],
+        "analysis": analysis,
+        "limitations": learning["limitations"],
+    }
