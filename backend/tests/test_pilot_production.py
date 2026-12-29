@@ -120,6 +120,9 @@ def test_renderer_builds_alternating_camera_motion_and_scene_specific_inputs(mon
     def fake_run(command, **kwargs):
         commands.append(command)
         from types import SimpleNamespace
+        if "-filter_complex" in command:
+            from pathlib import Path
+            Path(command[-1]).write_bytes(b"fake-mp4")
         return SimpleNamespace(stdout=json.dumps({
             "streams": [
                 {"codec_type": "video", "codec_name": "h264", "width": 720, "height": 1280},
