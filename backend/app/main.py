@@ -24,7 +24,7 @@ from app import youtube_integration
 from app.competitor_research import research_competitors
 from app.analytics_learning import performance_report, build_learning_brief
 from app import publishing, media_library
-from app.niche_intelligence import discover_niches, deep_dive_niche
+from app.niche_intelligence import discover_niches, deep_dive_niche, research_subniche
 from app.trend_sources import collect_independent_trends
 
 from app.database import (
@@ -809,6 +809,24 @@ async def run_niche_deep_dive(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Niche deep dive failed: {exc}") from exc
+
+
+@app.post("/api/intelligence/niches/{niche_id}/sub-niche", tags=["intelligence"])
+async def run_sub_niche_research(
+    niche_id: str,
+    phrase: str = Query(min_length=3, max_length=60),
+    max_results: int = Query(default=10, ge=5, le=25),
+) -> dict:
+    if get_setting("automation_paused", "false") == "true":
+        raise HTTPException(status_code=409, detail="Automation is paused; resume it before research.")
+    try:
+        return research_subniche(niche_id=niche_id, phrase=phrase, max_results=max_results)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Sub-niche research failed: {exc}") from exc
 
 
 @app.get("/api/intelligence/trends", tags=["intelligence"])
