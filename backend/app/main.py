@@ -131,7 +131,7 @@ def render_project(project_id:str,payload:RenderRequest):
             effects_audio=effects_file,
             fps=payload.fps,music_gain=payload.music_gain,effects_gain=payload.effects_gain)
     except Exception as exc: raise HTTPException(500,f"Video render failed: {exc}") from exc
-    return {**result,"video_url":f"/workspace/{project_id}/final.mp4"}
+    return {**result,"video_url":f"/workspace/{project_id}/final.mp4","subtitle_url":f"/workspace/{project_id}/final.srt"}
 
 @app.get("/api/projects/{project_id}/video")
 def download_video(project_id:str):
