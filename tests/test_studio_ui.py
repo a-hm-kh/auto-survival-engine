@@ -34,6 +34,7 @@ class StudioUiTests(unittest.TestCase):
             "/api/youtube/oauth/start",
             "/api/youtube/oauth/callback",
             "/api/youtube/publish",
+            "/api/youtube/auto-upload",
             "/api/youtube/learning/sync",
             "/api/youtube/learning/next-slot",
             "/api/youtube/videos",
