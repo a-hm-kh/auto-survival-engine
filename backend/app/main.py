@@ -185,6 +185,10 @@ class RenderRequest(BaseModel):
     music_gain:float=Field(default=.16,ge=0,le=.5)
     effects_gain:float=Field(default=.12,ge=0,le=.35)
     fps:int=Field(default=30,ge=24,le=60)
+    auto_upload_after_render: bool = False
+    publish_description: str = Field(default="", max_length=5000)
+    publish_tags: list[str] = Field(default_factory=list, max_length=30)
+    timezone: str = Field(default="UTC", max_length=80)
 
 def _project_path(project_id:str)->Path:
     if not re.fullmatch(r"[a-f0-9]{32}",project_id):
@@ -403,7 +407,22 @@ def render_project(project_id:str,payload:RenderRequest):
             effects_audio=effects_file,
             fps=payload.fps,music_gain=payload.music_gain,effects_gain=payload.effects_gain)
     except Exception as exc: raise HTTPException(500,f"Video render failed: {exc}") from exc
-    return {**result,"video_url":f"/workspace/{project_id}/final.mp4","subtitle_url":f"/workspace/{project_id}/final.srt"}
+    publication = None
+    auto_upload_error = None
+    if payload.auto_upload_after_render:
+        try:
+            settings = youtube_channel.oauth_status()
+            if not settings.get("auto_upload_after_render") or not settings.get("auto_publish_enabled"):
+                raise RuntimeError("Enable both automatic upload and scheduled publishing in Channel & Publishing.")
+            slot = youtube_channel.suggest_next_publish_time(payload.timezone)
+            publication = youtube_channel.upload_scheduled_video(
+                project / "final.mp4", data["title"], payload.publish_description,
+                payload.publish_tags, slot["scheduled_at"])
+        except Exception as exc:
+            auto_upload_error = str(exc)
+    return {**result,"video_url":f"/workspace/{project_id}/final.mp4",
+            "subtitle_url":f"/workspace/{project_id}/final.srt",
+            "publication": publication, "auto_upload_error": auto_upload_error}
 
 @app.get("/api/projects/{project_id}/video")
 def download_video(project_id:str):
