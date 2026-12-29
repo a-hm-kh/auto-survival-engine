@@ -98,7 +98,8 @@ def topic_demand(query: str, max_videos: int = 25) -> dict[str, Any]:
             "published_at": snip.get("publishedAt", ""), "views": int(stat.get("viewCount", 0)),
             "url": f"https://www.youtube.com/watch?v={item['id']}"})
     views = sorted(v["views"] for v in videos)
-    median = (views[len(views)//2] if len(views) % 2 else\n              (views[len(views)//2 - 1] + views[len(views)//2]) // 2) if views else 0
+    median = (views[len(views)//2] if len(views) % 2 else
+              (views[len(views)//2 - 1] + views[len(views)//2]) // 2) if views else 0
     return {"query": query, "window_days": 90, "sample_size": len(videos),
             "total_views": sum(views), "median_views": median,
             "videos": sorted(videos, key=lambda x: x["views"], reverse=True)}
