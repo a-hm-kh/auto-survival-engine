@@ -447,11 +447,11 @@ def sync_channel_learning(days: int = 90, timezone_name: str = "UTC") -> dict[st
     videos = list_recent_videos(50)
     video_report = _analytics({
         "ids": "channel==MINE", "startDate": start.isoformat(), "endDate": end.isoformat(),
-        # The video-dimension report does not support averageViewPercentage.
-        # That metric is available in other playback-detail report shapes, not
-        # this top-videos query; including it here makes Google's API return 400.
-        "metrics": "views,estimatedMinutesWatched,averageViewDuration",
-        "dimensions": "video", "sort": "-views",
+        # The top-videos report supports these four metrics, but requires
+        # maxResults (<= 200) together with sort. Omitting maxResults causes
+        # Google's "The query is not supported" HTTP 400 response.
+        "metrics": "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage",
+        "dimensions": "video", "sort": "-views", "maxResults": "200",
     })
     by_id = {}
     for row in video_report.get("rows", []):
