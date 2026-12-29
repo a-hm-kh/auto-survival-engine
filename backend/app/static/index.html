@@ -35,7 +35,7 @@ button,.button{border:0;border-radius:10px;padding:12px 16px;background:linear-g
 <section id="channelView" class="view">
 <div class="panel">
 <h2>YouTube channel connection</h2>
-<p class="sub">Create a Google Cloud Web application OAuth client and add redirect URI http://127.0.0.1:8765/api/youtube/oauth/callback. Enable YouTube Data API v3 and YouTube Analytics API. API keys alone cannot upload videos or access private analytics. OAuth tokens are stored in the Windows credential vault.</p>
+<p class="sub">Create a Google Cloud Web application OAuth client and add redirect URI http://127.0.0.1:8765/api/youtube/oauth/callback. Enable YouTube Data API v3 and YouTube Analytics API. API keys alone cannot upload videos or access private analytics. OAuth tokens are stored in the Windows credential vault. Note: Google's External OAuth Testing mode expires refresh tokens after 7 days; long-term unattended use requires Production status and any required Google verification.</p>
 <div class="row"><div><label>Google OAuth Client ID</label><input id="youtubeClientId" autocomplete="off" placeholder="Google Cloud OAuth client ID"></div><div><label>Google OAuth Client Secret</label><input id="youtubeClientSecret" type="password" autocomplete="new-password" placeholder="Google Cloud OAuth client secret"></div></div>
 <div class="actions"><button id="saveYoutubeOAuth">Save OAuth credentials</button><button class="secondary" id="connectYoutube">Connect Google account</button><button class="secondary" id="refreshYoutubeStatus">Refresh status</button><button class="secondary" id="disconnectYoutube">Disconnect channel</button></div>
 <p id="youtubeStatus" class="muted">Checking YouTube connection…</p>
