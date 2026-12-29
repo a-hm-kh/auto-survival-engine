@@ -548,6 +548,9 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
         <p className="studio-muted">{deepDive.format_sample_summary?.warning || "Duration is a rough length proxy only."}</p>
         <strong>Sample distribution</strong>
         <p className="studio-muted">Median {fmt(deepDive.format_sample_summary?.all_sample?.median_views_per_day)} views/day · P75 {fmt(deepDive.format_sample_summary?.all_sample?.p75_views_per_day)} · P90 {fmt(deepDive.format_sample_summary?.all_sample?.p90_views_per_day)} · {deepDive.format_sample_summary?.all_sample?.distinct_channels ?? 0} distinct channels.</p>
+        <strong>Potential sub-niche signals</strong>
+        <p className="studio-muted">Terms repeated across multiple sampled videos, ranked by sample coverage. These are discovery leads, not validated niches or search-volume estimates.</p>
+        <div className="competitor-keywords">{(deepDive.topic_clusters || []).slice(0, 15).map((cluster: any) => <span key={cluster.term}>{cluster.term} <b>{cluster.video_count} videos · {cluster.distinct_channels} channels</b><small> · {cluster.median_views_per_day == null ? "n/a" : fmt(cluster.median_views_per_day) + " views/day median"}</small></span>)}</div>
         <strong>Frequent sampled title terms</strong>
         <p>{(deepDive.topic_signals || []).slice(0, 20).map((term: any) => term.term + " (" + term.occurrences + ")").join(" · ") || "No recurring terms found."}</p>
         <div className="competitor-video-list">{(deepDive.videos || []).slice(0, 15).map((video: any) => <div className="competitor-video-main" key={video.video_id}><a href={video.url} target="_blank" rel="noreferrer">{video.title}</a><span>{video.channel_title} · {fmt(video.views)} views · {fmt(video.views_per_day)} views/day · matched {video.matched_queries?.length || 0} queries</span></div>)}</div>
