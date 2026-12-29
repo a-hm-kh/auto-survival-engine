@@ -139,6 +139,43 @@ class Prop:
 
 
 @dataclass(frozen=True)
+class HandAttachment:
+    """A prop rigidly attached to an actor wrist during a visibility interval."""
+    attachment_id: str
+    actor_id: str
+    joint: str
+    prop: Prop
+    offset_x: float = 0.0
+    offset_y: float = 0.0
+    rotation: float = 0.0
+    scale: float = 1.0
+    start: float = 0.0
+    end: float | None = None
+
+    def validate(self, timeline_duration: float, actors: Sequence[ActorTrack]) -> None:
+        if not self.attachment_id.strip() or not self.actor_id.strip():
+            raise ValidationError("Attachment and actor IDs cannot be empty")
+        if self.joint not in {"wrist_l", "wrist_r"}:
+            raise ValidationError("Hand attachment joint must be wrist_l or wrist_r")
+        if not all(math.isfinite(v) for v in (
+            self.offset_x, self.offset_y, self.rotation, self.scale, self.start
+        )):
+            raise ValidationError("Attachment transform and timing must be finite")
+        if self.scale <= 0 or self.start < 0:
+            raise ValidationError("Attachment scale must be positive and start non-negative")
+        end = timeline_duration if self.end is None else self.end
+        if not math.isfinite(end) or end < self.start or end > timeline_duration:
+            raise ValidationError("Attachment visibility interval is invalid")
+        matching = [actor for actor in actors if actor.actor_id == self.actor_id]
+        if len(matching) != 1:
+            raise ValidationError(f"Attachment references unknown actor '{self.actor_id}'")
+        actor = matching[0]
+        if self.start < actor.start or end > actor.start + actor.resolved_duration():
+            raise ValidationError("Attachment interval must fit inside its actor track")
+        self.prop.validate(timeline_duration)
+
+
+@dataclass(frozen=True)
 class Timeline:
     width: int
     height: int
@@ -147,6 +184,7 @@ class Timeline:
     props: Sequence[Prop] = field(default_factory=tuple)
     background: str = "#ffffff"
     camera: CameraTrack | None = None
+    attachments: Sequence[HandAttachment] = field(default_factory=tuple)
 
     def validate(self) -> None:
         if self.width <= 0 or self.height <= 0:
@@ -165,6 +203,14 @@ class Timeline:
             track.validate(self.duration)
         for prop in self.props:
             prop.validate(self.duration)
+        attachment_ids = [item.attachment_id for item in self.attachments]
+        if len(attachment_ids) != len(set(attachment_ids)):
+            raise ValidationError("Attachment IDs must be unique")
+        all_prop_ids = prop_ids + [item.prop.prop_id for item in self.attachments]
+        if len(all_prop_ids) != len(set(all_prop_ids)):
+            raise ValidationError("Static and attached prop IDs must be unique")
+        for attachment in self.attachments:
+            attachment.validate(self.duration, self.actors)
         if self.camera:
             self.camera.validate(self.duration)
 
@@ -204,6 +250,33 @@ def render_timeline_svg(timeline: Timeline, time: float) -> str:
         end = timeline.duration if prop.end is None else prop.end
         if prop.start <= t <= end:
             body += _render_prop(prop)
+    active_by_id = {track.actor_id: track for track in timeline.actors}
+    for attachment in timeline.attachments:
+        end = timeline.duration if attachment.end is None else attachment.end
+        if not attachment.start <= t <= end:
+            continue
+        track = active_by_id[attachment.actor_id]
+        pose = track.sample(t)
+        if pose is None:
+            continue
+        wrist_x, wrist_y = pose.joints[attachment.joint]
+        wrist_x = track.x + wrist_x * track.scale
+        wrist_y = track.y + wrist_y * track.scale
+        prop = attachment.prop
+        placed = Prop(
+            prop_id=prop.prop_id, kind=prop.kind,
+            x=wrist_x + attachment.offset_x * track.scale,
+            y=wrist_y + attachment.offset_y * track.scale,
+            width=prop.width * track.scale * attachment.scale,
+            height=prop.height * track.scale * attachment.scale,
+            fill=prop.fill, stroke=prop.stroke, text=prop.text,
+            start=prop.start, end=prop.end,
+        )
+        body += (
+            f'<g id="{escape(attachment.attachment_id)}" '
+            f'transform="rotate({attachment.rotation:.2f} {placed.x:.2f} {placed.y:.2f})">'
+            f'{_render_prop(placed)}</g>'
+        )
     if timeline.camera:
         camera = timeline.camera.sample(t)
         transform = (
