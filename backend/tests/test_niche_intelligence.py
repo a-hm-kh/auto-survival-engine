@@ -163,3 +163,26 @@ def test_deep_dive_requires_youtube_connection(monkeypatch):
 )
 def test_parse_iso_video_duration(raw, expected):
     assert niche_intelligence._parse_duration(raw) == expected
+
+
+
+def test_format_sample_summary_separates_length_buckets_without_claiming_format():
+    videos = [
+        {"duration_seconds": 45, "views_per_day": 100, "views": 1000, "channel_id": "a"},
+        {"duration_seconds": 120, "views_per_day": 200, "views": 2000, "channel_id": "b"},
+        {"duration_seconds": 600, "views_per_day": 300, "views": 3000, "channel_id": "b"},
+        {"duration_seconds": None, "views_per_day": 50, "views": 500, "channel_id": "c"},
+    ]
+    result = niche_intelligence._format_sample_summary(videos)
+    assert result["videos_with_duration"] == 3
+    assert result["duration_unknown"] == 1
+    assert result["duration_buckets"]["short_under_60s"]["video_count"] == 1
+    assert result["duration_buckets"]["short_61_to_180s"]["video_count"] == 1
+    assert result["duration_buckets"]["longer_than_180s"]["video_count"] == 1
+    assert result["all_sample"]["median_views_per_day"] == 150
+    assert "not authoritative" in result["warning"]
+
+
+def test_percentile_interpolates_and_handles_empty_values():
+    assert niche_intelligence._percentile([10, 20, 30, 40], 0.75) == 32.5
+    assert niche_intelligence._percentile([], 0.9) is None
