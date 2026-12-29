@@ -12,6 +12,7 @@ from engine.production.blueprint import build_blueprint
 from engine.production.scene_renderer import render_storyboard
 from engine.production.video_export import assemble_video, fit_scene_durations_to_audio, probe_media_duration
 from engine.production.sound_design import generate_effects_track
+from engine.production.thumbnail_engine import render_thumbnail_variants
 
 ROOT=Path(__file__).resolve().parents[2]
 WORKSPACE=ROOT/"workspace"
@@ -348,7 +349,28 @@ def update_youtube_video(video_id: str, payload: YouTubeVideoUpdateRequest):
     except Exception as exc:
         raise HTTPException(502, f"Could not update YouTube video: {exc}") from exc
 
-@app.get("/api/projects/{project_id}")
+@app.post("/api/projects/{project_id}/thumbnails")
+def create_project_thumbnails(project_id: str):
+    project = _project_path(project_id)
+    blueprint_file = project / "blueprint.json"
+    if not blueprint_file.exists():
+        raise HTTPException(404, "Scene blueprint not found")
+    try:
+        paths = render_thumbnail_variants(
+            json.loads(blueprint_file.read_text(encoding="utf-8")),
+            project / "thumbnails")
+        return {"thumbnails": [
+            {"variant": path.stem.replace("thumbnail-", ""),
+             "url": f"/workspace/{project_id}/thumbnails/{path.name}"}
+            for path in paths
+        ]}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(500, f"Thumbnail generation failed: {exc}") from exc
+
+
+@app.get("/api/projects/{project_id}") 
 def get_project(project_id:str):
     project=_project_path(project_id); file=project/"blueprint.json"
     if not file.exists(): raise HTTPException(404,"Scene blueprint not found")
@@ -358,7 +380,8 @@ def get_project(project_id:str):
             "music_ready":(project/"music.mp3").exists(),
             "effects_ready":(project/"effects.mp3").exists(),
             "video_ready":(project/"final.mp4").exists(),
-            "video_url":f"/workspace/{project_id}/final.mp4" if (project/"final.mp4").exists() else None}
+            "video_url":f"/workspace/{project_id}/final.mp4" if (project/"final.mp4").exists() else None,
+            "thumbnail_urls":[f"/workspace/{project_id}/thumbnails/{p.name}" for p in sorted((project/"thumbnails").glob("thumbnail-*.png"))] if (project/"thumbnails").exists() else []}
 
 @app.put("/api/projects/{project_id}/blueprint")
 def update_blueprint(project_id:str,blueprint:dict):
