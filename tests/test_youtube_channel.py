@@ -107,5 +107,16 @@ class YouTubeChannelTests(unittest.TestCase):
             self.assertTrue(db_path.exists())
 
 
+
+    @patch("backend.app.youtube_channel.keyring.get_password")
+    def test_suggest_next_publish_time_uses_top_learned_slot(self, get_password):
+        get_password.return_value = '[{"weekday":"Monday","hour":14,"sample_size":3,"average_views_per_day":250.0}]'
+        result = youtube_channel.suggest_next_publish_time("UTC")
+        local = datetime.fromisoformat(result["local_time"])
+        self.assertEqual(local.weekday(), 0)
+        self.assertEqual(local.hour, 14)
+        self.assertEqual(result["based_on"]["sample_size"], 3)
+        self.assertEqual(result["timezone"], "UTC")
+
 if __name__ == "__main__":
     unittest.main()
