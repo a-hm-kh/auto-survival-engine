@@ -10,7 +10,7 @@ import httpx
 from backend.app.integrations import get_api_key
 
 TIMEOUT = 35.0
-GEMINI_MODEL = "gemini-2.5-flash"
+GEMINI_MODEL = "gemini-3.8-flash"
 
 
 def web_search(query: str, max_results: int = 8) -> list[dict[str, Any]]:
@@ -32,15 +32,21 @@ def web_search(query: str, max_results: int = 8) -> list[dict[str, Any]]:
 def gemini_text(prompt: str) -> str:
     key = get_api_key("gemini")
     response = httpx.post(
-        f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
+        "https://generativelanguage.googleapis.com/v1beta/interactions",
         headers={"x-goog-api-key": key},
-        json={"contents": [{"parts": [{"text": prompt}]}],
-              "generationConfig": {"temperature": 0.55, "maxOutputTokens": 6000}},
+        json={"model": GEMINI_MODEL, "input": prompt, "store": False},
         timeout=TIMEOUT,
     )
     response.raise_for_status()
     data = response.json()
-    return "".join(part.get("text", "") for part in data["candidates"][0]["content"]["parts"])
+    chunks = []
+    for step in data.get("steps", []):
+        if step.get("type") == "model_output":
+            chunks.extend(item.get("text", "") for item in step.get("content", [])
+                          if item.get("type") == "text")
+    if not chunks:
+        raise RuntimeError("Gemini returned no text output")
+    return "".join(chunks)
 
 
 def _youtube_get(endpoint: str, params: dict[str, Any]) -> dict[str, Any]:
