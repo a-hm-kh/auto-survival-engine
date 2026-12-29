@@ -385,6 +385,16 @@ def get_thumbnail_learning():
         raise HTTPException(500, f"Could not load thumbnail learning data: {exc}") from exc
 
 
+@app.post("/api/youtube/thumbnails/learning/sync")
+def sync_thumbnail_learning_reports():
+    try:
+        result = youtube_channel.sync_thumbnail_reach_reports()
+        result["learning"] = thumbnail_learning.learning_summary()
+        return result
+    except Exception as exc:
+        raise HTTPException(502, f"YouTube reach-report sync failed: {exc}") from exc
+
+
 @app.post("/api/youtube/thumbnails/learning/import")
 async def import_thumbnail_reach_report(file: UploadFile = File(...)):
     if not file.filename or Path(file.filename).suffix.lower() != ".csv":
