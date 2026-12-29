@@ -121,9 +121,12 @@ def set_draft_status(draft_id: str, status: str) -> dict | None:
         raise ValueError("Only approval or rejection is allowed")
     with database.connect() as connection:
         connection.execute(
-            """UPDATE publishing_drafts SET status=?, updated_at=CURRENT_TIMESTAMP
+            """UPDATE publishing_drafts
+            SET status=?, scheduled_at=CASE WHEN ?='rejected' THEN NULL ELSE scheduled_at END,
+                schedule_timezone=CASE WHEN ?='rejected' THEN NULL ELSE schedule_timezone END,
+                updated_at=CURRENT_TIMESTAMP
             WHERE id=? AND status='pending_review'""",
-            (status, draft_id),
+            (status, status, status, draft_id),
         )
     return get_draft(draft_id)
 
