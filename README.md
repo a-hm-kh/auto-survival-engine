@@ -215,6 +215,7 @@ The Media Library scans the application's local project-media directory and inde
 
 - `POST /api/intelligence/niches/discover?max_results=5` runs the first-pass scan across ten broad English-language niche hypotheses. It requires the read-only YouTube connection.
 - `GET /api/intelligence/niches/history?limit=10` returns saved scans.
+- `GET /api/intelligence/pilot-blueprint?niche_id=ai-tools&phrase=AI%20workflow%20automation` builds a 14-day creator-side pilot plan from an exact saved sub-niche scan, without new YouTube quota.
 - `GET /api/intelligence/decision-brief` builds a next-research queue from saved first-pass, deep-dive, sub-niche, and independent trend scans without making new API calls or consuming YouTube quota.
 - `GET /api/intelligence/trends?months=24` returns independent monthly Wikipedia pageview attention proxies (12–60 complete months).
 - `POST /api/intelligence/niches/{niche_id}/deep-dive?max_results=10` runs five distinct English query variants for one candidate, deduplicates videos, records query overlap, and extracts recurring title terms. Valid IDs are the ten candidate IDs in the first-pass response.
