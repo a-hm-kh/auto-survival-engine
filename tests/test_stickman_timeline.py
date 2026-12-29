@@ -59,7 +59,7 @@ class TimelineTests(unittest.TestCase):
             duplicate.validate()
 
     def test_rejects_invalid_prop_kind(self):
-        timeline = Timeline(640, 360, 3, [timeline.actors[0]], [Prop("bad", "sprite", 0, 0)])
+        timeline = Timeline(640, 360, 3, [self.make_timeline().actors[0]], [Prop("bad", "sprite", 0, 0)])
         with self.assertRaises(ValidationError):
             timeline.validate()
 
@@ -69,6 +69,20 @@ class TimelineTests(unittest.TestCase):
         ])
         with self.assertRaises(ValidationError):
             timeline.validate()
+
+    def test_rejects_non_finite_frame_time(self):
+        with self.assertRaises(ValidationError):
+            render_timeline_svg(self.make_timeline(), float("nan"))
+
+    def test_samples_empty_gap_without_crashing(self):
+        timeline = Timeline(
+            320, 180, 2,
+            [ActorTrack("brief", motion_library()["idle"], start=0, duration=0.5)],
+        )
+        svg = render_timeline_svg(timeline, 1.0)
+        self.assertIn("<svg", svg)
+        self.assertIn("<rect", svg)
+        self.assertNotIn('id="brief"', svg)
 
 
 if __name__ == "__main__":
