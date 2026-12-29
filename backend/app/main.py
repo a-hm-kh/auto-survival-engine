@@ -56,6 +56,7 @@ class TopicResearchRequest(BaseModel):
     topic: str = Field(min_length=3, max_length=300)
 class DiscoveryRequest(BaseModel):
     max_videos: int = Field(default=15, ge=5, le=25)
+    timezone: str = Field(default="UTC", max_length=80)
 class ScriptRequest(TopicResearchRequest):
     format: Literal["short", "long"] = "short"
     target_minutes: int = Field(default=6, ge=2, le=30)
@@ -135,7 +136,7 @@ def generate_researched_script(payload: ScriptRequest):
 @app.post("/api/research/discover")
 def discover_topics(payload: DiscoveryRequest):
     try:
-        return research.discover_topic_demand(payload.max_videos)
+        return research.discover_topic_demand(payload.max_videos, payload.timezone)
     except RuntimeError as exc:
         raise HTTPException(400, str(exc)) from exc
     except Exception as exc:
