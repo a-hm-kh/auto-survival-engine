@@ -209,6 +209,7 @@ The Media Library scans the application's local project-media directory and inde
 - `GET /api/intelligence/niches/history?limit=10` returns saved scans.
 - `GET /api/intelligence/trends?months=24` returns independent monthly Wikipedia pageview attention proxies (12–60 complete months).
 - `POST /api/intelligence/niches/{niche_id}/deep-dive?max_results=10` runs five distinct English query variants for one candidate, deduplicates videos, records query overlap, and extracts recurring title terms. Valid IDs are the ten candidate IDs in the first-pass response.
+- `POST /api/intelligence/niches/{niche_id}/sub-niche?phrase=budget%20planner&max_results=10` tests an observed phrase with five independent query formulations; typically 500 search quota units plus enrichment. Results are saved in niche scan history.
 - A deep dive makes five YouTube `search.list` requests (typically 500 quota units), plus video-stat enrichment. Run it selectively for promising candidates rather than for all ten by default.
 - Deep-dive title terms are descriptive sample observations, not keyword-volume measurements. Query overlap is not proof of demand.
 - The initial scan uses up to ten YouTube `search.list` requests (typically 1,000 quota units), plus video-stat enrichment. Avoid repeated scans without a reason.
