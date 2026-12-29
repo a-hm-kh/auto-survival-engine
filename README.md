@@ -23,6 +23,8 @@ The first implementation stage adds **Niche Intelligence**:
 
 This first pass is deliberately not called a deep market verdict. It uses one broad query per candidate and a small view-ranked sample. It does not yet include independent trend history, multi-query sub-niche expansion, validated monetization evidence, or production-cost benchmarking. Those are subsequent research stages. It must not infer competitor RPM, revenue, retention, CTR, or subscriber conversion from public views.
 
+Evidence confidence is separate from the provisional opportunity score. It now reflects sample size, distinct channel count, and coverage of publication dates and views/day: high requires at least 40 videos, 10 channels, and 80% coverage; medium requires at least 15 videos, 5 channels, and 60% coverage; otherwise it is low. These are internal evidence-quality labels, not statistical confidence intervals or guarantees of representativeness.
+
 
 ## Current foundation
 - React + TypeScript dashboard and functional Content Studio in a Tauri 2 Windows desktop shell; create series projects, edit Story Bible fields, select batches, and review saved day drafts.
