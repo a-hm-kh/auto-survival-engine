@@ -111,7 +111,6 @@ def score_evidence(videos: list[dict[str, Any]]) -> dict[str, Any]:
     views_per_day = [float(v["views_per_day"]) for v in videos if v.get("views_per_day") is not None]
     channel_ids = [str(v.get("channel_id") or "") for v in videos if v.get("channel_id")]
     channel_counts = Counter(channel_ids)
-    views = [int(v.get("views", 0)) for v in videos]
     top_three_share = (
         sum(count for _, count in channel_counts.most_common(3)) / len(channel_ids)
         if channel_ids else 1.0
