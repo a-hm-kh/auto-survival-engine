@@ -65,8 +65,9 @@ class ResearchWorkflowTests(unittest.TestCase):
         self.assertEqual(get.call_args.kwargs["headers"]["x-goog-api-key"], "youtube-test-secret")
         self.assertNotIn("key", get.call_args.kwargs["params"])
 
+    @patch("backend.app.research.gemini_text", return_value="10 ideas")
     @patch("backend.app.research._youtube_get")
-    def test_topic_demand_uses_recent_sample_and_computes_median(self, youtube):
+    def test_topic_demand_uses_recent_sample_and_computes_median(self, youtube, _gemini):
         youtube.side_effect = [
             {"items": [{"id": {"videoId": "a"}}, {"id": {"videoId": "b"}},
                        {"id": {"videoId": "c"}}, {"id": {"videoId": "d"}}]},
