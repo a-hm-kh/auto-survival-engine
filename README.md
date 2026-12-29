@@ -50,16 +50,25 @@ The studio now has four research workflows:
 - **Research and source assessment:** Tavily discovers web sources; Gemini reviews returned source excerpts, classifies claims and identifies evidence gaps. Source links are returned alongside the assessment. AI classifications are provisional: open primary sources and manually review important claims before publishing.
 - **Research-backed scriptwriter:** accepts a topic/title, researches it first, then drafts an English Short or long-form script with source markers, source notes and unresolved facts. Generated scripts remain editable and require human approval.
 - **Topic-demand signals:** samples YouTube videos published in the previous 90 days, compares six channel pillars, and asks Gemini to propose original topic opportunities from the observed titles and view signals. This is directional evidence, not search volume or a prediction of future views.
+- **Channel publishing and learning:** Google OAuth connection, resumable MP4 upload, YouTube-side scheduled publishing, recent channel video management, channel Analytics sync, daily snapshots, and upload weekday/hour recommendations from the channel's own historical results.
 
 ### Integrations and API keys
 
-Open **Integrations & API keys** in the studio. The first supported providers are:
+Open **Integrations & API keys** in the studio. The first supported API-key providers are:
 
 | Provider | Used for | Required |
 |---|---|---|
 | Google Gemini API | Research synthesis and script writing | Yes for AI assessment and writing |
 | YouTube Data API v3 | Competitor sampling and topic-demand signals | Yes for YouTube analysis |
 | Tavily Search API | Web source discovery | Yes for research and script generation |
+
+### YouTube channel publishing (separate OAuth connection)
+
+Uploading and private channel analytics require Google OAuth; a YouTube API key is only used for public data. In Google Cloud, enable **YouTube Data API v3** and **YouTube Analytics API**, configure the OAuth consent screen, and create an OAuth client of type **Web application**. Add this exact authorized redirect URI: `http://127.0.0.1:8765/api/youtube/oauth/callback`. Enter the OAuth client ID and secret in **Channel & Publishing**, save them, then connect the Google account that owns the channel and approve the requested scopes. During OAuth app testing, add the channel owner's Google account as a test user. Google may require app verification before broad external use.
+
+The requested scopes are `youtube.upload`, `youtube.readonly`, and `yt-analytics.readonly`. Tokens and OAuth client credentials are stored in the OS credential vault, not in the repository or workspace. The channel page can upload a rendered MP4 using resumable upload and schedule it with YouTube's `publishAt` field. YouTube keeps the scheduled video private and handles publication at the scheduled time; the local computer does not need to stay on after the upload and schedule are accepted. Scheduled uploads are blocked unless the owner explicitly enables the auto-publishing switch. Uploading itself requires the studio to remain open until the transfer finishes.
+
+The learning sync reads daily channel views, watch time, average view duration and subscribers gained, plus video-level performance. It stores dated snapshots in `workspace/channel_learning.sqlite3` and compares public videos by weekday/hour in the selected IANA timezone. Recommendations require at least three public videos in a time slot. They are directional correlations, not causal proof or a direct YouTube viewer-online heatmap. A background sync runs daily while the local studio is running; manual sync is also available. Google OAuth/API quota, consent-screen status and account permissions remain subject to Google's controls.
 
 Keys are saved through Python Keyring to the operating-system credential store (Windows Credential Manager on Windows). The API returns only whether a provider is configured, never the saved key. Keys are not written to the project workspace or Git repository. The local service binds to `127.0.0.1` and rejects browser API requests from other origins. Do not paste keys into issue reports or source files.
 
@@ -71,13 +80,13 @@ The app does not create accounts or purchase credits. Provider quotas, pricing a
 
 **Implemented:** local integration management for Gemini, YouTube Data API and Tavily; competitor video sampling; web-source discovery and AI-assisted claim assessment; research-first English script drafting; recent YouTube topic-demand sampling; a deterministic narration-to-scene blueprint planner; scene-level visual intent and asset suggestions; a lightweight 2.5D-style scene preview renderer; Pillow-based portrait/landscape raster rendering; a local FastAPI browser studio; English neural voice-over generation through Edge TTS (internet required); automatic simple procedural scene sound cues plus optional music/effects audio-bed upload; FFmpeg MP4 assembly with voice-priority sidechain ducking and limiting; and SRT subtitle sidecars. A Windows launcher is provided.
 
-**Important MVP limitations:** visual planning uses transparent keyword rules and manual scene-direction edits, not full AI story understanding. The visual renderer is a stylized 2D/2.5D fallback, not a general-purpose 3D modeller. Automatic effects currently use a small procedural cue palette (whoosh, mechanical impact, cinematic impact); uploaded effects are a continuous effects/ambience bed, not independently timed imported sound events. Voice-over requires internet access. Full primary-source extraction, robust source-authority scoring, Google Trends/search-volume integration, YouTube OAuth/publishing, private competitor analytics, and unattended channel management are not release-ready.
+**Important MVP limitations:** visual planning uses transparent keyword rules and manual scene-direction edits, not full AI story understanding. The visual renderer is a stylized 2D/2.5D fallback, not a general-purpose 3D modeller. Automatic effects currently use a small procedural cue palette (whoosh, mechanical impact, cinematic impact); uploaded effects are a continuous effects/ambience bed, not independently timed imported sound events. Voice-over requires internet access. Full primary-source extraction, robust source-authority scoring, Google Trends/search-volume integration, and private competitor analytics remain deferred. YouTube OAuth upload/scheduling and analytics sync are implemented but require the owner to configure Google Cloud OAuth credentials and complete a live authorization test.
 
 **Automated tests:** unit and integration tests cover scene planning, preview/raster rendering, audio filter construction, narration timing alignment, local API routes, and (when FFmpeg is installed) actual MP4 export. GitHub Actions installs the declared dependencies and runs the full suite.
 
 ## 48-hour MVP release scope
 
-The first release now includes a bounded research-to-script path (competitor sampling, web-source assessment, English script drafting and recent YouTube demand signals) alongside script-to-video production. Human approval remains required. Full channel analytics, YouTube OAuth/publishing, primary-source extraction, Google Trends/search-volume intelligence, advanced 3D modelling, and complex character animation remain deferred.
+The first release now includes a bounded research-to-script path (competitor sampling, web-source assessment, English script drafting and recent YouTube demand signals) alongside script-to-video production. Human approval remains required. Primary-source extraction, Google Trends/search-volume intelligence, private competitor analytics, advanced 3D modelling, and complex character animation remain deferred. YouTube publishing and channel-learning workflows are implemented but still require live OAuth setup and an actual channel upload/sync test.
 
 The initial script planner is deterministic and transparent. It preserves narration and proposes visual categories from simple cues and optional per-scene visual notes. It is not an autonomous factual researcher or a universal image generator. The example workflow is:
 
