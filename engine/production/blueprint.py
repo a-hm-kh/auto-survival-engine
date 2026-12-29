@@ -94,9 +94,21 @@ def _visual_for(text: str, explicit_visual: str = "") -> tuple[str, str, tuple[s
         visual_type = "map"
         assets.extend(("historical_map", "route_line", "ship"))
         cues.append("soft_whoosh")
-    if any(k in source for k in ("tower", "eiffel", "castle", "building", "city", "bridge", "fort", "cathedral")):
+    if any(k in source for k in ("tower", "eiffel", "castle", "building", "city", "bridge", "fort", "cathedral", "port", "harbor")):
         visual_type = "environment"
         assets.extend(("landmark", "historic_city"))
+    if "eiffel" in source:
+        assets.append("eiffel_tower")
+    if any(k in source for k in ("bridge", "castle", "fort", "cathedral")):
+        assets.append("historic_structure")
+    if any(k in source for k in ("ship", "ships", "sailing", "sail", "vessel")):
+        assets.append("ship")
+    if "waterwheel" in source:
+        visual_type = "diagram"
+        assets.append("waterwheel")
+    if "dam" in source:
+        visual_type = "diagram"
+        assets.append("dam")
     if any(k in source for k in ("machine", "engine", "dam", "waterwheel", "invention", "built", "construction", "mechanism")):
         visual_type = "diagram"
         assets.extend(("mechanism", "construction_detail"))
