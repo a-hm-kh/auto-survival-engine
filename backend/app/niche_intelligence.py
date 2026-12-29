@@ -35,6 +35,14 @@ def _parse_published(value: str) -> datetime | None:
         return None
 
 
+def _parse_duration(value: str) -> int | None:
+    match = re.fullmatch(r"PT(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?", value or "")
+    if not match:
+        return None
+    hours, minutes, seconds = (int(part or 0) for part in match.groups())
+    return hours * 3600 + minutes * 60 + seconds
+
+
 def _median(values: list[float]) -> float:
     ordered = sorted(values)
     if not ordered:
@@ -137,7 +145,7 @@ def discover_niches(max_results: int = 5) -> dict[str, Any]:
         ids = list(found)
         for offset in range(0, len(ids), 50):
             response = youtube.videos().list(
-                part="snippet,statistics", id=",".join(ids[offset:offset + 50]),
+                part="snippet,statistics,contentDetails", id=",".join(ids[offset:offset + 50]),
             ).execute()
             for item in response.get("items", []):
                 base = found.get(item["id"], {})
@@ -152,6 +160,7 @@ def discover_niches(max_results: int = 5) -> dict[str, Any]:
                     "published_at": published,
                     "views": views,
                     "views_per_day": round(views / age_days, 1) if age_days else None,
+                    "duration_seconds": _parse_duration(item.get("contentDetails", {}).get("duration", "")),
                     "url": f"https://www.youtube.com/watch?v={item['id']}",
                 })
         total_videos += len(videos)
@@ -311,7 +320,7 @@ def deep_dive_niche(niche_id: str, max_results: int = 10) -> dict[str, Any]:
     all_ids = list(discovered)
     for offset in range(0, len(all_ids), 50):
         response = youtube.videos().list(
-            part="snippet,statistics", id=",".join(all_ids[offset:offset + 50]),
+            part="snippet,statistics,contentDetails", id=",".join(all_ids[offset:offset + 50]),
         ).execute()
         for item in response.get("items", []):
             base = discovered.get(item["id"], {})
@@ -326,6 +335,7 @@ def deep_dive_niche(niche_id: str, max_results: int = 10) -> dict[str, Any]:
                 "published_at": published,
                 "views": views,
                 "views_per_day": round(views / age_days, 1) if age_days else None,
+                "duration_seconds": _parse_duration(item.get("contentDetails", {}).get("duration", "")),
                 "url": f"https://www.youtube.com/watch?v={item['id']}",
             })
 
