@@ -465,7 +465,7 @@ type NicheScan = {
 
 function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; onNotice: (message: string) => void }) {
   const [scan, setScan] = useState<NicheScan | null>(null);
-  const [history, setHistory] = useState<Array<{ id: string; created_at: string; result: NicheScan }>>([]);
+  const [history, setHistory] = useState<Array<{ id: string; created_at: string; result: NicheScan & { scan_type?: string; niche_name?: string } }>>([]);
   const [busy, setBusy] = useState(false);
   const [deepBusy, setDeepBusy] = useState<string | null>(null);
   const [deepDive, setDeepDive] = useState<any>(null);
@@ -477,7 +477,7 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
       if (!response.ok) throw new Error("Could not load niche research history");
       const data = await response.json() as { items: typeof history };
       setHistory(data.items);
-      if (!scan && data.items.length) setScan({ ...data.items[0].result, id: data.items[0].id, created_at: data.items[0].created_at });
+      if (!scan && data.items.length) { const latest = data.items[0]; if (latest.result.scan_type === "deep-dive") setDeepDive({ ...latest.result, id: latest.id, created_at: latest.created_at }); else setScan({ ...latest.result, id: latest.id, created_at: latest.created_at }); }
     } catch { onNotice("Could not load niche research history."); }
   };
   useEffect(() => { void loadHistory(); }, [apiConnected]);
@@ -515,7 +515,7 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
     {!apiConnected ? <p className="studio-muted">Start the local API and connect YouTube in Settings before running discovery.</p> : <>
       <div className="studio-actions"><button className="studio-generate" disabled={busy} onClick={() => void runScan()}><Target size={15} /> {busy ? "Scanning 10 niche hypotheses..." : "Run first-pass niche scan"}</button><button className="studio-voice" disabled={busy} onClick={() => void loadHistory()}>Refresh history</button></div>
       <p className="studio-muted">Quota note: this first pass makes up to 10 YouTube search requests (typically 1,000 quota units), plus video-stat enrichment. Do not run repeatedly without a reason.</p>
-      {history.length > 0 && <div className="competitor-history"><strong>Saved scans</strong>{history.map((item) => <button key={item.id} onClick={() => setScan({ ...item.result, id: item.id, created_at: item.created_at })}>Scan · {new Date(item.created_at).toLocaleString()} <span>{item.result.candidate_count} candidates</span></button>)}</div>}
+      {history.length > 0 && <div className="competitor-history"><strong>Saved scans</strong>{history.map((item) => <button key={item.id} onClick={() => item.result.scan_type === "deep-dive" ? setDeepDive({ ...item.result, id: item.id, created_at: item.created_at }) : setScan({ ...item.result, id: item.id, created_at: item.created_at })}>{item.result.scan_type === "deep-dive" ? "Deep dive · " + (item.result.niche_name || "Niche") : "First-pass scan"} · {new Date(item.created_at).toLocaleString()} <span>{item.result.scan_type === "deep-dive" ? "5 query variants" : (item.result.candidate_count || 0) + " candidates"}</span></button>)}</div>}
       {scan && <>
         <div className="competitor-summary-grid">
           <article className="studio-editorial-card"><small>Niche hypotheses</small><h3>{scan.candidate_count}</h3></article>
