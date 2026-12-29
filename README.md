@@ -41,6 +41,31 @@ The former fixed "100 Days" story format is not part of the approved channel str
 - [Illustrated asset library and SVG export](docs/ASSET_LIBRARY_EXPORT.md)
 - [Character expressions and performance](docs/CHARACTER_EXPRESSIONS.md)
 
+## Research, competitor intelligence and scriptwriting
+
+The studio now has four research workflows:
+
+- **Competitor intelligence:** samples public YouTube search results, ranks sampled videos by views, and aggregates the sampled views per channel. This is not private competitor analytics and does not reveal retention, revenue, subscriber conversion, or the full channel catalogue.
+- **Research and source assessment:** Tavily discovers web sources; Gemini reviews returned source excerpts, classifies claims and identifies evidence gaps. Source links are returned alongside the assessment. AI classifications are provisional: open primary sources and manually review important claims before publishing.
+- **Research-backed scriptwriter:** accepts a topic/title, researches it first, then drafts an English Short or long-form script with source markers, source notes and unresolved facts. Generated scripts remain editable and require human approval.
+- **Topic-demand signals:** samples YouTube videos published in the previous 90 days and reports observed views and median views. This is a directional signal, not search volume or a prediction of future views.
+
+### Integrations and API keys
+
+Open **Integrations & API keys** in the studio. The first supported providers are:
+
+| Provider | Used for | Required |
+|---|---|---|
+| Google Gemini API | Research synthesis and script writing | Yes for AI assessment and writing |
+| YouTube Data API v3 | Competitor sampling and topic-demand signals | Yes for YouTube analysis |
+| Tavily Search API | Web source discovery | Yes for research and script generation |
+
+Keys are saved through Python Keyring to the operating-system credential store (Windows Credential Manager on Windows). The API returns only whether a provider is configured, never the saved key. Keys are not written to the project workspace or Git repository. The local service binds to `127.0.0.1` and rejects browser API requests from other origins. Do not paste keys into issue reports or source files.
+
+The app does not create accounts or purchase credits. Provider quotas, pricing and free-tier limits are controlled by each provider. Create keys in each provider's own console and enter them in the Integrations page.
+
+**Research limitations:** source discovery currently uses search excerpts returned by Tavily; it does not yet download and parse every full article or independently establish primary-source authority. Gemini can misclassify evidence or hallucinate, so its labels are decision support rather than proof. YouTube search ranking and views are incomplete samples; the current demand module does not use Google Trends or keyword-volume data.
+
 ## Current status
 
 **Implemented:** local integration management for Gemini, YouTube Data API and Tavily; competitor video sampling; web-source discovery and AI-assisted claim assessment; research-first English script drafting; recent YouTube topic-demand sampling; a deterministic narration-to-scene blueprint planner; scene-level visual intent and asset suggestions; a lightweight 2.5D-style scene preview renderer; Pillow-based portrait/landscape raster rendering; a local FastAPI browser studio; English neural voice-over generation through Edge TTS (internet required); automatic simple procedural scene sound cues plus optional music/effects audio-bed upload; FFmpeg MP4 assembly with voice-priority sidechain ducking and limiting; and SRT subtitle sidecars. A Windows launcher is provided.
