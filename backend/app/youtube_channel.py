@@ -348,7 +348,8 @@ def sync_channel_learning(days: int = 90, timezone_name: str = "UTC") -> dict[st
              video.get("average_view_duration"), video.get("average_view_percentage")),
         )
     conn.commit()
-    eligible = [v for v in videos if v.get("privacy_status") == "public"]
+    eligible = [v for v in videos if v.get("privacy_status") == "public"
+                and _parse_utc(v["published_at"]).date() >= start]
     slots: dict[tuple[str, int], list[dict[str, Any]]] = {}
     for video in eligible:
         slots.setdefault((video["published_weekday"], video["published_hour"]), []).append(video)
@@ -371,7 +372,7 @@ def sync_channel_learning(days: int = 90, timezone_name: str = "UTC") -> dict[st
         "daily": daily, "videos": videos, "public_video_sample": len(eligible),
         "posting_recommendations": recommendations[:10],
         "learning_status": "historical patterns" if recommendations else
-            "collect more published videos; at least two videos in a time slot are required",
+            "collect more published videos; at least three videos in a time slot are required",
         "limitations": "Recommendations compare this channel's historical upload slots and performance. They are correlations, not causal proof or a direct viewer-online heatmap.",
     }
 
