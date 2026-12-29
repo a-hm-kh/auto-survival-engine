@@ -410,7 +410,14 @@ def list_recent_videos(max_results: int = 25) -> list[dict[str, Any]]:
 
 
 def _analytics(params: dict[str, str]) -> dict[str, Any]:
-    return _authorized_request("GET", ANALYTICS_API, params=params).json()
+    try:
+        return _authorized_request("GET", ANALYTICS_API, params=params).json()
+    except httpx.HTTPStatusError as exc:
+        # Preserve Google's diagnostic message; a bare HTTP 400 is not actionable.
+        detail = exc.response.text[:2000]
+        raise RuntimeError(
+            f"YouTube Analytics API returned HTTP {exc.response.status_code}: {detail}"
+        ) from exc
 
 
 def sync_channel_learning(days: int = 90, timezone_name: str = "UTC") -> dict[str, Any]:
@@ -440,7 +447,10 @@ def sync_channel_learning(days: int = 90, timezone_name: str = "UTC") -> dict[st
     videos = list_recent_videos(50)
     video_report = _analytics({
         "ids": "channel==MINE", "startDate": start.isoformat(), "endDate": end.isoformat(),
-        "metrics": "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage",
+        # The video-dimension report does not support averageViewPercentage.
+        # That metric is available in other playback-detail report shapes, not
+        # this top-videos query; including it here makes Google's API return 400.
+        "metrics": "views,estimatedMinutesWatched,averageViewDuration",
         "dimensions": "video", "sort": "-views",
     })
     by_id = {}
