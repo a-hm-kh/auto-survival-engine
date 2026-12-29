@@ -171,7 +171,8 @@ def _validate_rendered_output(path: Path, expected_width: int, expected_height: 
 
 
 def _render_slideshow(images: list[Path], audio: Path, output: Path, subtitles: Path,
-                      narration: str, width: int, height: int) -> dict[str, Any]:
+                      narration: str, width: int, height: int,
+                      scene_directions: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         raise EditorialVideoError("FFmpeg is missing. Install FFmpeg and add its bin folder to PATH.")
@@ -186,18 +187,37 @@ def _render_slideshow(images: list[Path], audio: Path, output: Path, subtitles: 
     command += ["-i", str(audio)]
     filters = []
     labels = []
+    camera_moves: list[str] = []
     for index, seconds in enumerate(scene_durations):
         label = f"v{index}"
         frames = max(1, round(seconds * 30))
-        if index % 2 == 0:
+        requested = ""
+        if scene_directions and index < len(scene_directions):
+            requested = str(scene_directions[index].get("camera_movement") or "")
+        if requested == "slow push-in":
+            zoom = "min(zoom+0.00055,1.06)"
+            motion = "x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+            motion_name = "slow-push-in"
+        elif requested == "slow pull-back":
+            zoom = "max(1.0,1.06-on*0.00055)"
+            motion = "x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+            motion_name = "slow-pull-back"
+        elif requested == "gentle lateral drift":
+            zoom = "1.04"
+            motion = f"x='(iw-iw/zoom)*min(on/{frames},1)':y='ih/2-(ih/zoom/2)'"
+            motion_name = "gentle-lateral-drift"
+        elif index % 2 == 0:
+            zoom = "min(zoom+0.00055,1.06)"
             motion = f"x='(iw-iw/zoom)*min(on/{frames},1)':y='ih/2-(ih/zoom/2)'"
             motion_name = "slow-left-to-right-push"
         else:
+            zoom = "min(zoom+0.00055,1.06)"
             motion = f"x='(iw-iw/zoom)*(1-min(on/{frames},1))':y='ih/2-(ih/zoom/2)'"
             motion_name = "slow-right-to-left-pull"
+        camera_moves.append(motion_name)
         filters.append(
             f"[{index}:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
-            f"crop={width}:{height},setsar=1,zoompan=z='min(zoom+0.00055,1.06)':"
+            f"crop={width}:{height},setsar=1,zoompan=z='{zoom}':"
             f"{motion}:d=1:s={width}x{height}:fps=30,format=yuv420p[{label}]"
         )
         labels.append(f"[{label}]")
@@ -224,7 +244,7 @@ def _render_slideshow(images: list[Path], audio: Path, output: Path, subtitles: 
         "scene_timing": [
             {"scene_index": index + 1, "duration_seconds": round(seconds, 3),
              "caption": group, "camera_motion": (
-                 "slow-left-to-right-push" if index % 2 == 0 else "slow-right-to-left-pull"
+                 camera_moves[index]
              )}
             for index, (group, seconds) in enumerate(zip(scene_groups, scene_durations))
         ],
