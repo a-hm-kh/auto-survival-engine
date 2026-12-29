@@ -81,7 +81,25 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
   const [pilotFormat, setPilotFormat] = useState<"short" | "long">("short");
   const [pilotSources, setPilotSources] = useState("[]");
   const [pilotDraft, setPilotDraft] = useState<{title:string;narration:string;word_count:number;visual_beats:string[];status:string;warnings:string[]} | null>(null);
-  const [pilotProduction, setPilotProduction] = useState<{status:string;video_file:string;video_available:boolean;voiceover_available:boolean;scene_count:number;warnings:string[];render?:{scene_timing?:{scene_index:number;duration_seconds:number;caption:string;camera_motion:string}[];timing_method?:string;technical_check?:{verified:boolean;video_codec:string;audio_codec:string;width:number;height:number;duration_seconds:number;has_audio:boolean;has_video:boolean};sound_design?:{mode:string;scene_profiles:string[];scene_count:number;limitations:string}}|null>(null);
+  const [pilotProduction, setPilotProduction] = useState<{
+    status: string;
+    video_file: string;
+    video_available: boolean;
+    voiceover_available: boolean;
+    scene_count: number;
+    warnings: string[];
+    sound_design?: { mode: string; scene_profiles: string[]; scene_count: number; limitations: string };
+    visual_direction?: {
+      style_bible: string;
+      limitations: string;
+      scenes: { scene_index: number; scene_type: string; shot_framing: string; visual_focus: string; composition: string; camera_movement: string; description: string }[];
+    };
+    render?: {
+      scene_timing?: { scene_index: number; duration_seconds: number; caption: string; camera_motion: string }[];
+      timing_method?: string;
+      technical_check?: { verified: boolean; video_codec: string; audio_codec: string; width: number; height: number; duration_seconds: number; has_audio: boolean; has_video: boolean };
+    };
+  } | null>(null);
 
   const loadProjects = async () => {
     const response = await fetch("http://127.0.0.1:8765/api/projects");
@@ -491,7 +509,7 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
               <button disabled={busy || pilotDraft.status === "approved-for-production"} onClick={() => void approvePilotScript()}>Approve script for production</button>
               <button className="studio-generate" disabled={busy || pilotDraft.status !== "approved-for-production" || !imageGenerationReady} onClick={() => void queuePilotProduction()}>Generate complete pilot video</button>
             </div>}
-            {pilotProduction && <div className="studio-result"><strong>Latest production: {pilotProduction.status}</strong><p>{pilotProduction.scene_count} scenes · video {pilotProduction.video_available ? "available" : "not found"} · voiceover {pilotProduction.voiceover_available ? "available" : "not found"}</p>{pilotProduction.video_available && <video controls preload="metadata" style={{ width: "100%", maxWidth: 520, borderRadius: 12 }} src={"http://127.0.0.1:8765/api/projects/" + projectId + "/pilot-production/video"} />}{pilotProduction.render?.scene_timing && <>{pilotProduction.render.technical_check && <p className="studio-muted">Technical preflight: {pilotProduction.render.technical_check.verified ? "passed" : "not passed"} · {pilotProduction.render.technical_check.width}×{pilotProduction.render.technical_check.height} · {pilotProduction.render.technical_check.video_codec}/{pilotProduction.render.technical_check.audio_codec} · {pilotProduction.render.technical_check.duration_seconds.toFixed(1)}s</p>}{pilotProduction.sound_design && <p className="studio-muted">Scene sound design: {pilotProduction.sound_design.scene_profiles.join(" → ")}. {pilotProduction.sound_design.limitations}</p>}<strong>Scene timeline</strong><ol>{pilotProduction.render.scene_timing.map((scene)=><li key={scene.scene_index}>Scene {scene.scene_index} · {scene.duration_seconds.toFixed(1)}s · {scene.camera_motion}<p>{scene.caption}</p></li>)}</ol><p className="studio-muted">{pilotProduction.render.timing_method}</p></>}
+            {pilotProduction && <div className="studio-result"><strong>Latest production: {pilotProduction.status}</strong><p>{pilotProduction.scene_count} scenes · video {pilotProduction.video_available ? "available" : "not found"} · voiceover {pilotProduction.voiceover_available ? "available" : "not found"}</p>{pilotProduction.video_available && <video controls preload="metadata" style={{ width: "100%", maxWidth: 520, borderRadius: 12 }} src={"http://127.0.0.1:8765/api/projects/" + projectId + "/pilot-production/video"} />}{pilotProduction.render?.scene_timing && <>{pilotProduction.render.technical_check && <p className="studio-muted">Technical preflight: {pilotProduction.render.technical_check.verified ? "passed" : "not passed"} · {pilotProduction.render.technical_check.width}×{pilotProduction.render.technical_check.height} · {pilotProduction.render.technical_check.video_codec}/{pilotProduction.render.technical_check.audio_codec} · {pilotProduction.render.technical_check.duration_seconds.toFixed(1)}s</p>}{pilotProduction.sound_design && <p className="studio-muted">Scene sound design: {pilotProduction.sound_design.scene_profiles.join(" → ")}. {pilotProduction.sound_design.limitations}</p>}{pilotProduction.visual_direction && <><strong>Visual direction</strong><p className="studio-muted">{pilotProduction.visual_direction.style_bible}</p><ol>{pilotProduction.visual_direction.scenes.map((scene)=><li key={scene.scene_index}>Scene {scene.scene_index} · {scene.scene_type} · {scene.shot_framing}<p>{scene.description}</p><p className="studio-muted">Focus: {scene.visual_focus} · Composition: {scene.composition} · Camera: {scene.camera_movement}</p></li>)}</ol><p className="studio-muted">{pilotProduction.visual_direction.limitations}</p></>}<strong>Scene timeline</strong><ol>{pilotProduction.render.scene_timing.map((scene)=><li key={scene.scene_index}>Scene {scene.scene_index} · {scene.duration_seconds.toFixed(1)}s · {scene.camera_motion}<p>{scene.caption}</p></li>)}</ol><p className="studio-muted">{pilotProduction.render.timing_method}</p></>}
               {pilotProduction.warnings?.map((warning,index)=><p key={index} className="studio-muted">{warning}</p>)}</div>}
           </section>
           <section className="studio-panel">
