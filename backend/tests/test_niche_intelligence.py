@@ -81,3 +81,14 @@ def test_discovery_persists_all_candidate_results(monkeypatch, tmp_path):
 def test_discovery_rejects_out_of_range_result_count():
     with pytest.raises(ValueError, match="max_results"):
         niche_intelligence.discover_niches(max_results=4)
+
+
+
+def test_score_evidence_accepts_naive_publication_timestamps():
+    result = niche_intelligence.score_evidence([{
+        "channel_id": "channel-1",
+        "views": 500,
+        "views_per_day": 10,
+        "published_at": "2026-12-01T12:00:00",
+    }])
+    assert result["components"]["recent_upload_share_90d"] == 100
