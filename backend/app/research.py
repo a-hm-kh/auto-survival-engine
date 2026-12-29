@@ -231,3 +231,21 @@ def discover_topic_demand(max_videos: int = 15) -> dict[str, Any]:
             "pillars": evidence, "ranked_pillars": [x["query"] for x in ranked],
             "topic_opportunities": ideas,
             "limitations": "Six predefined topic pillars and public YouTube search samples; not full search volume or guaranteed demand."}
+
+
+def test_integration(provider: str) -> dict[str, Any]:
+    """Make one minimal authenticated request without exposing the credential."""
+    if provider == "gemini":
+        answer = gemini_text("Reply with exactly: CONNECTION_OK")
+        return {"provider": provider, "connected": "CONNECTION_OK" in answer,
+                "message": "Gemini Interactions API responded."}
+    if provider == "tavily":
+        results = web_search("historical engineering facts", max_results=1)
+        return {"provider": provider, "connected": True,
+                "message": f"Tavily Search responded with {len(results)} result(s)."}
+    if provider == "youtube":
+        data = _youtube_get("search", {"part": "snippet", "q": "history",
+                                       "type": "video", "maxResults": 1})
+        return {"provider": provider, "connected": True,
+                "message": f"YouTube Data API responded with {len(data.get('items', []))} result(s)."}
+    raise ValueError("Unsupported integration provider")
