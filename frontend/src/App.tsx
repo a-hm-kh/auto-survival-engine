@@ -456,6 +456,11 @@ type NicheCandidate = {
   evidence: { provisional_score: number | null; confidence: string; components: Record<string, number | null>; limitations: string[]; sample_quality?: { sample_size: number; distinct_channels: number; date_coverage_percent: number; views_per_day_coverage_percent: number; confidence_rule: string } };
   videos: Array<{ video_id: string; title: string; channel_title: string; views: number; views_per_day: number | null; duration_seconds?: number | null; url: string }>;
 };
+type IndependentTrend = {
+  source: string; metric: string; period_start: string; period_end: string;
+  topics: Array<{ id: string; name: string; status: string; latest_three_months_vs_previous_three_percent: number | null; latest_three_months_year_over_year_percent: number | null; monthly_pageviews: Array<{ month: string; views: number }> }>;
+  methodology: { interpretation: string; limitations: string[] };
+};
 type NicheScan = {
   id: string; created_at: string; market: string; language: string; formats: string[];
   candidate_count: number; video_count: number; candidates: NicheCandidate[];
@@ -469,6 +474,8 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
   const [busy, setBusy] = useState(false);
   const [deepBusy, setDeepBusy] = useState<string | null>(null);
   const [deepDive, setDeepDive] = useState<any>(null);
+  const [trends, setTrends] = useState<IndependentTrend | null>(null);
+  const [trendBusy, setTrendBusy] = useState(false);
 
   const loadHistory = async () => {
     if (!apiConnected) return;
@@ -502,6 +509,18 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
     finally { setBusy(false); }
   };
 
+  const loadIndependentTrends = async () => {
+    setTrendBusy(true);
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/intelligence/trends?months=24");
+      const data = await response.json() as IndependentTrend & { detail?: string };
+      if (!response.ok) throw new Error(data.detail || "Independent trend collection failed");
+      setTrends(data);
+      onNotice("Independent attention-proxy data loaded. It is not a YouTube demand or revenue measurement.");
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Independent trend collection failed."); }
+    finally { setTrendBusy(false); }
+  };
+
   const runDeepDive = async (nicheId: string) => {
     setDeepBusy(nicheId);
     try {
@@ -522,6 +541,17 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
     {!apiConnected ? <p className="studio-muted">Start the local API and connect YouTube in Settings before running discovery.</p> : <>
       <div className="studio-actions"><button className="studio-generate" disabled={busy} onClick={() => void runScan()}><Target size={15} /> {busy ? "Scanning 10 niche hypotheses..." : "Run first-pass niche scan"}</button><button className="studio-voice" disabled={busy} onClick={() => void loadHistory()}>Refresh history</button></div>
       <p className="studio-muted">Quota note: this first pass makes up to 10 YouTube search requests (typically 1,000 quota units), plus video-stat enrichment. Do not run repeatedly without a reason.</p>
+      <div className="studio-actions"><button className="studio-voice" disabled={trendBusy} onClick={() => void loadIndependentTrends()}>{trendBusy ? "Loading independent trend data..." : "Load independent trend signals"}</button></div>
+      <p className="studio-muted">This source uses monthly English Wikipedia article pageviews as an independent public-attention proxy. It does not measure YouTube search demand, buyer intent, or revenue.</p>
+      {trends && <div className="studio-editorial-card">
+        <strong>Independent attention proxy · {trends.period_start} to {trends.period_end}</strong>
+        <p className="studio-muted">{trends.methodology.interpretation}</p>
+        <div className="competitor-video-list">{trends.topics.map((topic) => <div className="competitor-video" key={topic.id}>
+          <div className="competitor-video-main"><strong>{topic.name}</strong><span>{topic.status === "available" ? "Wikipedia pageview series available" : "Data unavailable from source"}</span></div>
+          <div className="competitor-video-stats"><strong>{topic.latest_three_months_vs_previous_three_percent == null ? "—" : (topic.latest_three_months_vs_previous_three_percent > 0 ? "+" : "") + topic.latest_three_months_vs_previous_three_percent + "%"}</strong><span>latest 3 months vs previous 3</span><strong>{topic.latest_three_months_year_over_year_percent == null ? "—" : (topic.latest_three_months_year_over_year_percent > 0 ? "+" : "") + topic.latest_three_months_year_over_year_percent + "%"}</strong><span>year over year</span></div>
+        </div>)}</div>
+        <small>{trends.methodology.limitations.join(" ")}</small>
+      </div>}
       {history.length > 0 && <div className="competitor-history"><strong>Saved scans</strong>{history.map((item) => <button key={item.id} onClick={() => item.result.scan_type === "deep-dive" ? setDeepDive({ ...item.result, id: item.id, created_at: item.created_at }) : setScan({ ...item.result, id: item.id, created_at: item.created_at })}>{item.result.scan_type === "deep-dive" ? "Deep dive · " + (item.result.niche_name || "Niche") : "First-pass scan"} · {new Date(item.created_at).toLocaleString()} <span>{item.result.scan_type === "deep-dive" ? "5 query variants" : (item.result.candidate_count || 0) + " candidates"}</span></button>)}</div>}
       {scan && <>
         <div className="competitor-summary-grid">
