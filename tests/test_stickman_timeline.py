@@ -81,6 +81,19 @@ class TimelineTests(unittest.TestCase):
             with self.assertRaises(ValidationError):
                 timeline.validate()
 
+    def test_attachment_defaults_to_actor_track_end(self):
+        timeline = Timeline(
+            640, 360, 3,
+            [ActorTrack("host", motion_library()["idle"], start=1, duration=1)],
+            attachments=[HandAttachment(
+                "grip", "host", "wrist_l", Prop("held", "rect", 0, 0),
+                start=1,
+            )],
+        )
+        timeline.validate()
+        self.assertIn('id="held"', render_timeline_svg(timeline, 1.5))
+        self.assertNotIn('id="held"', render_timeline_svg(timeline, 2.5))
+
     def test_attachment_interval_must_fit_actor_track(self):
         timeline = Timeline(
             640, 360, 3,
