@@ -28,10 +28,14 @@ def _month_start(offset: int, today: date) -> date:
     return date(month_index // 12, month_index % 12 + 1, 1)
 
 
-def _window_change(values: list[int], start: int, end: int) -> float | None:
+def _window_change(values: list[int | None], start: int, end: int) -> float | None:
     earlier = values[start:start + 3]
     later = values[end:end + 3]
     if len(earlier) != 3 or len(later) != 3:
+        return None
+    # A missing month is unknown, not zero. Do not publish a growth figure
+    # unless both complete comparison windows contain all three observations.
+    if any(value is None for value in earlier + later):
         return None
     old = sum(earlier)
     new = sum(later)
@@ -84,7 +88,7 @@ def collect_independent_trends(months: int = 24, today: date | None = None) -> d
                 if len(stamp) >= 6:
                     by_month[stamp[:6]] = int(item.get("views", 0))
             keys = [month.strftime("%Y%m") for month in month_starts]
-            values = [by_month.get(key, 0) for key in keys]
+            values: list[int | None] = [by_month.get(key) for key in keys]
             recent_change = _window_change(values, len(values) - 6, len(values) - 3)
             year_change = None
             if len(values) >= 15:
@@ -122,7 +126,7 @@ def collect_independent_trends(months: int = 24, today: date | None = None) -> d
             "limitations": [
                 "Each broad niche is represented by one English Wikipedia article, which may not represent the full topic.",
                 "Wikipedia traffic is affected by news, events, and encyclopedia readership rather than YouTube demand alone.",
-                "Missing months are represented as zero only within an otherwise returned series; unavailable API responses remain explicitly unavailable.",
+                "Missing months remain unknown and suppress growth comparisons when they fall inside a comparison window.",
                 "Do not combine this proxy with YouTube scores as if both measured the same quantity.",
             ],
         },
