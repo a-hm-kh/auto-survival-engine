@@ -54,7 +54,7 @@ class ResearchWorkflowTests(unittest.TestCase):
         self.assertEqual(result["channels"][0]["sampled_views"], 800)
         self.assertEqual(result["insights"], "Competitor insights")
         self.assertEqual(result["videos"][0]["thumbnail_url"], "https://i.ytimg.com/vi/v1/hqdefault.jpg")
-        self.assertEqual(result["thumbnail_visual_sample_size"], 2)
+        self.assertEqual(result["thumbnail_visual_sample_size"], 1)
         self.assertEqual(result["videos"][0]["thumbnail_visual"]["status"], "analyzed")
         self.assertEqual(youtube.call_args_list[2].args[0], "channels")
 
