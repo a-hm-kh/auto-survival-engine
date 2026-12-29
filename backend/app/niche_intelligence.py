@@ -36,7 +36,7 @@ def _parse_published(value: str) -> datetime | None:
 
 
 def _parse_duration(value: str) -> int | None:
-    match = re.fullmatch(r"PT(?:(\\d+)H)?(?:(\\d+)M)?(?:(\\d+)S)?", value or "")
+    match = re.fullmatch(r"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", value or "")
     if not match:
         return None
     hours, minutes, seconds = (int(part or 0) for part in match.groups())
