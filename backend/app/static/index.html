@@ -64,7 +64,7 @@ button,.button{border:0;border-radius:10px;padding:12px 16px;background:linear-g
 <h3>Thumbnail performance learning</h3>
 <p class="sub">Import the official YouTube Reporting API channel reach CSV. The engine links impressions and CTR to variants you manually applied. Comparisons are descriptive, not proof of causation; it never changes thumbnails automatically.</p>
 <label>YouTube reach report CSV</label><input id="reachReportCsv" type="file" accept=".csv,text/csv">
-<div class="actions"><button id="importReachReport">Import reach report</button><button class="secondary" id="loadThumbnailLearning">Refresh thumbnail learning</button></div>
+<div class="actions"><button id="syncThumbnailReach">Sync YouTube reach reports</button><button class="secondary" id="importReachReport">Import CSV manually</button><button class="secondary" id="loadThumbnailLearning">Refresh thumbnail learning</button></div>
 <div id="thumbnailLearningOutput" class="output" style="margin-top:14px">Apply generated thumbnails to videos, then import reach-report CSV files to begin collecting evidence.</div>
 </div>
 </section>
@@ -134,6 +134,7 @@ function renderYoutubeVideos(videos){const root=$("youtubeVideos");root.innerHTM
 async function loadYoutubeVideos(){try{const d=await api("/api/youtube/videos");renderYoutubeVideos(d.videos||[])}catch(e){$("youtubeVideos").textContent=e.message}}
 async function loadThumbnailLearning(){try{const d=await api("/api/youtube/thumbnails/learning");showOutput("thumbnailLearningOutput",d)}catch(e){showOutput("thumbnailLearningOutput",e.message)}}
 $("loadThumbnailLearning").onclick=loadThumbnailLearning;
+$("syncThumbnailReach").onclick=async()=>{try{showOutput("thumbnailLearningOutput","Connecting to YouTube Reporting API and checking available daily reach reports…");const result=await api("/api/youtube/thumbnails/learning/sync",{method:"POST"});showOutput("thumbnailLearningOutput",result);await loadThumbnailLearning()}catch(e){showOutput("thumbnailLearningOutput",e.message)}};
 $("importReachReport").onclick=async()=>{try{const file=$("reachReportCsv").files[0];if(!file)throw new Error("Choose a reach report CSV first.");const form=new FormData();form.append("file",file);const result=await api("/api/youtube/thumbnails/learning/import",{method:"POST",body:form});showOutput("thumbnailLearningOutput",result);await loadThumbnailLearning()}catch(e){showOutput("thumbnailLearningOutput",e.message)}};
 loadIntegrations();
 loadYoutubeStatus();
