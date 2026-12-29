@@ -28,6 +28,9 @@ The independent trend endpoint (`GET /api/intelligence/trends?months=24`) uses t
 
 Commercial-language evidence is collected separately for first-pass, deep-dive, and sub-niche samples. The engine checks sampled public video titles and descriptions for explicit sponsorship/paid-partnership, affiliate, discount-code, pricing, review/comparison, product/service, and purchase-action language. It reports per-marker video counts and sample shares, plus description coverage. These are keyword observations only: they do not verify a sponsorship or affiliate relationship, establish buyer intent, reveal actual sales, or estimate RPM/revenue. Missing markers are not evidence that a niche cannot monetize.
 
+Production repeatability evidence is also reported for first-pass, deep-dive, and sub-niche samples: date coverage, sampled videos published in the last 90 and 180 days, active publication months in the last 180 days, distinct channels, top-three-channel sample concentration, and description/duration coverage. These are supply and sample-diversity proxies only. Search results are view-ranked and query-dependent; they do not prove the total addressable topic supply, a reliable publishing cadence, production hours or costs, availability/licensing of visuals, copyright clearance, or the user's ability to produce a format. The engine does not assign a production-feasibility score from these proxies.
+
+
 Evidence confidence is separate from the provisional opportunity score. It now reflects sample size, distinct channel count, and coverage of publication dates and views/day: high requires at least 40 videos, 10 channels, and 80% coverage; medium requires at least 15 videos, 5 channels, and 60% coverage; otherwise it is low. These are internal evidence-quality labels, not statistical confidence intervals or guarantees of representativeness.
 
 
