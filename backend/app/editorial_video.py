@@ -1,0 +1,224 @@
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Any
+
+from app import database
+from app.editorial import read_editorial_script
+from app.editorial_voiceover import editorial_voiceover_status
+
+
+class EditorialVideoError(RuntimeError):
+    pass
+
+
+def _project_root(project_id: str) -> Path:
+    if not re.fullmatch(r"[0-9a-fA-F-]{36}", project_id):
+        raise EditorialVideoError("Invalid project identifier.")
+    return Path.home() / "AppData" / "Local" / "AutoSurvivalEngine" / "projects" / project_id
+
+
+def _split_sentences(text: str, count: int) -> list[str]:
+    sentences = [part.strip() for part in re.split(r"(?<=[.!?])\s+", text.strip()) if part.strip()]
+    if not sentences:
+        raise EditorialVideoError("Editorial narration is empty.")
+    count = max(1, min(count, len(sentences)))
+    groups: list[list[str]] = [[] for _ in range(count)]
+    for index, sentence in enumerate(sentences):
+        group = min(count - 1, index * count // len(sentences))
+        groups[group].append(sentence)
+    return [" ".join(group) for group in groups]
+
+
+def _srt_timestamp(seconds: float) -> str:
+    milliseconds = max(0, round(seconds * 1000))
+    hours, remainder = divmod(milliseconds, 3_600_000)
+    minutes, remainder = divmod(remainder, 60_000)
+    secs, millis = divmod(remainder, 1000)
+    return f"{hours:02d}:{minutes:02d}:{secs:02d},{millis:03d}"
+
+
+def _write_editorial_srt(path: Path, narration: str, duration: float, count: int) -> None:
+    captions = _split_sentences(narration, count)
+    weights = [max(1, len(item.split())) for item in captions]
+    total = sum(weights)
+    cursor = 0.0
+    blocks = []
+    for index, (caption, weight) in enumerate(zip(captions, weights), start=1):
+        end = duration if index == len(captions) else cursor + duration * weight / total
+        blocks.append(f"{index}\n{_srt_timestamp(cursor)} --> {_srt_timestamp(end)}\n{caption}")
+        cursor = end
+    path.write_text("\n\n".join(blocks) + "\n", encoding="utf-8-sig")
+
+
+def _probe_duration(path: Path) -> float:
+    ffprobe = shutil.which("ffprobe")
+    if not ffprobe:
+        raise EditorialVideoError("FFprobe is missing. Install FFmpeg and add its bin folder to PATH.")
+    result = subprocess.run(
+        [ffprobe, "-v", "error", "-show_entries", "format=duration",
+         "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+        capture_output=True, text=True, check=True, timeout=30,
+    )
+    try:
+        duration = float(result.stdout.strip())
+    except ValueError as error:
+        raise EditorialVideoError(f"Could not read voiceover duration: {path.name}.") from error
+    if duration <= 0:
+        raise EditorialVideoError("Editorial voiceover has an invalid duration.")
+    return duration
+
+
+def _source_signature(paths: list[Path], narration: str, script_type: str) -> str:
+    digest = hashlib.sha256()
+    digest.update(script_type.encode("utf-8"))
+    digest.update(narration.encode("utf-8"))
+    for path in paths:
+        stat = path.stat()
+        digest.update(f"{path.name}:{stat.st_size}:{stat.st_mtime_ns}".encode("utf-8"))
+    return digest.hexdigest()
+
+
+def _render_slideshow(images: list[Path], audio: Path, output: Path, subtitles: Path,
+                      narration: str, width: int, height: int) -> dict[str, Any]:
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise EditorialVideoError("FFmpeg is missing. Install FFmpeg and add its bin folder to PATH.")
+    duration = _probe_duration(audio)
+    if not images:
+        raise EditorialVideoError("No generated scene images are available for this film.")
+    clip_duration = duration / len(images)
+    command = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error"]
+    for image_path in images:
+        command += ["-loop", "1", "-framerate", "30", "-t", f"{clip_duration:.4f}", "-i", str(image_path)]
+    audio_index = len(images)
+    command += ["-i", str(audio)]
+    filters = []
+    labels = []
+    for index in range(len(images)):
+        label = f"v{index}"
+        filters.append(
+            f"[{index}:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
+            f"crop={width}:{height},setsar=1,zoompan=z='min(zoom+0.00035,1.05)':"
+            f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={width}x{height}:fps=30,"
+            f"format=yuv420p[{label}]"
+        )
+        labels.append(f"[{label}]")
+    filters.append("".join(labels) + f"concat=n={len(images)}:v=1:a=0[vout]")
+    command += [
+        "-filter_complex", ";".join(filters), "-map", "[vout]", "-map", f"{audio_index}:a:0",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "192k", "-t", f"{duration:.3f}", "-movflags", "+faststart",
+        str(output),
+    ]
+    try:
+        subprocess.run(command, capture_output=True, text=True, check=True,
+                       timeout=max(240, int(duration * 15)))
+    except subprocess.CalledProcessError as error:
+        detail = (error.stderr or error.stdout or "Unknown FFmpeg error")[-1800:]
+        raise EditorialVideoError(f"Editorial video rendering failed: {detail}") from error
+    _write_editorial_srt(subtitles, narration, duration, min(len(images), 18 if width > height else 8))
+    return {
+        "video_file": output.name, "subtitle_file": subtitles.name,
+        "duration_seconds": round(duration, 2), "resolution": f"{width}x{height}",
+        "fps": 30, "image_count": len(images), "audio_file": audio.name,
+    }
+
+
+def _representative_images(project_id: str, first_day: int, last_day: int) -> list[Path]:
+    images: list[Path] = []
+    plans_by_batch: dict[int, dict[int, dict[str, Any]]] = {}
+    for day_number in range(first_day, last_day + 1):
+        batch = ((day_number - 1) // 10) + 1
+        if batch not in plans_by_batch:
+            plans_by_batch[batch] = {
+                item["day_number"]: item for item in database.fetch_scene_plans(project_id, batch)
+            }
+        plan = plans_by_batch[batch].get(day_number)
+        if not plan:
+            raise EditorialVideoError(f"Build shot lists for day {day_number} before assembling the film.")
+        scenes = [scene for scene in plan.get("scenes", [])
+                  if scene.get("asset_status") == "generated" and scene.get("image_file")]
+        if not scenes:
+            raise EditorialVideoError(f"Generate at least one scene image for day {day_number}.")
+        scene = max(scenes, key=lambda item: len(str(item.get("narration_segment", "")).split()))
+        image_name = scene["image_file"]
+        if Path(image_name).name != image_name or not re.fullmatch(r"day-\d{3}-shot-\d{2}\.(png|jpg)", image_name):
+            raise EditorialVideoError(f"Day {day_number} has an invalid image filename.")
+        image_path = _project_root(project_id) / f"batch-{batch:02d}" / "images" / image_name
+        if not image_path.is_file() or image_path.stat().st_size == 0:
+            raise EditorialVideoError(f"Day {day_number} image is missing: {image_name}.")
+        images.append(image_path)
+    return images
+
+
+async def render_editorial_video(job: dict[str, Any], report_progress, cancelled) -> None:
+    payload = job.get("payload", {})
+    if isinstance(payload, str):
+        payload = json.loads(payload)
+    project_id = payload.get("project_id")
+    script_type = payload.get("script_type")
+    if not isinstance(project_id, str) or script_type not in {"short", "long"}:
+        raise EditorialVideoError("Job payload must contain project_id and script_type (short or long).")
+    script = read_editorial_script(project_id, payload.get("batch_number") if script_type == "short" else None)
+    if not script or not isinstance(script.get("narration"), str) or not script["narration"].strip():
+        raise EditorialVideoError("Generate and review the editorial script before rendering.")
+    batch = payload.get("batch_number") if script_type == "short" else None
+    if script_type == "short" and (not isinstance(batch, int) or not 1 <= batch <= 10):
+        raise EditorialVideoError("Short render requires batch_number (1-10).")
+    days = database.fetch_story_days(project_id, batch) if batch else database.fetch_story_days(project_id)
+    expected = list(range((batch - 1) * 10 + 1, batch * 10 + 1)) if batch else list(range(1, 101))
+    by_day = {item["day_number"]: item for item in days}
+    if set(by_day) != set(expected) or any(by_day[number]["status"] != "approved" for number in expected):
+        raise EditorialVideoError("All source story days must exist and remain approved.")
+    voice_status = editorial_voiceover_status(project_id, script_type, batch)
+    if not voice_status:
+        raise EditorialVideoError("Generate the current editorial voiceover before rendering.")
+    output_dir = (_project_root(project_id) / "editorial" /
+                  (f"batch-{batch:02d}" if batch else ""))
+    output_dir.mkdir(parents=True, exist_ok=True)
+    audio_path = output_dir / voice_status["audio_file"]
+    if not audio_path.is_file():
+        raise EditorialVideoError("Editorial voiceover MP3 is missing.")
+    if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+        raise EditorialVideoError("Install FFmpeg (including FFprobe) and add its bin folder to PATH.")
+    images = _representative_images(project_id, expected[0], expected[-1])
+    width, height = (1080, 1920) if script_type == "short" else (1920, 1080)
+    output_name = "batch-short.mp4" if script_type == "short" else "full-film.mp4"
+    subtitle_name = "batch-short.srt" if script_type == "short" else "full-film.srt"
+    output_path, subtitle_path = output_dir / output_name, output_dir / subtitle_name
+    manifest_path = output_dir / "video-manifest.json"
+    previous = {}
+    if manifest_path.is_file():
+        try:
+            previous = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            previous = {}
+    signature = _source_signature(images + [audio_path], script["narration"], script_type)
+    if (output_path.is_file() and output_path.stat().st_size > 0
+            and subtitle_path.is_file() and previous.get("source_signature") == signature):
+        report_progress(95)
+        return
+    if cancelled():
+        return
+    report_progress(10)
+    item = await asyncio.to_thread(
+        _render_slideshow, images, audio_path, output_path, subtitle_path,
+        script["narration"], width, height,
+    )
+    if cancelled():
+        return
+    item.update({
+        "project_id": project_id, "script_type": script_type, "batch_number": batch,
+        "format": "vertical_batch_short" if script_type == "short" else "horizontal_long_form",
+        "source_days": expected, "source_signature": signature,
+    })
+    manifest_path.write_text(json.dumps(item, ensure_ascii=False, indent=2), encoding="utf-8")
+    report_progress(95)
+    await asyncio.sleep(0)
