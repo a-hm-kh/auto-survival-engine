@@ -143,6 +143,56 @@ def commercial_intent_signals(videos: list[dict[str, Any]]) -> dict[str, Any]:
         ),
     }
 
+
+
+def production_feasibility_signals(videos: list[dict[str, Any]]) -> dict[str, Any]:
+    """Describe observable topic supply and sample concentration; never predict workload."""
+    now = datetime.now(timezone.utc)
+    dated: list[tuple[dict[str, Any], datetime]] = []
+    for video in videos:
+        published = _parse_published(video.get("published_at", ""))
+        if published:
+            dated.append((video, published))
+    recent_90 = [video for video, published in dated if 0 <= (now - published).days <= 90]
+    recent_180 = [video for video, published in dated if 0 <= (now - published).days <= 180]
+    active_months = {
+        published.strftime("%Y-%m")
+        for _, published in dated
+        if 0 <= (now - published).days <= 180
+    }
+    channel_counts = Counter(
+        video.get("channel_id")
+        for video in videos
+        if video.get("channel_id")
+    )
+    channel_total = sum(channel_counts.values())
+    top_three_share = (
+        round(sum(count for _, count in channel_counts.most_common(3)) / channel_total * 100, 1)
+        if channel_total else None
+    )
+    return {
+        "sample_size": len(videos),
+        "dated_video_count": len(dated),
+        "date_coverage_percent": round(len(dated) / len(videos) * 100, 1) if videos else None,
+        "videos_published_last_90_days": len(recent_90),
+        "videos_published_last_180_days": len(recent_180),
+        "active_publication_months_last_180_days": len(active_months),
+        "distinct_channels": len(channel_counts),
+        "top_three_channel_sample_share_percent": top_three_share,
+        "description_coverage_percent": round(
+            sum(bool(video.get("description")) for video in videos) / len(videos) * 100, 1
+        ) if videos else None,
+        "duration_coverage_percent": round(
+            sum(video.get("duration_seconds") is not None for video in videos) / len(videos) * 100, 1
+        ) if videos else None,
+        "interpretation": (
+            "Recent publication counts and channel spread are observable supply proxies only. "
+            "Search samples are view-ranked and query-dependent, so they cannot establish total topic supply, "
+            "a reliable upload cadence, production hours, production cost, visual asset availability, "
+            "copyright clearance, or whether this creator can make the content."
+        ),
+    }
+
 def score_evidence(videos: list[dict[str, Any]]) -> dict[str, Any]:
     """Produce a transparent first-pass score from public YouTube observations.
 
@@ -278,6 +328,7 @@ def discover_niches(max_results: int = 5) -> dict[str, Any]:
             "videos": sorted(videos, key=lambda v: v["views"], reverse=True),
             "evidence": evidence,
             "commercial_signals": commercial_intent_signals(videos),
+            "production_feasibility": production_feasibility_signals(videos),
         })
 
     candidates.sort(
@@ -513,6 +564,7 @@ def research_subniche(niche_id: str, phrase: str, max_results: int = 10) -> dict
         "videos": sorted(videos, key=lambda video: video["views"], reverse=True),
         "evidence": score_evidence(videos), "format_sample_summary": _format_sample_summary(videos),
         "commercial_signals": commercial_intent_signals(videos),
+        "production_feasibility": production_feasibility_signals(videos),
         "query_results": query_results,
         "methodology": {
             "version": "sub-niche-1", "source": "YouTube Data API public search and video statistics",
@@ -613,6 +665,7 @@ def deep_dive_niche(niche_id: str, max_results: int = 10) -> dict[str, Any]:
         "evidence": score_evidence(videos),
         "format_sample_summary": _format_sample_summary(videos),
         "commercial_signals": commercial_intent_signals(videos),
+        "production_feasibility": production_feasibility_signals(videos),
         "query_results": query_results,
         "topic_signals": [{"term": term, "occurrences": count} for term, count in title_terms.most_common(20)],
         "topic_clusters": topic_clusters,
