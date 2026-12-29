@@ -81,6 +81,7 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
   const [pilotFormat, setPilotFormat] = useState<"short" | "long">("short");
   const [pilotSources, setPilotSources] = useState("[]");
   const [pilotDraft, setPilotDraft] = useState<{title:string;narration:string;word_count:number;visual_beats:string[];status:string;warnings:string[]} | null>(null);
+  const [pilotProduction, setPilotProduction] = useState<{status:string;video_file:string;video_available:boolean;voiceover_available:boolean;scene_count:number;warnings:string[]}|null>(null);
 
   const loadProjects = async () => {
     const response = await fetch("http://127.0.0.1:8765/api/projects");
@@ -94,6 +95,27 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
     if (!apiConnected) return;
     void loadProjects().catch(() => onNotice("Could not load projects from the local API."));
   }, [apiConnected]);
+
+  useEffect(() => {
+    if (!apiConnected || !projectId) { setPilotDraft(null); setPilotProduction(null); return; }
+    let active = true;
+    const loadPilot = async () => {
+      const [scriptResponse, productionResponse] = await Promise.all([
+        fetch("http://127.0.0.1:8765/api/projects/" + projectId + "/pilot-script"),
+        fetch("http://127.0.0.1:8765/api/projects/" + projectId + "/pilot-production")
+      ]);
+      if (scriptResponse.ok) {
+        const data = await scriptResponse.json() as {script: typeof pilotDraft};
+        if (active) setPilotDraft(data.script);
+      }
+      if (productionResponse.ok) {
+        const data = await productionResponse.json() as {production: typeof pilotProduction};
+        if (active) setPilotProduction(data.production);
+      }
+    };
+    void loadPilot().catch(() => onNotice("Could not load pilot production status."));
+    return () => { active = false; };
+  }, [apiConnected, projectId, refreshToken]);
 
   useEffect(() => {
     if (!apiConnected || !projectId) {
@@ -374,6 +396,35 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
     finally { setBusy(false); }
   };
 
+  const approvePilotScript = async () => {
+    if (!projectId) return;
+    setBusy(true);
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/projects/" + projectId + "/pilot-script/approve", { method: "POST" });
+      const data = await response.json() as { detail?: string; script?: typeof pilotDraft };
+      if (!response.ok || !data.script) throw new Error(data.detail || "Could not approve script");
+      setPilotDraft(data.script);
+      onNotice("Script approved for production. You can now render the pilot.");
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Could not approve pilot script."); }
+    finally { setBusy(false); }
+  };
+
+  const queuePilotProduction = async () => {
+    if (!projectId) return;
+    setBusy(true);
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/editorial/pilot-production", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ project_id: projectId })
+      });
+      const data = await response.json() as { detail?: string; job?: {id:string;status:string;progress:number;error_message:string|null} };
+      if (!response.ok) throw new Error(data.detail || "Could not queue pilot production");
+      if (data.job) { setActiveJobId(data.job.id); setJobState({status:data.job.status,progress:data.job.progress,error_message:data.job.error_message}); }
+      onNotice("Pilot production queued: scene images, narration, ducked soundscape and video render.");
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Could not queue pilot production."); }
+    finally { setBusy(false); }
+  };
+
   const queuePilotScript = async () => {
     if (!projectId) return;
     setBusy(true);
@@ -424,6 +475,24 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
       </aside>
       <div className="studio-main">
         {!projectId ? <div className="studio-panel studio-empty"><BookOpen size={24} /><strong>Create your first story project</strong><span>It will appear here once saved.</span></div> : <>
+          <section className="studio-panel">
+            <div className="studio-panel-heading"><div><h2>Niche pilot script</h2><p>Create and produce new global English content without the retired 100-day story workflow.</p></div></div>
+            <label className="studio-field"><span>Selected niche</span><input value={pilotNiche} onChange={(event) => setPilotNiche(event.target.value)} placeholder="e.g. AI workflow automation" /></label>
+            <label className="studio-field"><span>Content angle</span><input value={pilotAngle} onChange={(event) => setPilotAngle(event.target.value)} placeholder="e.g. practical beginner walkthrough" /></label>
+            <label className="studio-field"><span>Target audience</span><input value={pilotAudience} onChange={(event) => setPilotAudience(event.target.value)} /></label>
+            <label className="studio-field"><span>Format</span><select value={pilotFormat} onChange={(event) => setPilotFormat(event.target.value as "short" | "long")}><option value="short">YouTube Short</option><option value="long">Long-form</option></select></label>
+            <label className="studio-field"><span>Source ledger JSON (optional; claims without sources are marked for verification)</span><textarea rows={3} value={pilotSources} onChange={(event) => setPilotSources(event.target.value)} /></label>
+            <button className="studio-generate" disabled={busy || !editorialReady || !pilotNiche.trim() || !pilotAngle.trim()} onClick={() => void queuePilotScript()}>Generate niche pilot script</button>
+            {pilotDraft && <div className="studio-result">
+              <strong>{pilotDraft.title}</strong><p>{pilotDraft.word_count} words · {pilotDraft.status}</p>
+              <p>{pilotDraft.narration}</p>
+              <strong>Visual beats</strong><ol>{pilotDraft.visual_beats.map((beat, index) => <li key={index}>{beat}</li>)}</ol>
+              {pilotDraft.warnings?.map((warning, index) => <p key={index} className="studio-muted">{warning}</p>)}
+              <button disabled={busy || pilotDraft.status === "approved-for-production"} onClick={() => void approvePilotScript()}>Approve script for production</button>
+              <button className="studio-generate" disabled={busy || pilotDraft.status !== "approved-for-production" || !imageGenerationReady} onClick={() => void queuePilotProduction()}>Generate complete pilot video</button>
+            </div>}
+            {pilotProduction && <div className="studio-result"><strong>Latest production: {pilotProduction.status}</strong><p>{pilotProduction.scene_count} scenes · video {pilotProduction.video_available ? "available" : "not found"} · voiceover {pilotProduction.voiceover_available ? "available" : "not found"}</p>{pilotProduction.warnings?.map((warning,index)=><p key={index} className="studio-muted">{warning}</p>)}</div>}
+          </section>
           <section className="studio-panel">
             <div className="studio-panel-heading"><div><h2>Story Bible</h2><p>These rules guide every generated day.</p></div><button disabled={busy || !apiConnected} onClick={() => void saveBible()}>Save Bible</button></div>
             {([
