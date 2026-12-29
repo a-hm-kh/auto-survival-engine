@@ -87,6 +87,18 @@ def record_applied_thumbnail(video_id: str, project_id: str, variant: str,
             "applied_at": now}
 
 
+def has_imported_report(report_id: str) -> bool:
+    conn = _db()
+    try:
+        row = conn.execute(
+            "SELECT 1 FROM imported_reports WHERE report_id=?",
+            (report_id,),
+        ).fetchone()
+        return row is not None
+    finally:
+        conn.close()
+
+
 def import_reach_csv(csv_text: str, report_id: str | None = None) -> dict[str, Any]:
     """Import official YouTube Reporting API channel reach CSV rows."""
     if not csv_text or len(csv_text.encode("utf-8")) > 20 * 1024 * 1024:
