@@ -119,7 +119,14 @@ def test_renderer_builds_alternating_camera_motion_and_scene_specific_inputs(mon
     commands = []
     def fake_run(command, **kwargs):
         commands.append(command)
-        return None
+        from types import SimpleNamespace
+        return SimpleNamespace(stdout=json.dumps({
+            "streams": [
+                {"codec_type": "video", "codec_name": "h264", "width": 720, "height": 1280},
+                {"codec_type": "audio", "codec_name": "aac"}
+            ],
+            "format": {"duration": "10.0"}
+        }))
     monkeypatch.setattr(editorial_video.subprocess, "run", fake_run)
     images = [tmp_path / f"scene-{i}.png" for i in range(3)]
     audio = tmp_path / "voice.mp3"
@@ -135,3 +142,59 @@ def test_renderer_builds_alternating_camera_motion_and_scene_specific_inputs(mon
     assert "zoompan" in filter_graph
     assert filter_graph.count("zoompan") == 3
     assert output.name in commands[0][-1]
+
+
+def test_render_preflight_requires_video_audio_and_expected_geometry(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from app import editorial_video
+    video = tmp_path / "pilot.mp4"
+    video.write_bytes(b"mp4")
+    monkeypatch.setattr(editorial_video.shutil, "which", lambda _: "ffprobe")
+    metadata = {
+        "streams": [
+            {"codec_type": "video", "codec_name": "h264", "width": 720, "height": 1280},
+            {"codec_type": "audio", "codec_name": "aac"}
+        ],
+        "format": {"duration": "12.2"}
+    }
+    monkeypatch.setattr(editorial_video.subprocess, "run",
+                        lambda *args, **kwargs: SimpleNamespace(stdout=json.dumps(metadata)))
+    result = editorial_video._validate_rendered_output(video, 720, 1280, 12.0)
+    assert result["verified"] is True
+    assert result["has_audio"] is True
+    assert result["video_codec"] == "h264"
+
+
+def test_render_preflight_rejects_missing_audio(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from app import editorial_video
+    video = tmp_path / "pilot.mp4"
+    video.write_bytes(b"mp4")
+    monkeypatch.setattr(editorial_video.shutil, "which", lambda _: "ffprobe")
+    metadata = {
+        "streams": [{"codec_type": "video", "width": 720, "height": 1280}],
+        "format": {"duration": "12.0"}
+    }
+    monkeypatch.setattr(editorial_video.subprocess, "run",
+                        lambda *args, **kwargs: SimpleNamespace(stdout=json.dumps(metadata)))
+    with pytest.raises(editorial_video.EditorialVideoError, match="both video and audio"):
+        editorial_video._validate_rendered_output(video, 720, 1280, 12.0)
+
+
+def test_render_preflight_rejects_wrong_resolution(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from app import editorial_video
+    video = tmp_path / "pilot.mp4"
+    video.write_bytes(b"mp4")
+    monkeypatch.setattr(editorial_video.shutil, "which", lambda _: "ffprobe")
+    metadata = {
+        "streams": [
+            {"codec_type": "video", "width": 1280, "height": 720},
+            {"codec_type": "audio"}
+        ],
+        "format": {"duration": "12.0"}
+    }
+    monkeypatch.setattr(editorial_video.subprocess, "run",
+                        lambda *args, **kwargs: SimpleNamespace(stdout=json.dumps(metadata)))
+    with pytest.raises(editorial_video.EditorialVideoError, match="expected 720x1280"):
+        editorial_video._validate_rendered_output(video, 720, 1280, 12.0)
