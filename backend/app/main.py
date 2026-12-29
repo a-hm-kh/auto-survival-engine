@@ -969,6 +969,25 @@ async def queue_pilot_production(request: PilotProductionRequest) -> dict:
     return {"job": job, "human_review_required": True}
 
 
+@app.get("/api/projects/{project_id}/pilot-production/video", tags=["production"])
+async def get_pilot_production_video(project_id: str):
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    try:
+        manifest = read_pilot_production(project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if not manifest:
+        raise HTTPException(status_code=404, detail="Pilot production has not completed.")
+    filename = manifest.get("video_file")
+    if not isinstance(filename, str) or Path(filename).name != filename:
+        raise HTTPException(status_code=404, detail="Rendered video is unavailable.")
+    video_path = Path.home() / "AppData" / "Local" / "AutoSurvivalEngine" / "projects" / project_id / "pilot" / filename
+    if not video_path.is_file() or video_path.stat().st_size == 0:
+        raise HTTPException(status_code=404, detail="Rendered video file is missing.")
+    return FileResponse(video_path, media_type="video/mp4", filename=filename)
+
+
 @app.get("/api/projects/{project_id}/pilot-production", tags=["production"])
 async def get_pilot_production(project_id: str) -> dict:
     if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
