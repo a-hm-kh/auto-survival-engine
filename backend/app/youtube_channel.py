@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import secrets
 import sqlite3
 import time
@@ -15,6 +16,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
 import keyring
+from PIL import Image
 
 from backend.app import integrations
 
@@ -496,6 +498,34 @@ def sync_channel_learning(days: int = 90, timezone_name: str = "UTC") -> dict[st
         "limitations": "Recommendations compare this channel's historical upload slots and performance. They are correlations, not causal proof or a direct viewer-online heatmap.",
     }
 
+
+def upload_custom_thumbnail(video_id: str, image_path: str | Path) -> dict[str, Any]:
+    """Set a validated custom thumbnail on a video owned by the connected channel."""
+    path = Path(image_path)
+    if not video_id or not re.fullmatch(r"[A-Za-z0-9_-]{6,20}", video_id):
+        raise ValueError("A valid YouTube video ID is required.")
+    if not path.is_file() or path.suffix.lower() not in {".png", ".jpg", ".jpeg"}:
+        raise ValueError("Choose an existing PNG or JPEG thumbnail.")
+    if path.stat().st_size > 2 * 1024 * 1024:
+        raise ValueError("YouTube custom thumbnails must be 2 MB or smaller.")
+    with Image.open(path) as image:
+        expected = "PNG" if path.suffix.lower() == ".png" else "JPEG"
+        if image.format != expected or image.width < 640 or image.height < 360:
+            raise ValueError("Thumbnail extension/format must match and image must be at least 640x360.")
+        if not 1.7 <= image.width / image.height <= 1.8:
+            raise ValueError("Thumbnail must use a 16:9 landscape aspect ratio.")
+    owned = _authorized_request("GET", DATA_API + "/videos",
+                                params={"part": "snippet", "id": video_id}).json().get("items", [])
+    if (not owned or owned[0].get("id") != video_id
+            or owned[0].get("snippet", {}).get("channelId") != channel_profile()["channel_id"]):
+        raise ValueError("Video was not found or does not belong to the connected channel.")
+    content_type = "image/png" if path.suffix.lower() == ".png" else "image/jpeg"
+    response = _authorized_request("POST", DATA_API + "/thumbnails/set",
+                                   params={"videoId": video_id, "uploadType": "media"},
+                                   headers={"Content-Type": content_type}, content=path.read_bytes())
+    items = response.json().get("items", [])
+    return {"video_id": video_id, "thumbnail_set": True,
+            "thumbnail": items[0] if items else {}}
 
 def update_video_metadata(video_id: str, title: str, description: str | None,
                           tags: list[str] | None) -> dict[str, Any]:
