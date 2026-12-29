@@ -33,6 +33,8 @@ AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 DATA_API = "https://www.googleapis.com/youtube/v3"
 ANALYTICS_API = "https://youtubeanalytics.googleapis.com/v2/reports"
+REPORTING_API = "https://youtubereporting.googleapis.com/v1"
+THUMBNAIL_REACH_REPORT = "channel_reach_basic_a1"
 ROOT = Path(__file__).resolve().parents[2]
 WORKSPACE = ROOT / "workspace"
 PRIVATE_DATA = ROOT / "private_data"
@@ -545,15 +547,114 @@ def update_video_metadata(video_id: str, title: str, description: str | None,
             "url": "https://www.youtube.com/watch?v=" + video_id}
 
 
+def sync_thumbnail_reach_reports() -> dict[str, Any]:
+    """Create/maintain the daily reach report job and import all available reports."""
+    from engine.production import thumbnail_learning
+
+    jobs: list[dict[str, Any]] = []
+    page_token = None
+    for _ in range(50):
+        params = {"pageToken": page_token} if page_token else {}
+        payload = _authorized_request(
+            "GET", REPORTING_API + "/jobs", params=params).json()
+        jobs.extend(payload.get("jobs", []))
+        page_token = payload.get("nextPageToken")
+        if not page_token:
+            break
+    else:
+        raise RuntimeError("YouTube Reporting API returned too many job pages.")
+
+    job = next((item for item in jobs
+                if item.get("reportTypeId") == THUMBNAIL_REACH_REPORT), None)
+    created = False
+    if not job:
+        try:
+            response = _authorized_request(
+                "POST", REPORTING_API + "/jobs",
+                json={"reportTypeId": THUMBNAIL_REACH_REPORT,
+                      "name": "Auto Survival Engine - Thumbnail Reach"})
+            job = response.json()
+            created = True
+        except httpx.HTTPStatusError as exc:
+            # A concurrent/manual creation can race with our first job listing.
+            if exc.response.status_code != 409:
+                raise
+            refreshed = _authorized_request(
+                "GET", REPORTING_API + "/jobs").json().get("jobs", [])
+            job = next((item for item in refreshed
+                        if item.get("reportTypeId") == THUMBNAIL_REACH_REPORT), None)
+            if not job:
+                raise
+
+    job_id = job.get("id")
+    if not job_id:
+        raise RuntimeError("YouTube did not return a reach-report job ID.")
+
+    reports: list[dict[str, Any]] = []
+    page_token = None
+    for _ in range(50):
+        params = {"pageToken": page_token} if page_token else {}
+        payload = _authorized_request(
+            "GET", f"{REPORTING_API}/jobs/{job_id}/reports",
+            params=params).json()
+        reports.extend(payload.get("reports", []))
+        page_token = payload.get("nextPageToken")
+        if not page_token:
+            break
+    else:
+        raise RuntimeError("YouTube Reporting API returned too many report pages.")
+
+    imported_reports = 0
+    imported_rows = 0
+    skipped_reports = 0
+    for report in reports:
+        report_id = report.get("id")
+        download_url = report.get("downloadUrl")
+        if not report_id or not download_url:
+            continue
+        download = _authorized_request(
+            "GET", download_url, headers={"Accept-Encoding": "gzip"})
+        try:
+            csv_text = download.content.decode("utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise RuntimeError(f"Reach report {report_id} was not UTF-8 CSV.") from exc
+        result = thumbnail_learning.import_reach_csv(csv_text, report_id=report_id)
+        if result.get("already_imported"):
+            skipped_reports += 1
+        else:
+            imported_reports += 1
+            imported_rows += result.get("imported_rows", 0)
+
+    return {
+        "job_id": job_id,
+        "report_type": THUMBNAIL_REACH_REPORT,
+        "job_created": created,
+        "available_reports": len(reports),
+        "imported_reports": imported_reports,
+        "imported_rows": imported_rows,
+        "already_imported_reports": skipped_reports,
+        "note": ("YouTube generates these daily reports asynchronously. The first "
+                 "report may take up to 48 hours after job creation; an empty report "
+                 "list is not an error."),
+    }
+
+
 def learning_worker(stop_event, interval_seconds: int = 24 * 60 * 60) -> None:
     """Refresh channel learning daily while the local studio is running."""
     while not stop_event.wait(interval_seconds):
         try:
             if oauth_status()["connected"]:
                 zone = keyring.get_password(SERVICE, "learning_timezone") or "UTC"
-                sync_channel_learning(90, zone)
+                try:
+                    sync_channel_learning(90, zone)
+                except Exception:
+                    logger.exception("Automatic YouTube channel learning sync failed")
+                try:
+                    sync_thumbnail_reach_reports()
+                except Exception:
+                    logger.exception("Automatic YouTube thumbnail reach sync failed")
         except Exception:
-            logger.exception("Automatic YouTube channel learning sync failed")
+            logger.exception("Automatic YouTube learning worker failed")
 
 
 def suggest_next_publish_time(timezone_name: str = "UTC") -> dict[str, Any]:
