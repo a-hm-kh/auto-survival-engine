@@ -170,6 +170,9 @@ class YouTubeVideoUpdateRequest(BaseModel):
     title: str = Field(min_length=1, max_length=100)
     description: str | None = Field(default=None, max_length=5000)
     tags: list[str] | None = Field(default=None, max_length=30)
+class YouTubeThumbnailRequest(BaseModel):
+    project_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    variant: Literal["curiosity", "contrast", "minimal"]
 class LearningSyncRequest(BaseModel):
     days: int = Field(default=90, ge=28, le=365)
     timezone: str = Field(default="UTC", max_length=80)
@@ -348,6 +351,22 @@ def update_youtube_video(video_id: str, payload: YouTubeVideoUpdateRequest):
         raise HTTPException(400, str(exc)) from exc
     except Exception as exc:
         raise HTTPException(502, f"Could not update YouTube video: {exc}") from exc
+
+
+@app.post("/api/youtube/videos/{video_id}/thumbnail")
+def set_youtube_video_thumbnail(video_id: str, payload: YouTubeThumbnailRequest):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{6,20}", video_id):
+        raise HTTPException(400, "Invalid YouTube video ID")
+    project = _project_path(payload.project_id)
+    image = project / "thumbnails" / f"thumbnail-{payload.variant}.png"
+    if not image.is_file():
+        raise HTTPException(404, "Generate the selected project thumbnail first.")
+    try:
+        return youtube_channel.upload_custom_thumbnail(video_id, image)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"Could not set YouTube thumbnail: {exc}") from exc
 
 @app.post("/api/projects/{project_id}/thumbnails")
 def create_project_thumbnails(project_id: str):
