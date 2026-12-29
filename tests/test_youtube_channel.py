@@ -22,6 +22,7 @@ class YouTubeChannelTests(unittest.TestCase):
         self.assertEqual(params["access_type"][0], "offline")
         self.assertEqual(params["prompt"][0], "consent")
         self.assertIn("https://www.googleapis.com/auth/youtube.upload", params["scope"][0])
+        self.assertIn("https://www.googleapis.com/auth/youtube.force-ssl", params["scope"][0])
         self.assertIn("https://www.googleapis.com/auth/youtube.readonly", params["scope"][0])
         self.assertIn("https://www.googleapis.com/auth/yt-analytics.readonly", params["scope"][0])
         self.assertEqual(params["redirect_uri"][0], youtube_channel.REDIRECT_URI)
