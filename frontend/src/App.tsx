@@ -755,14 +755,14 @@ function ContentCalendar({ apiConnected, onNotice }: { apiConnected: boolean; on
     finally { setBusy(false); }
   };
   const scheduled = drafts.filter((item) => item.scheduled_at && item.status !== "rejected").sort((a, b) => (a.scheduled_at || "").localeCompare(b.scheduled_at || ""));
-  const unscheduled = drafts.filter((item) => !item.scheduled_at && item.status !== "rejected");
+  const selectable = drafts.filter((item) => item.status !== "rejected");
   return <section className="section-block content-calendar">
     <div className="section-heading"><div><h2>Content calendar</h2><p>Plan your release dates and keep the publishing queue organised.</p></div><span className="system-badge"><span /> PLANNING ONLY</span></div>
     {!apiConnected ? <div className="empty-inline">Start the local API to use the content calendar.</div> : <>
       <div className="panel calendar-editor">
-        <div className="panel-heading"><div><h2>Plan a release</h2><p>Choose an existing review draft and set a local date and time.</p></div></div>
+        <div className="panel-heading"><div><h2>Plan a release</h2><p>Choose a draft to set or change its planned date and time.</p></div></div>
         <div className="calendar-editor-fields">
-          <label>Video draft<select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}><option value="">Choose a draft</option>{unscheduled.map((draft) => <option key={draft.id} value={draft.id}>{draft.title} · {draft.content_type === "short" ? "Short batch " + draft.batch_number : "Long film"} · {draft.status.replace(/_/g, " ")}</option>)}</select></label>
+          <label>Video draft<select value={selectedId} onChange={(event) => setSelectedId(event.target.value)}><option value="">Choose a draft</option>{selectable.map((draft) => <option key={draft.id} value={draft.id}>{draft.title} · {draft.content_type === "short" ? "Short batch " + draft.batch_number : "Long film"} · {draft.scheduled_at ? "planned · " : ""}{draft.status.replace(/_/g, " ")}</option>)}</select></label>
           <label>Planned date and time<input type="datetime-local" value={scheduledLocal} onChange={(event) => setScheduledLocal(event.target.value)} /></label>
         </div>
         <div className="publishing-actions"><button className="primary-button" disabled={busy || !selectedId || !scheduledLocal} onClick={() => void schedule()}>Save planned release</button><button className="secondary-button" disabled={busy} onClick={() => setRefresh((value) => value + 1)}>Refresh calendar</button></div>
