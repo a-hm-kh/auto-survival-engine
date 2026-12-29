@@ -40,9 +40,9 @@ The former fixed "100 Days" story format is not part of the approved channel str
 
 ## Current status
 
-**Implemented and locally tested:** the first dependency-free Python Stickman foundation under `engine/stickman/`. It includes a named-joint pose model, validation, deterministic pose interpolation, keyframe motion sampling, and single-frame SVG output. Seven standard-library unit tests pass, and the demo generates `stickman-demo.svg`.
+**Implemented and locally tested:** dependency-free Python Stickman foundation under `engine/stickman/`: named-joint poses, validation, deterministic interpolation, keyframe motion sampling, four reusable motion clips (idle, point, wave, walk), and single-frame SVG output. Nine standard-library unit tests pass, and the demo generates `stickman-demo.svg`.
 
-**Not yet implemented:** full inverse kinematics, a reusable production motion library, multi-scene timeline, props and expressions, camera movement, FFmpeg video encoding, audio mixing, desktop integration, YouTube connection, analytics ingestion, and publishing. Do not treat UI controls or planned integrations as implemented unless their backend behaviour and tests exist.
+**Not yet implemented:** full inverse kinematics, scene timeline and frame sampling, props and expressions, camera movement, FFmpeg video encoding, audio mixing, desktop integration, YouTube connection, analytics ingestion, and publishing. Do not treat UI controls or planned integrations as implemented unless their backend behaviour and tests exist.
 
 ## Run the foundation
 
