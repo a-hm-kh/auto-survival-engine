@@ -263,6 +263,14 @@ def youtube_oauth_callback(code: str = "", state: str = "", error: str = ""):
 def disconnect_youtube():
     return youtube_channel.disconnect()
 
+
+@app.put("/api/youtube/auto-upload")
+def set_youtube_auto_upload(payload: AutoPublishRequest):
+    try:
+        return youtube_channel.set_auto_upload_after_render(payload.enabled)
+    except RuntimeError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
 @app.put("/api/youtube/auto-publish")
 def set_youtube_auto_publish(payload: AutoPublishRequest):
     return youtube_channel.set_auto_publish_enabled(payload.enabled)
