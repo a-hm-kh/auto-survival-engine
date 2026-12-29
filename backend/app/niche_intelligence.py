@@ -90,7 +90,7 @@ def score_evidence(videos: list[dict[str, Any]]) -> dict[str, Any]:
             "recent_upload_share_90d": recency_signal,
             "median_public_views_per_day": round(median_vpd, 1),
             "distinct_channels_in_sample": len(set(channel_ids)),
-            "top_three_channel_view_share": round(top_three_share * 100, 1),
+            "top_three_channel_video_share": round(top_three_share * 100, 1),
             "sample_size": len(videos),
         },
         "limitations": [
