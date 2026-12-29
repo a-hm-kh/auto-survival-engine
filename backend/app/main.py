@@ -37,6 +37,8 @@ class CompetitorRequest(BaseModel):
     max_videos: int = Field(default=25, ge=5, le=50)
 class TopicResearchRequest(BaseModel):
     topic: str = Field(min_length=3, max_length=300)
+class DiscoveryRequest(BaseModel):
+    max_videos: int = Field(default=15, ge=5, le=25)
 class ScriptRequest(TopicResearchRequest):
     format: Literal["short", "long"] = "short"
     target_minutes: int = Field(default=6, ge=2, le=30)
@@ -99,6 +101,16 @@ def generate_researched_script(payload: ScriptRequest):
         raise HTTPException(400, str(exc)) from exc
     except Exception as exc:
         raise HTTPException(502, f"Research-backed script generation failed: {exc}") from exc
+
+
+@app.post("/api/research/discover")
+def discover_topics(payload: DiscoveryRequest):
+    try:
+        return research.discover_topic_demand(payload.max_videos)
+    except RuntimeError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"Automatic topic discovery failed: {exc}") from exc
 
 @app.post("/api/research/demand")
 def research_topic_demand(payload: CompetitorRequest):
