@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Literal
 import edge_tts
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from engine.production.blueprint import build_blueprint
@@ -19,6 +19,13 @@ STATIC=Path(__file__).resolve().parent/"static"
 WORKSPACE.mkdir(parents=True,exist_ok=True)
 app=FastAPI(title="Auto Survival Engine",version="0.1.0")
 app.mount("/workspace",StaticFiles(directory=WORKSPACE),name="workspace")
+@app.middleware("http")
+async def restrict_local_browser_origins(request, call_next):
+    origin = request.headers.get("origin")
+    if origin and origin not in {"http://127.0.0.1:8765", "http://localhost:8765"}:
+        return JSONResponse(status_code=403, content={"detail": "Requests must originate from the local studio"})
+    return await call_next(request)
+
 
 
 from backend.app import integrations, research
