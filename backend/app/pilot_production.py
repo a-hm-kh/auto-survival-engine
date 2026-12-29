@@ -136,11 +136,12 @@ async def generate_pilot_production(job: dict[str, Any], report_progress, cancel
         return
 
     duration = await asyncio.to_thread(sound_effects._probe_duration, voice_path)
-    profile = sound_effects._effect_profile(narration)
     effects_path = directory / "soundscape.wav"
     mixed_path = directory / "mixed-audio.mp3"
-    await asyncio.to_thread(sound_effects._write_effect_track, effects_path, duration, profile,
-                             int(source_hash[:8], 16))
+    sound_design = await asyncio.to_thread(
+        sound_effects._write_scene_effect_track, effects_path, narration,
+        [str(beat) for beat in beats], duration, int(source_hash[:8], 16)
+    )
     mix = await asyncio.to_thread(sound_effects._mix_day, voice_path, mixed_path, effects_path, 1.0, 0.12)
     report_progress(65)
     if cancelled():
@@ -162,7 +163,7 @@ async def generate_pilot_production(job: dict[str, Any], report_progress, cancel
         "source_sha256": source_hash, "scene_count": len(image_files),
         "scene_files": [path.name for path in image_files],
         "voiceover_file": voice_path.name, "effects_file": effects_path.name,
-        "mixed_audio_file": mixed_path.name, "soundscape_profile": profile,
+        "mixed_audio_file": mixed_path.name, "sound_design": sound_design,
         "audio_mix": mix, "video_file": video_path.name, "subtitle_file": subtitle_path.name,
         "render": render, "human_review_required": True,
         "warnings": [
