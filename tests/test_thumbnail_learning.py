@@ -38,8 +38,8 @@ class ThumbnailLearningTests(unittest.TestCase):
 
     def test_reimports_same_report_id_without_double_counting(self):
         csv_text = (
-            "video_id,date,video_thumbnail_impressions,video_thumbnail_impressions_ctr\\n"
-            "video1,2026-12-20,1000,0.10\\n"
+            "video_id,date,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n"
+            "video1,2026-12-20,1000,0.10\n"
         )
         first = learning.import_reach_csv(csv_text, report_id="report-1")
         second = learning.import_reach_csv(csv_text, report_id="report-1")
@@ -52,14 +52,14 @@ class ThumbnailLearningTests(unittest.TestCase):
             "video1", "project", "curiosity", "Test",
             datetime(2026, 12, 19, tzinfo=timezone.utc))
         learning.import_reach_csv(
-            "video_id,date,video_thumbnail_impressions,video_thumbnail_impressions_ctr\\n"
-            "video1,2026-12-20,1000,0.10\\n")
+            "video_id,date,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n"
+            "video1,2026-12-20,1000,0.10\n")
         learning.record_applied_thumbnail(
             "video1", "project", "contrast", "Test",
             datetime(2026, 12, 21, tzinfo=timezone.utc))
         learning.import_reach_csv(
-            "video_id,date,video_thumbnail_impressions,video_thumbnail_impressions_ctr\\n"
-            "video1,2026-12-22,2000,0.20\\n")
+            "video_id,date,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n"
+            "video1,2026-12-22,2000,0.20\n")
         summary = learning.learning_summary()
         by_variant = {item["variant"]: item for item in summary["variants"]}
         self.assertEqual(by_variant["curiosity"]["impressions"], 1000)
