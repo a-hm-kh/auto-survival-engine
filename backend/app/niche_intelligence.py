@@ -251,20 +251,20 @@ def discover_niches(max_results: int = 5) -> dict[str, Any]:
 
 
 def _build_topic_clusters(videos: list[dict[str, Any]], title_terms: Counter) -> list[dict[str, Any]]:
-topic_clusters: list[dict[str, Any]] = []
-for term, count in title_terms.most_common(30):
-    matching = [video for video in videos if term in re.findall(r"[a-z0-9]{3,}", video.get("title", "").lower())]
-    if count < 2 or len(matching) < 2:
-        continue
-    daily = [float(video["views_per_day"]) for video in matching if video.get("views_per_day") is not None]
-    topic_clusters.append({
-        "term": term,
-        "video_count": len(matching),
-        "distinct_channels": len({video.get("channel_id") for video in matching if video.get("channel_id")}),
-        "median_views_per_day": _median(daily) if daily else None,
-        "example_titles": [video.get("title", "") for video in sorted(matching, key=lambda item: item.get("views", 0), reverse=True)[:3]],
-    })
-topic_clusters.sort(key=lambda item: (item["video_count"], item["distinct_channels"], item["median_views_per_day"] or 0), reverse=True)
+    topic_clusters: list[dict[str, Any]] = []
+    for term, count in title_terms.most_common(30):
+        matching = [video for video in videos if term in re.findall(r"[a-z0-9]{3,}", video.get("title", "").lower())]
+        if count < 2 or len(matching) < 2:
+            continue
+        daily = [float(video["views_per_day"]) for video in matching if video.get("views_per_day") is not None]
+        topic_clusters.append({
+            "term": term,
+            "video_count": len(matching),
+            "distinct_channels": len({video.get("channel_id") for video in matching if video.get("channel_id")}),
+            "median_views_per_day": _median(daily) if daily else None,
+            "example_titles": [video.get("title", "") for video in sorted(matching, key=lambda item: item.get("views", 0), reverse=True)[:3]],
+        })
+    topic_clusters.sort(key=lambda item: (item["video_count"], item["distinct_channels"], item["median_views_per_day"] or 0), reverse=True)
     return topic_clusters[:15]
 
 
