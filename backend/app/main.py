@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from typing import Literal
 from pathlib import Path
 import re
@@ -121,6 +122,11 @@ class PublishingDraftCreate(BaseModel):
 
 class PublishingDraftStatus(BaseModel):
     status: Literal["approved_for_manual_upload", "rejected"]
+
+
+class PublishingScheduleUpdate(BaseModel):
+    scheduled_at: str = Field(min_length=20, max_length=40)
+    timezone: str = Field(min_length=1, max_length=80)
 
 
 class StoryDayUpdate(BaseModel):
@@ -812,3 +818,28 @@ async def get_publishing_draft_video(draft_id: str):
     if path is None or not path.is_file():
         raise HTTPException(status_code=404, detail="Draft video is unavailable.")
     return FileResponse(path, media_type="video/mp4", filename=path.name)
+
+@app.get("/api/publishing/calendar", tags=["publishing"])
+async def get_publishing_calendar(limit: int = Query(default=200, ge=1, le=500)) -> dict:
+    items = publishing.list_calendar_items(limit)
+    return {"items": items, "total": len(items),
+            "timezone_note": "scheduled_at is stored in UTC; schedule_timezone records the display timezone.",
+            "publishing_enabled": False}
+
+@app.post("/api/publishing/drafts/{draft_id}/schedule", tags=["publishing"])
+async def schedule_publishing_draft(draft_id: str, update: PublishingScheduleUpdate) -> dict:
+    try:
+        draft = publishing.schedule_draft(draft_id, update.scheduled_at, update.timezone)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if draft is None:
+        raise HTTPException(status_code=404, detail="Publishing draft not found.")
+    return {"draft": draft, "publishing_enabled": False,
+            "notice": "This is a planning reminder only; no YouTube upload is scheduled."}
+
+@app.delete("/api/publishing/drafts/{draft_id}/schedule", tags=["publishing"])
+async def unschedule_publishing_draft(draft_id: str) -> dict:
+    draft = publishing.unschedule_draft(draft_id)
+    if draft is None:
+        raise HTTPException(status_code=404, detail="Publishing draft not found.")
+    return {"draft": draft, "publishing_enabled": False}
