@@ -23,7 +23,7 @@ def test_visual_direction_is_deterministic_and_preserves_scene_order():
     beats = [
         "Wide forest landscape at dawn.",
         "Close-up of hands preparing food.",
-        "A person walks beside a river.",
+        "A river flows through a forest valley.",
         "A tent stands in the wind.",
         "A tool is used to repair the shelter.",
     ]
