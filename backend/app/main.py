@@ -25,6 +25,7 @@ from app.competitor_research import research_competitors
 from app.analytics_learning import performance_report, build_learning_brief
 from app import publishing, media_library
 from app.niche_intelligence import discover_niches, deep_dive_niche
+from app.trend_sources import collect_independent_trends
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
@@ -808,6 +809,16 @@ async def run_niche_deep_dive(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Niche deep dive failed: {exc}") from exc
+
+
+@app.get("/api/intelligence/trends", tags=["intelligence"])
+async def get_independent_trend_signals(months: int = Query(default=24, ge=12, le=60)) -> dict:
+    try:
+        return collect_independent_trends(months=months)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Independent trend collection failed: {exc}") from exc
 
 
 @app.get("/api/intelligence/niches/history", tags=["intelligence"])
