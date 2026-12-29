@@ -216,7 +216,7 @@ The Media Library scans the application's local project-media directory and inde
 - A generated pilot script must be explicitly approved via `POST /api/projects/{project_id}/pilot-script/approve` before production can start.
 - `POST /api/editorial/pilot-production` queues a complete local production job: AI storyboard images, Edge TTS narration, a procedural ambience track mixed under the voice using sidechain ducking and limiting, then FFmpeg slideshow rendering with SRT subtitles.
 - `GET /api/projects/{project_id}/pilot-production` returns the production manifest and artifact availability. Output is saved under the per-user project folder in `pilot/`.
-- The current renderer uses one generated image per visual beat and sentence-timed subtitles. It does not yet perform word-level alignment, motion graphics, bespoke sound-effect generation, source fact-checking, or YouTube upload. Human review remains mandatory.
+- The current renderer uses one generated image per visual beat, groups narration sentences in order, weights scene durations by spoken word count, and aligns SRT captions to those same scene intervals. It applies alternating slow horizontal camera pushes/pulls to add restrained motion. It does not yet perform word-level alignment, motion graphics, bespoke sound-effect generation, source fact-checking, or YouTube upload. Human review remains mandatory.
 
 ## Niche pilot script generation
 
