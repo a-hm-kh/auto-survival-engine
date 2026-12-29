@@ -43,12 +43,11 @@ The former fixed "100 Days" story format is not part of the approved channel str
 
 ## Current status
 
-**Implemented:** dependency-free Python Stickman foundation with named-joint poses, validation, deterministic interpolation, reusable idle/point/wave/walk clips, and SVG rendering. The scene timeline supports multiple independently timed actors, looping clips, primitive props, camera position/zoom keyframes, and timestamp-based SVG frame sampling. A reusable original vector asset catalogue includes cars, houses, phones, money, trees, and buildings. A standard-library exporter writes numbered SVG frame sequences with JSON manifests. Characters now support procedural neutral, happy, sad, angry, surprised, and fearful faces, gaze offsets, and adjustable mouth opening. Timed expression clips interpolate gaze and mouth movement. Props can also attach to an actor's left or right wrist and follow the sampled wrist position with configurable local offset, scale, rotation, and visibility interval. This is a lightweight convenience feature; advanced character physics and rigging are explicitly out of scope.
+**Implemented:** a deterministic narration-to-scene blueprint planner; scene-level visual intent and asset suggestions; a lightweight 2.5D-style scene preview renderer; Pillow-based portrait/landscape raster rendering; a local FastAPI browser studio; English neural voice-over generation through Edge TTS (internet required); optional music/effects audio-bed upload; FFmpeg MP4 assembly with voice-priority sidechain ducking and limiting; and SRT subtitle sidecars. A Windows launcher is provided.
 
-**Automated tests:** standard-library unittest suites cover the character core, timeline, asset catalogue, and SVG sequence exporter. GitHub Actions is configured to run the complete test suite on pushes and pull requests; check the Actions run for the current result.
+**Important MVP limitations:** visual planning uses transparent keyword rules and manual scene-direction edits, not full AI story understanding. The visual renderer is a stylized 2D/2.5D fallback, not a general-purpose 3D modeller. Uploaded effects are currently a continuous effects/ambience bed, not independently timed sound events. Voice-over requires internet access. Automatic research, generated bespoke historical assets, a full multitrack editing timeline, YouTube OAuth/publishing, competitor analytics, and unattended channel management are not release-ready.
 
-**Not yet implemented:** the main production pipeline (script-to-scene planning, broad scene-specific asset construction, stylized 3D environment renderer, voice-over generation/import and alignment, sound-effect generation/planning and audio mixing, editing timeline, preview playback, FFmpeg video encoding, desktop integration, YouTube connection, analytics ingestion, and publishing). Advanced character physics, finger gripping, and realistic rigging are out of scope. Do not treat UI controls or planned integrations as implemented unless their backend behaviour and tests exist.
-
+**Automated tests:** unit and integration tests cover scene planning, preview/raster rendering, audio filter construction, narration timing alignment, local API routes, and (when FFmpeg is installed) actual MP4 export. GitHub Actions installs the declared dependencies and runs the full suite.
 
 ## 48-hour MVP release scope
 
@@ -61,11 +60,20 @@ python -m engine.production.cli examples/columbus_script.json output/columbus_bl
 python -m unittest discover -s tests -v
 ```
 
-A scene blueprint is an intermediate production plan, not an MP4. Voice-over, visual rendering, audio mixing, and final video assembly must each be implemented and validated before the MVP can be called end-to-end complete.
+The local studio runs the first end-to-end production path: script → scene plan → editable visual directions → neural voice-over → optional music/effects → MP4 + SRT. The result is a first-release visual template, not the final high-end art direction.
+
+## Run the local studio on Windows
+
+1. Install FFmpeg and add its `bin` directory to PATH.
+2. Double-click `run_windows.bat`.
+3. Open `http://127.0.0.1:8765` if the browser does not open automatically.
+
+The first run installs Python dependencies. Voice-over generation requires an internet connection. Project files are stored locally under `workspace/`.
 
 ## Run tests and demos
 
 ```bash
+python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
 python -m engine.stickman.demo
 python -m engine.stickman.timeline_demo
