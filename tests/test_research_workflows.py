@@ -30,7 +30,9 @@ class ResearchWorkflowTests(unittest.TestCase):
         post.return_value = response
         self.assertEqual(research.gemini_text("write"), "Draft")
         self.assertEqual(post.call_args.kwargs["headers"]["x-goog-api-key"], "gemini-test-secret-key")
-        self.assertIn("/v1beta/interactions", post.call_args.args[0])\n        self.assertEqual(post.call_args.kwargs["json"]["model"], "gemini-3.8-flash")\n        self.assertFalse(post.call_args.kwargs["json"]["store"])
+        self.assertIn("/v1beta/interactions", post.call_args.args[0])
+        self.assertEqual(post.call_args.kwargs["json"]["model"], "gemini-3.8-flash")
+        self.assertFalse(post.call_args.kwargs["json"]["store"])
 
     @patch("backend.app.research._youtube_get")
     def test_topic_demand_uses_recent_sample_and_computes_median(self, youtube):
