@@ -28,7 +28,7 @@ actor = ActorTrack(
 )
 ```
 
-The current implementation applies one expression state per actor track. It does not yet interpolate between expression keyframes or derive mouth movement from audio amplitude/phonemes.
+For animated expressions, attach an `ExpressionClip` to an `ActorTrack`. Numeric gaze and mouth-opening values are smoothly interpolated between keyframes; the emotion style changes at the midpoint between adjacent keyframes. The clip is validated against the actor track duration.
 
 ## Validation and tests
 
@@ -36,4 +36,4 @@ Tests cover facial geometry in SVG output, supported emotion validation, normali
 
 ## Next performance layer
 
-The next stage should introduce expression keyframes, phoneme/viseme timing, hand-to-prop attachment constraints, and prop transform tracks. These require explicit temporal models rather than static visual decorations.
+The next stage should introduce phoneme/viseme timing, hand-to-prop attachment constraints, and prop transform tracks. These require explicit temporal models rather than static visual decorations.
