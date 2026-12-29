@@ -392,6 +392,20 @@ def deep_dive_niche(niche_id: str, max_results: int = 10) -> dict[str, Any]:
             "this", "that", "from", "are", "was", "have", "has", "best", "top",
             "guide", "video", "shorts", "explained", "tutorial",
         })
+    topic_clusters: list[dict[str, Any]] = []
+    for term, count in title_terms.most_common(30):
+        matching = [video for video in videos if term in re.findall(r"[a-z0-9]{3,}", video.get("title", "").lower())]
+        if count < 2 or len(matching) < 2:
+            continue
+        daily = [float(video["views_per_day"]) for video in matching if video.get("views_per_day") is not None]
+        topic_clusters.append({
+            "term": term,
+            "video_count": len(matching),
+            "distinct_channels": len({video.get("channel_id") for video in matching if video.get("channel_id")}),
+            "median_views_per_day": _median(daily) if daily else None,
+            "example_titles": [video.get("title", "") for video in sorted(matching, key=lambda item: item.get("views", 0), reverse=True)[:3]],
+        })
+    topic_clusters.sort(key=lambda item: (item["video_count"], item["distinct_channels"], item["median_views_per_day"] or 0), reverse=True)
     result = {
         "scan_type": "deep-dive",
         "niche_id": niche_id,
@@ -406,6 +420,7 @@ def deep_dive_niche(niche_id: str, max_results: int = 10) -> dict[str, Any]:
         "format_sample_summary": _format_sample_summary(videos),
         "query_results": query_results,
         "topic_signals": [{"term": term, "occurrences": count} for term, count in title_terms.most_common(20)],
+        "topic_clusters": topic_clusters[:15],
         "methodology": {
             "version": "deep-dive-1",
             "source": "YouTube Data API public search and video statistics",
