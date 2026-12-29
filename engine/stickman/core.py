@@ -117,6 +117,41 @@ class FaceExpression:
 
 
 @dataclass(frozen=True)
+class ExpressionClip:
+    """Timed facial-expression keyframes using seconds from clip start."""
+    duration: float
+    keyframes: Sequence[tuple[float, FaceExpression]]
+
+    def validate(self) -> None:
+        if not math.isfinite(self.duration) or self.duration <= 0 or not self.keyframes:
+            raise ValidationError("Expression clip needs positive finite duration and keyframes")
+        previous = -1.0
+        for timestamp, expression in self.keyframes:
+            if not math.isfinite(timestamp) or timestamp < previous or not 0 <= timestamp <= self.duration:
+                raise ValidationError("Expression keyframes must be sorted and inside clip duration")
+            expression.validate()
+            previous = timestamp
+
+    def sample(self, timestamp: float) -> FaceExpression:
+        self.validate()
+        t = min(max(float(timestamp), 0.0), self.duration)
+        if t <= self.keyframes[0][0]:
+            return self.keyframes[0][1]
+        for (ta, ea), (tb, eb) in zip(self.keyframes, self.keyframes[1:]):
+            if ta <= t <= tb:
+                amount = 0.0 if tb == ta else (t - ta) / (tb - ta)
+                amount = amount * amount * (3 - 2 * amount)
+                emotion = ea.emotion if amount < 0.5 else eb.emotion
+                return FaceExpression(
+                    emotion=emotion,
+                    gaze_x=ea.gaze_x + (eb.gaze_x - ea.gaze_x) * amount,
+                    gaze_y=ea.gaze_y + (eb.gaze_y - ea.gaze_y) * amount,
+                    mouth_open=ea.mouth_open + (eb.mouth_open - ea.mouth_open) * amount,
+                )
+        return self.keyframes[-1][1]
+
+
+@dataclass(frozen=True)
 class SceneActor:
     actor_id: str
     pose: Pose
