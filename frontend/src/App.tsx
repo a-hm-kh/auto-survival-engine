@@ -474,6 +474,8 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
   const [busy, setBusy] = useState(false);
   const [deepBusy, setDeepBusy] = useState<string | null>(null);
   const [deepDive, setDeepDive] = useState<any>(null);
+  const [subNiche, setSubNiche] = useState<any>(null);
+  const [subNicheBusy, setSubNicheBusy] = useState<string | null>(null);
   const [trends, setTrends] = useState<IndependentTrend | null>(null);
   const [trendBusy, setTrendBusy] = useState(false);
 
@@ -491,6 +493,10 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
       if (!deepDive) {
         const latestDeepDive = data.items.find((item) => item.result.scan_type === "deep-dive");
         if (latestDeepDive) setDeepDive({ ...latestDeepDive.result, id: latestDeepDive.id, created_at: latestDeepDive.created_at });
+      }
+      if (!subNiche) {
+        const latestSubNiche = data.items.find((item) => item.result.scan_type === "sub-niche");
+        if (latestSubNiche) setSubNiche({ ...latestSubNiche.result, id: latestSubNiche.id, created_at: latestSubNiche.created_at });
       }
     } catch { onNotice("Could not load niche research history."); }
   };
@@ -534,6 +540,19 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
     finally { setDeepBusy(null); }
   };
 
+  const runSubNiche = async (nicheId: string, phrase: string) => {
+    setSubNicheBusy(phrase);
+    try {
+      const params = new URLSearchParams({ phrase, max_results: "10" });
+      const response = await fetch("http://127.0.0.1:8765/api/intelligence/niches/" + nicheId + "/sub-niche?" + params.toString(), { method: "POST" });
+      const data = await response.json() as any;
+      if (!response.ok) throw new Error(data.detail || "Sub-niche research failed");
+      setSubNiche(data);
+      await loadHistory();
+      onNotice("Sub-niche test saved: " + data.unique_video_count + " unique videos across " + data.query_count + " query variants. Treat as exploratory evidence.");
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Sub-niche research failed."); }
+    finally { setSubNicheBusy(null); }
+  };
   const fmt = (value: number | null | undefined) => value === null || value === undefined ? "—" : value.toLocaleString(undefined, { maximumFractionDigits: 1 });
   return <section className="studio-panel competitor-workspace">
     <div className="studio-panel-heading"><div><h2>Niche intelligence</h2><p>Explore global English-language opportunities for Shorts and long-form video.</p></div><span className="system-badge"><span /> {apiConnected ? "LOCAL API READY" : "API OFFLINE"}</span></div>
@@ -580,11 +599,19 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
         <p className="studio-muted">Median {fmt(deepDive.format_sample_summary?.all_sample?.median_views_per_day)} views/day · P75 {fmt(deepDive.format_sample_summary?.all_sample?.p75_views_per_day)} · P90 {fmt(deepDive.format_sample_summary?.all_sample?.p90_views_per_day)} · {deepDive.format_sample_summary?.all_sample?.distinct_channels ?? 0} distinct channels.</p>
         <strong>Potential sub-niche signals</strong>
         <p className="studio-muted">Terms repeated across multiple sampled videos, ranked by sample coverage. These are discovery leads, not validated niches or search-volume estimates.</p>
-        <div className="competitor-keywords">{(deepDive.topic_clusters || []).slice(0, 15).map((cluster: any) => <span key={cluster.term}>{cluster.term} <b>{cluster.video_count} videos · {cluster.distinct_channels} channels</b><small> · {cluster.median_views_per_day == null ? "n/a" : fmt(cluster.median_views_per_day) + " views/day median"}</small></span>)}</div>
+        <div className="competitor-keywords">{(deepDive.topic_clusters || []).slice(0, 15).map((cluster: any) => <span key={cluster.term}>{cluster.term} <b>{cluster.pattern_type === "phrase" ? "phrase" : "term"} · {cluster.video_count} videos · {cluster.distinct_channels} channels</b><small> · {cluster.median_views_per_day == null ? "n/a" : fmt(cluster.median_views_per_day) + " views/day median"}</small><button className="studio-voice" disabled={subNicheBusy !== null || deepBusy !== null} onClick={() => void runSubNiche(deepDive.niche_id, cluster.term)}>{subNicheBusy === cluster.term ? "Testing..." : "Test this sub-niche"}</button></span>)}</div>
         <strong>Frequent sampled title terms</strong>
         <p>{(deepDive.topic_signals || []).slice(0, 20).map((term: any) => term.term + " (" + term.occurrences + ")").join(" · ") || "No recurring terms found."}</p>
         <div className="competitor-video-list">{(deepDive.videos || []).slice(0, 15).map((video: any) => <div className="competitor-video-main" key={video.video_id}><a href={video.url} target="_blank" rel="noreferrer">{video.title}</a><span>{video.channel_title} · {fmt(video.views)} views · {fmt(video.views_per_day)} views/day · matched {video.matched_queries?.length || 0} queries</span></div>)}</div>
         <p className="studio-muted">{deepDive.methodology?.status}. Query overlap and title frequency are exploratory signals, not measured keyword volume.</p>
+      </div>}
+      {subNiche && <div className="studio-editorial-card">
+        <strong>Sub-niche validation test: {subNiche.sub_niche_phrase}</strong>
+        <p className="studio-muted">{subNiche.unique_video_count} unique videos across {subNiche.query_count} query variants · {subNiche.evidence?.confidence} evidence confidence · {fmt(subNiche.evidence?.provisional_score)} provisional signal / 100.</p>
+        <p className="studio-muted">{subNiche.methodology?.quota_warning}</p>
+        <p className="studio-muted">This is still a view-ranked, query-dependent sample—not keyword volume, total audience size, or proof of monetization.</p>
+        <div className="competitor-summary-grid"><article className="studio-editorial-card"><small>Distinct channels</small><h3>{subNiche.evidence?.sample_quality?.distinct_channels ?? 0}</h3></article><article className="studio-editorial-card"><small>Median views/day</small><h3>{fmt(subNiche.evidence?.components?.median_public_views_per_day)}</h3></article><article className="studio-editorial-card"><small>Unique sample</small><h3>{subNiche.unique_video_count}</h3></article></div>
+        <div className="competitor-video-list">{(subNiche.videos || []).slice(0, 12).map((video: any) => <div className="competitor-video-main" key={video.video_id}><a href={video.url} target="_blank" rel="noreferrer">{video.title}</a><span>{video.channel_title} · {fmt(video.views)} views · {fmt(video.views_per_day)} views/day · {video.matched_queries?.length || 0}/5 query variants</span></div>)}</div>
       </div>}
         <div className="studio-editorial-card"><strong>What this scan cannot decide yet</strong><ul>{scan.next_research_needed.map((item) => <li key={item}>{item}</li>)}</ul><p className="studio-muted">{scan.methodology.quota_warning} {scan.methodology.status}.</p></div>
       </>}
