@@ -102,8 +102,11 @@ def import_reach_csv(csv_text: str, report_id: str | None = None) -> dict[str, A
                 impressions = int(float(row["video_thumbnail_impressions"]))
                 ctr = float(row["video_thumbnail_impressions_ctr"])
                 datetime.strptime(date_value, "%Y-%m-%d")
-                if not video_id or len(video_id) > 20 or impressions < 0 or not 0 <= ctr <= 1:
+                if not video_id or len(video_id) > 20 or impressions < 0 or not 0 <= ctr <= 100:
                     raise ValueError
+                # Normalize percentage-form exports to a 0..1 ratio.
+                if ctr > 1:
+                    ctr /= 100.0
             except (TypeError, ValueError, KeyError):
                 ignored += 1
                 continue
