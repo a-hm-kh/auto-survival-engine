@@ -86,7 +86,7 @@ def _source_signature(paths: list[Path], narration: str, script_type: str) -> st
 
 
 def _scene_narration_groups(narration: str, count: int) -> list[str]:
-    sentences = [part.strip() for part in re.split(r"(?<=[.!?])\\s+", narration.strip()) if part.strip()]
+    sentences = [part.strip() for part in re.split(r"(?<=[.!?])\s+", narration.strip()) if part.strip()]
     if not sentences:
         raise EditorialVideoError("Narration is empty; cannot align scenes.")
     count = max(1, min(count, len(sentences)))
