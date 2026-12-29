@@ -37,6 +37,7 @@ class StudioUiTests(unittest.TestCase):
             "/api/youtube/auto-upload",
             "/api/youtube/learning/sync",
             "/api/youtube/learning/next-slot",
+            "/api/youtube/learning/analyze",
             "/api/youtube/videos",
         }
         self.assertTrue(expected.issubset(paths), expected - paths)
