@@ -268,6 +268,54 @@ def score_evidence(videos: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def apply_scan_consistency(candidates: list[dict[str, Any]], previous_scans: list[dict[str, Any]]) -> None:
+    """Attach cross-run consistency metadata using only earlier first-pass scans."""
+    history: dict[str, list[float]] = {}
+    for scan in previous_scans:
+        result = scan.get("result", {})
+        if result.get("scan_type") not in (None, "first-pass"):
+            continue
+        for prior in result.get("candidates", []):
+            assessment = prior.get("opportunity_assessment", {})
+            score = assessment.get("exploratory_score")
+            if score is not None:
+                history.setdefault(str(prior.get("id")), []).append(float(score))
+
+    for candidate in candidates:
+        current = candidate.get("opportunity_assessment", {}).get("exploratory_score")
+        previous = history.get(str(candidate.get("id")), [])[:5]
+        observations = ([float(current)] if current is not None else []) + previous
+        if observations:
+            median_score = round(_median(observations), 1)
+            spread = round(max(observations) - min(observations), 1)
+        else:
+            median_score = None
+            spread = None
+        enough_repeats = len(observations) >= 3
+        ranking_score = None
+        if current is not None:
+            if enough_repeats:
+                ranking_score = round(
+                    max(0.0, min(100.0, float(current) * 0.7 + median_score * 0.3 - min(20.0, spread * 0.2))),
+                    1,
+                )
+            else:
+                ranking_score = round(float(current), 1)
+        candidate["scan_consistency"] = {
+            "observations": len(observations),
+            "previous_scans_used": len(previous),
+            "median_exploratory_score": median_score,
+            "score_range": spread,
+            "repeatability": (
+                "repeatable-in-observed-scans" if enough_repeats and spread <= 15
+                else "variable-across-observed-scans" if enough_repeats
+                else "insufficient-repeat-scans"
+            ),
+            "ranking_score": ranking_score,
+            "warning": "Repeated scans reuse the same broad query strategy and are not independent samples; consistency is a robustness check, not statistical validation.",
+        }
+
+
 def discover_niches(max_results: int = 5) -> dict[str, Any]:
     if not 5 <= max_results <= 25:
         raise ValueError("max_results must be between 5 and 25.")
@@ -332,9 +380,11 @@ def discover_niches(max_results: int = 5) -> dict[str, Any]:
             "opportunity_assessment": opportunity_assessment(videos, evidence, commercial_intent_signals(videos), production_feasibility_signals(videos)),
         })
 
+    previous_scans = database.fetch_niche_scans(limit=20)
+    apply_scan_consistency(candidates, previous_scans)
     candidates.sort(
-        key=lambda item: item["evidence"]["provisional_score"]
-        if item["evidence"]["provisional_score"] is not None else -1,
+        key=lambda item: item.get("scan_consistency", {}).get("ranking_score")
+        if item.get("scan_consistency", {}).get("ranking_score") is not None else -1,
         reverse=True,
     )
     result = {
