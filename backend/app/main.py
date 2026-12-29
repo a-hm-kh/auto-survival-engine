@@ -190,6 +190,7 @@ class RenderRequest(BaseModel):
     publish_description: str = Field(default="", max_length=5000)
     publish_tags: list[str] = Field(default_factory=list, max_length=30)
     timezone: str = Field(default="UTC", max_length=80)
+    fallback_scheduled_at: str | None = None
 
 def _project_path(project_id:str)->Path:
     if not re.fullmatch(r"[a-f0-9]{32}",project_id):
@@ -427,10 +428,15 @@ def render_project(project_id:str,payload:RenderRequest):
             settings = youtube_channel.oauth_status()
             if not settings.get("auto_upload_after_render") or not settings.get("auto_publish_enabled"):
                 raise RuntimeError("Enable both automatic upload and scheduled publishing in Channel & Publishing.")
-            slot = youtube_channel.suggest_next_publish_time(payload.timezone)
+            try:
+                scheduled_at = youtube_channel.suggest_next_publish_time(payload.timezone)["scheduled_at"]
+            except RuntimeError:
+                if not payload.fallback_scheduled_at:
+                    raise
+                scheduled_at = payload.fallback_scheduled_at
             publication = youtube_channel.upload_scheduled_video(
                 project / "final.mp4", data["title"], payload.publish_description,
-                payload.publish_tags, slot["scheduled_at"])
+                payload.publish_tags, scheduled_at)
         except Exception as exc:
             auto_upload_error = str(exc)
     return {**result,"video_url":f"/workspace/{project_id}/final.mp4",
