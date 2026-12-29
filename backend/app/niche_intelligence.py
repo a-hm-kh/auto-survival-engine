@@ -415,6 +415,66 @@ def _build_topic_clusters(videos: list[dict[str, Any]], title_terms: Counter) ->
     return topic_clusters[:20]
 
 
+
+def competitor_and_gap_signals(videos: list[dict[str, Any]], topic_clusters: list[dict[str, Any]]) -> dict[str, Any]:
+    """Summarize observed competitors and cautiously flag under-covered sample topics."""
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for video in videos:
+        channel_id = video.get("channel_id")
+        if channel_id:
+            grouped.setdefault(str(channel_id), []).append(video)
+
+    competitors = []
+    for channel_id, sample in grouped.items():
+        daily = [float(item["views_per_day"]) for item in sample if item.get("views_per_day") is not None]
+        competitors.append({
+            "channel_id": channel_id,
+            "channel_title": next((item.get("channel_title") for item in sample if item.get("channel_title")), channel_id),
+            "sampled_video_count": len(sample),
+            "median_views_per_day": round(_median(daily), 1) if daily else None,
+            "top_sampled_video": max(sample, key=lambda item: item.get("views", 0)).get("title", ""),
+        })
+    competitors.sort(key=lambda item: (item["median_views_per_day"] or 0, item["sampled_video_count"]), reverse=True)
+
+    all_daily = [float(item["views_per_day"]) for item in videos if item.get("views_per_day") is not None]
+    baseline = _median(all_daily) if all_daily else None
+    channel_count = len(grouped)
+    max_coverage = max(2, math.ceil(channel_count * 0.25)) if channel_count else 0
+    opportunities = []
+    for cluster in topic_clusters:
+        topic_channels = int(cluster.get("distinct_channels") or 0)
+        topic_daily = cluster.get("median_views_per_day")
+        if (
+            cluster.get("video_count", 0) >= 2
+            and topic_channels >= 2
+            and topic_channels <= max_coverage
+            and baseline is not None
+            and topic_daily is not None
+            and float(topic_daily) > baseline
+        ):
+            opportunities.append({
+                "term": cluster["term"],
+                "pattern_type": cluster.get("pattern_type", "term"),
+                "sampled_videos": cluster["video_count"],
+                "observed_channels": topic_channels,
+                "median_views_per_day": topic_daily,
+                "sample_median_views_per_day": round(baseline, 1),
+                "signal": "above-sample-median-with-limited-channel-coverage",
+            })
+    opportunities.sort(key=lambda item: (item["median_views_per_day"], -item["observed_channels"]), reverse=True)
+    return {
+        "competitors": competitors[:20],
+        "competitor_channel_count": channel_count,
+        "sample_median_views_per_day": round(baseline, 1) if baseline is not None else None,
+        "observed_content_opportunities": opportunities[:10],
+        "warning": (
+            "Competitor rankings and topic opportunities describe only this view-ranked, query-dependent sample. "
+            "Limited channel coverage is not proof of an unmet market need; validate each lead with more queries, "
+            "fresh samples, audience comments, and production tests before choosing a topic."
+        ),
+    }
+
+
 DEEP_DIVE_QUERIES: dict[str, list[str]] = {
     "ai-tools": [
         "AI automation workflows for small business",
@@ -652,6 +712,7 @@ def deep_dive_niche(niche_id: str, max_results: int = 10) -> dict[str, Any]:
             "guide", "video", "shorts", "explained", "tutorial",
         })
     topic_clusters = _build_topic_clusters(videos, title_terms)
+    competitor_analysis = competitor_and_gap_signals(videos, topic_clusters)
     result = {
         "scan_type": "deep-dive",
         "niche_id": niche_id,
@@ -669,6 +730,7 @@ def deep_dive_niche(niche_id: str, max_results: int = 10) -> dict[str, Any]:
         "query_results": query_results,
         "topic_signals": [{"term": term, "occurrences": count} for term, count in title_terms.most_common(20)],
         "topic_clusters": topic_clusters,
+        "competitor_analysis": competitor_analysis,
         "methodology": {
             "version": "deep-dive-1",
             "source": "YouTube Data API public search and video statistics",
