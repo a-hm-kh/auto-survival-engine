@@ -39,14 +39,15 @@ The former fixed "100 Days" story format is not part of the approved channel str
 - [Character and motion foundation](docs/STICKMAN_FOUNDATION.md)
 - [Scene and timeline engine](docs/SCENE_TIMELINE.md)
 - [Illustrated asset library and SVG export](docs/ASSET_LIBRARY_EXPORT.md)
+- [Character expressions and performance](docs/CHARACTER_EXPRESSIONS.md)
 
 ## Current status
 
-**Implemented:** dependency-free Python Stickman foundation with named-joint poses, validation, deterministic interpolation, reusable idle/point/wave/walk clips, and SVG rendering. The scene timeline supports multiple independently timed actors, looping clips, primitive props, camera position/zoom keyframes, and timestamp-based SVG frame sampling. A reusable original vector asset catalogue includes cars, houses, phones, money, trees, and buildings. A standard-library exporter writes numbered SVG frame sequences with JSON manifests.
+**Implemented:** dependency-free Python Stickman foundation with named-joint poses, validation, deterministic interpolation, reusable idle/point/wave/walk clips, and SVG rendering. The scene timeline supports multiple independently timed actors, looping clips, primitive props, camera position/zoom keyframes, and timestamp-based SVG frame sampling. A reusable original vector asset catalogue includes cars, houses, phones, money, trees, and buildings. A standard-library exporter writes numbered SVG frame sequences with JSON manifests. Characters now support procedural neutral, happy, sad, angry, surprised, and fearful faces, gaze offsets, and adjustable mouth opening for dialogue-ready visual states.
 
 **Automated tests:** standard-library unittest suites cover the character core, timeline, asset catalogue, and SVG sequence exporter. GitHub Actions is configured to run the complete test suite on pushes and pull requests; check the Actions run for the current result.
 
-**Not yet implemented:** full inverse kinematics, character facial expressions, scene transitions, per-layer parallax, audio/subtitle timeline, preview playback, FFmpeg video encoding, desktop integration, YouTube connection, analytics ingestion, and publishing. Do not treat UI controls or planned integrations as implemented unless their backend behaviour and tests exist.
+**Not yet implemented:** full inverse kinematics, animated prop interaction and hand attachment, expression keyframe interpolation and automatic speech-to-mouth synchronization, scene transitions, per-layer parallax, audio/subtitle timeline, preview playback, FFmpeg video encoding, desktop integration, YouTube connection, analytics ingestion, and publishing. Do not treat UI controls or planned integrations as implemented unless their backend behaviour and tests exist.
 
 ## Run tests and demos
 
