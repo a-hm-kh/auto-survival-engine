@@ -204,7 +204,15 @@ The Media Library scans the application's local project-media directory and inde
 
 - `POST /api/intelligence/niches/discover?max_results=5` runs the first-pass scan across ten broad English-language niche hypotheses. It requires the read-only YouTube connection.
 - `GET /api/intelligence/niches/history?limit=10` returns saved scans.
+- `POST /api/intelligence/niches/{niche_id}/deep-dive?max_results=10` runs five distinct English query variants for one candidate, deduplicates videos, records query overlap, and extracts recurring title terms. Valid IDs are the ten candidate IDs in the first-pass response.
+- A deep dive makes five YouTube `search.list` requests (typically 500 quota units), plus video-stat enrichment. Run it selectively for promising candidates rather than for all ten by default.
+- Deep-dive title terms are descriptive sample observations, not keyword-volume measurements. Query overlap is not proof of demand.
 - The initial scan uses up to ten YouTube `search.list` requests (typically 1,000 quota units), plus video-stat enrichment. Avoid repeated scans without a reason.
 - Scores are provisional discovery signals only. Search results are view-ranked and not a representative market sample. Growth, seasonality, monetization, production workload, and audience retention are not validated by this stage.
 
 The old 100-day story generator remains in the repository temporarily for migration safety and existing test coverage, but its creation and generation flow is removed from the active desktop navigation. The new production workspace is intentionally gated until a niche has been researched and approved. Legacy story endpoints are not the current product workflow and will be removed or migrated in a later cleanup after dependent data paths are audited.
+
+
+## Second-stage niche deep dives
+
+The Niche Intelligence workspace can run a five-query deep dive for an individual candidate. Results are deduplicated by video ID while preserving which query variants surfaced each video. The report includes sampled title-term frequency and public performance observations. It remains exploratory and does not replace independent trend/seasonality research, monetization validation, audience interviews, or production-cost testing.
