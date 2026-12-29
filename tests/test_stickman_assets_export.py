@@ -23,6 +23,15 @@ class AssetLibraryTests(unittest.TestCase):
         self.assertTrue(all(p.start == 1 and p.end == 3 for p in props))
         self.assertAlmostEqual(props[0].x, 16)
 
+    def test_house_roof_supports_negative_line_offset(self):
+        props = instantiate_asset("house", "home", 0, 0)
+        roof_lines = [prop for prop in props if prop.kind == "line"]
+        self.assertTrue(any(prop.height < 0 for prop in roof_lines))
+        timeline = Timeline(320, 180, 2, [
+            ActorTrack("actor", motion_library()["idle"], duration=2)
+        ], props=props)
+        timeline.validate()
+
     def test_rejects_unknown_asset_and_invalid_scale(self):
         with self.assertRaises(ValidationError):
             instantiate_asset("spaceship", "x", 0, 0)
