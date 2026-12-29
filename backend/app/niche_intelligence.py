@@ -101,16 +101,16 @@ def _format_sample_summary(videos: list[dict[str, Any]]) -> dict[str, Any]:
 def commercial_intent_signals(videos: list[dict[str, Any]]) -> dict[str, Any]:
     """Count observable commercial language without estimating revenue or buyer intent."""
     disclosure_patterns = {
-        "sponsorship": r"\\b(sponsor|sponsored|paid partnership)\\b",
-        "affiliate": r"\\b(affiliate|commission)\\b",
-        "discount_code": r"\\b(discount code|coupon|promo code|use code)\\b",
-        "advertisement": r"(#ad\\b|\\bpaid promotion\\b|\\badvertisement\\b)",
+        "sponsorship": r"\b(sponsor|sponsored|paid partnership)\b",
+        "affiliate": r"\b(affiliate|commission)\b",
+        "discount_code": r"\b(discount code|coupon|promo code|use code)\b",
+        "advertisement": r"(#ad\b|\bpaid promotion\b|\badvertisement\b)",
     }
     offer_patterns = {
-        "pricing_or_cost": r"\\b(price|pricing|cost|cheap|budget)\\b",
-        "review_or_comparison": r"\\b(review|reviews|comparison|versus|\\bvs\\b)\\b",
-        "product_or_service": r"\\b(product|service|software|tool|app|course|template|subscription)\\b",
-        "purchase_action": r"\\b(buy|purchase|order|download|sign up|subscribe)\\b",
+        "pricing_or_cost": r"\b(price|pricing|cost|cheap|budget)\b",
+        "review_or_comparison": r"\b(review|reviews|comparison|versus|\bvs\b)\b",
+        "product_or_service": r"\b(product|service|software|tool|app|course|template|subscription)\b",
+        "purchase_action": r"\b(buy|purchase|order|download|sign up|subscribe)\b",
     }
     disclosure_counts = {key: 0 for key in disclosure_patterns}
     offer_counts = {key: 0 for key in offer_patterns}
@@ -583,6 +583,7 @@ def deep_dive_niche(niche_id: str, max_results: int = 10) -> dict[str, Any]:
             videos.append({
                 **base,
                 "title": item.get("snippet", {}).get("title", base.get("title", "")),
+                "description": (item.get("snippet", {}).get("description", "") or "")[:4000],
                 "published_at": published,
                 "views": views,
                 "views_per_day": round(views / age_days, 1) if age_days else None,
