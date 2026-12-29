@@ -1,6 +1,6 @@
 """Local-first production MVP API and browser workspace."""
 from __future__ import annotations
-import html, json, re, shutil, uuid
+import html, json, re, shutil, uuid, threading
 from pathlib import Path
 from typing import Literal
 import edge_tts
@@ -18,6 +18,23 @@ WORKSPACE=ROOT/"workspace"
 STATIC=Path(__file__).resolve().parent/"static"
 WORKSPACE.mkdir(parents=True,exist_ok=True)
 app=FastAPI(title="Auto Survival Engine",version="0.1.0")
+
+_learning_stop = threading.Event()
+_learning_thread: threading.Thread | None = None
+
+@app.on_event("startup")
+def start_channel_learning_worker():
+    global _learning_thread
+    _learning_stop.clear()
+    _learning_thread = threading.Thread(
+        target=youtube_channel.learning_worker, args=(_learning_stop,),
+        name="youtube-channel-learning", daemon=True)
+    _learning_thread.start()
+
+@app.on_event("shutdown")
+def stop_channel_learning_worker():
+    _learning_stop.set()
+
 app.mount("/workspace",StaticFiles(directory=WORKSPACE),name="workspace")
 @app.middleware("http")
 async def restrict_local_browser_origins(request, call_next):
