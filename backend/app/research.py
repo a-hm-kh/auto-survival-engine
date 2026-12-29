@@ -108,8 +108,8 @@ def competitor_analysis(query: str, max_videos: int = 25) -> dict[str, Any]:
             + json.dumps({"channels": ranked[:15], "videos": ranked_videos[:20]}, ensure_ascii=False)
         )
         insights = gemini_text(prompt)
-    except RuntimeError:
-        pass
+    except Exception as exc:
+        insights = f"AI breakdown unavailable: {exc}"
     return {"query": query, "sample_size": len(videos), "videos": ranked_videos,
             "channels": ranked, "insights": insights,
             "limitations": "Search sample only; not full-channel analytics, retention, revenue or demographics."}
@@ -144,8 +144,8 @@ def topic_demand(query: str, max_videos: int = 25) -> dict[str, Any]:
             "that the sample proves demand. Separate direct evidence from hypotheses.\n\n"
             + json.dumps({"niche": query, "sample": ranked_videos[:20]}, ensure_ascii=False)
         )
-    except RuntimeError:
-        pass
+    except Exception as exc:
+        ideas = f"Topic suggestions unavailable: {exc}"
     return {"query": query, "window_days": 90, "sample_size": len(videos),
             "total_views": sum(views), "median_views": median,
             "videos": ranked_videos, "topic_opportunities": ideas,
