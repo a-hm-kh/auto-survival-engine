@@ -115,7 +115,7 @@ def competitor_analysis(query: str, max_videos: int = 25) -> dict[str, Any]:
             "limitations": "Search sample only; not full-channel analytics, retention, revenue or demographics."}
 
 
-def topic_demand(query: str, max_videos: int = 25) -> dict[str, Any]:
+def topic_demand(query: str, max_videos: int = 25, include_ideas: bool = True) -> dict[str, Any]:
     published_after = (datetime.now(timezone.utc) - timedelta(days=90)).isoformat().replace("+00:00", "Z")
     found = _youtube_get("search", {"part": "snippet", "q": query, "type": "video",
         "order": "viewCount", "publishedAfter": published_after, "maxResults": max_videos})
@@ -135,7 +135,8 @@ def topic_demand(query: str, max_videos: int = 25) -> dict[str, Any]:
               (views[len(views)//2 - 1] + views[len(views)//2]) // 2) if views else 0
     ranked_videos = sorted(videos, key=lambda x: x["views"], reverse=True)
     ideas = "Connect Google Gemini to turn the observed demand sample into topic opportunities."
-    try:
+    if include_ideas:
+      try:
         ideas = gemini_text(
             "You are a YouTube niche analyst. Based ONLY on this sample of videos published in the "
             "last 90 days, propose 10 original English video topics for a hybrid educational storytelling "
@@ -144,7 +145,7 @@ def topic_demand(query: str, max_videos: int = 25) -> dict[str, Any]:
             "that the sample proves demand. Separate direct evidence from hypotheses.\n\n"
             + json.dumps({"niche": query, "sample": ranked_videos[:20]}, ensure_ascii=False)
         )
-    except Exception as exc:
+      except Exception as exc:
         ideas = f"Topic suggestions unavailable: {exc}"
     return {"query": query, "window_days": 90, "sample_size": len(videos),
             "total_views": sum(views), "median_views": median,
