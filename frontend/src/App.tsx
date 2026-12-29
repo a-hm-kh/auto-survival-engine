@@ -75,6 +75,12 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
   const [shortVideoUrl, setShortVideoUrl] = useState("");
   const [longVideoUrl, setLongVideoUrl] = useState("");
   const [allDaysApproved, setAllDaysApproved] = useState(false);
+  const [pilotNiche, setPilotNiche] = useState("");
+  const [pilotAngle, setPilotAngle] = useState("");
+  const [pilotAudience, setPilotAudience] = useState("Global English-speaking beginners");
+  const [pilotFormat, setPilotFormat] = useState<"short" | "long">("short");
+  const [pilotSources, setPilotSources] = useState("[]");
+  const [pilotDraft, setPilotDraft] = useState<{title:string;narration:string;word_count:number;visual_beats:string[];status:string;warnings:string[]} | null>(null);
 
   const loadProjects = async () => {
     const response = await fetch("http://127.0.0.1:8765/api/projects");
@@ -365,6 +371,23 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
         ? "Final batch Short assembly queued. It uses the editorial voiceover and one representative image from each day."
         : "Full-film assembly queued. It uses the long narration and a chronological image from each of the 100 days.");
     } catch (error) { onNotice(error instanceof Error ? error.message : "Could not queue final video assembly."); }
+    finally { setBusy(false); }
+  };
+
+  const queuePilotScript = async () => {
+    if (!projectId) return;
+    setBusy(true);
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/editorial/pilot-script", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ project_id: projectId, niche: pilotNiche, angle: pilotAngle,
+          audience: pilotAudience, content_format: pilotFormat, sources: JSON.parse(pilotSources), evidence: {} })
+      });
+      const data = await response.json() as { detail?: string; job?: {id:string;status:string;progress:number;error_message:string|null} };
+      if (!response.ok) throw new Error(data.detail || "Could not queue pilot script");
+      if (data.job) { setActiveJobId(data.job.id); setJobState({status:data.job.status,progress:data.job.progress,error_message:data.job.error_message}); }
+      onNotice("Niche pilot script queued. It will be saved as a draft and still requires human review.");
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Could not queue pilot script. Check source JSON."); }
     finally { setBusy(false); }
   };
 
