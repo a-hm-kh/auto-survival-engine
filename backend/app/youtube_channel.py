@@ -68,7 +68,7 @@ def save_oauth_client(client_id: str, client_secret: str) -> None:
     previous_id = keyring.get_password(SERVICE, "client_id")
     previous_secret = keyring.get_password(SERVICE, "client_secret")
     if previous_id and (previous_id != client_id or previous_secret != client_secret):
-        for name in ("oauth_token", "auto_publish", "auto_upload_after_render"):
+        for name in ("oauth_token", "auto_publish", "auto_upload_after_render", "posting_recommendations", "learning_timezone"):
             try:
                 keyring.delete_password(SERVICE, name)
             except keyring.errors.PasswordDeleteError:
