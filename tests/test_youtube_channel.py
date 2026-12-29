@@ -87,13 +87,7 @@ class YouTubeChannelTests(unittest.TestCase):
         }]}
         download = Mock()
         download.content = csv_data
-        with patch.object(youtube_channel, "_authorized_request",
-                          side_effect=[jobs, created, reports, download]) as request, \\
-             patch("engine.production.thumbnail_learning.has_imported_report",
-                   return_value=False), \\
-             patch("engine.production.thumbnail_learning.import_reach_csv",
-                   return_value={"imported_rows": 1, "ignored_rows": 0,
-                                 "already_imported": False, "report_id": "reach-report-1"}):
+        with patch.object(youtube_channel, "_authorized_request", side_effect=[jobs, created, reports, download]) as request, patch("engine.production.thumbnail_learning.has_imported_report", return_value=False), patch("engine.production.thumbnail_learning.import_reach_csv", return_value={"imported_rows": 1, "ignored_rows": 0, "already_imported": False, "report_id": "reach-report-1"}):
             result = youtube_channel.sync_thumbnail_reach_reports()
         self.assertTrue(result["job_created"])
         self.assertEqual(result["job_id"], "reach-job-1")
