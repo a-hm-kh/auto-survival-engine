@@ -389,6 +389,96 @@ DEEP_DIVE_QUERIES: dict[str, list[str]] = {
 }
 
 
+
+def research_subniche(niche_id: str, phrase: str, max_results: int = 10) -> dict[str, Any]:
+    """Test one observed title phrase with independent query formulations."""
+    if not 5 <= max_results <= 25:
+        raise ValueError("max_results must be between 5 and 25.")
+    candidate = next((item for item in CANDIDATES if item["id"] == niche_id), None)
+    if candidate is None:
+        raise ValueError("Unknown niche id.")
+    clean_phrase = " ".join(phrase.strip().split())
+    if not 3 <= len(clean_phrase) <= 60 or len(clean_phrase.split()) > 8:
+        raise ValueError("phrase must contain 3–60 characters and no more than 8 words.")
+    credentials = youtube_integration._credentials()
+    if credentials is None:
+        raise RuntimeError("Connect your YouTube account in Settings before running niche research.")
+
+    queries = [
+        clean_phrase,
+        f"{clean_phrase} tutorial",
+        f"{clean_phrase} for beginners",
+        f"{clean_phrase} mistakes and tips",
+        f"{clean_phrase} comparison and review",
+    ]
+    youtube = build("youtube", "v3", credentials=credentials, cache_discovery=False)
+    discovered: dict[str, dict[str, Any]] = {}
+    query_results: list[dict[str, Any]] = []
+    for query in queries:
+        response = youtube.search().list(
+            part="snippet", q=query, type="video", order="viewCount", maxResults=max_results,
+        ).execute()
+        ids: list[str] = []
+        for item in response.get("items", []):
+            video_id = item.get("id", {}).get("videoId")
+            if not video_id:
+                continue
+            ids.append(video_id)
+            snippet = item.get("snippet", {})
+            discovered.setdefault(video_id, {
+                "video_id": video_id, "title": snippet.get("title", ""),
+                "channel_id": snippet.get("channelId", ""),
+                "channel_title": snippet.get("channelTitle", ""),
+                "published_at": snippet.get("publishedAt", ""), "matched_queries": [],
+            })
+            if query not in discovered[video_id]["matched_queries"]:
+                discovered[video_id]["matched_queries"].append(query)
+        query_results.append({"query": query, "returned_video_ids": ids})
+
+    videos: list[dict[str, Any]] = []
+    all_ids = list(discovered)
+    for offset in range(0, len(all_ids), 50):
+        response = youtube.videos().list(
+            part="snippet,statistics,contentDetails", id=",".join(all_ids[offset:offset + 50]),
+        ).execute()
+        for item in response.get("items", []):
+            base = discovered.get(item["id"], {})
+            stats = item.get("statistics", {})
+            published = item.get("snippet", {}).get("publishedAt", base.get("published_at", ""))
+            published_dt = _parse_published(published)
+            age_days = max(1, (datetime.now(timezone.utc) - published_dt).days) if published_dt else None
+            views = int(stats.get("viewCount", 0))
+            videos.append({
+                **base, "title": item.get("snippet", {}).get("title", base.get("title", "")),
+                "published_at": published, "views": views,
+                "views_per_day": round(views / age_days, 1) if age_days else None,
+                "duration_seconds": _parse_duration(item.get("contentDetails", {}).get("duration", "")),
+                "url": f"https://www.youtube.com/watch?v={item['id']}",
+            })
+
+    result = {
+        "scan_type": "sub-niche", "niche_id": niche_id, "niche_name": candidate["name"],
+        "sub_niche_phrase": clean_phrase, "market": "global", "language": "English",
+        "query_count": len(queries), "unique_video_count": len(videos),
+        "videos": sorted(videos, key=lambda video: video["views"], reverse=True),
+        "evidence": score_evidence(videos), "format_sample_summary": _format_sample_summary(videos),
+        "query_results": query_results,
+        "methodology": {
+            "version": "sub-niche-1", "source": "YouTube Data API public search and video statistics",
+            "quota_warning": "This sub-niche check makes five search.list requests (typically 500 quota units), plus video-stat enrichment.",
+            "limitations": [
+                "The phrase was selected from sampled video titles, not a measured keyword-volume dataset.",
+                "Search results are view-ranked and query-dependent, not a representative sample.",
+                "Query overlap is descriptive and is not proof of audience demand.",
+                "No competitor retention, CTR, revenue, RPM, or subscriber conversion is available.",
+            ],
+            "status": "exploratory sub-niche test; do not treat as a validated market or automatic niche recommendation",
+        },
+    }
+    run_id = save_niche_scan(result)
+    return {"id": run_id, "created_at": datetime.now(timezone.utc).isoformat(), **result}
+
+
 def deep_dive_niche(niche_id: str, max_results: int = 10) -> dict[str, Any]:
     """Run a query-diversified second-stage scan for one candidate niche."""
     if not 5 <= max_results <= 25:
