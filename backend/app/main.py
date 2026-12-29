@@ -24,12 +24,13 @@ from app import youtube_integration
 from app.competitor_research import research_competitors
 from app.analytics_learning import performance_report, build_learning_brief
 from app import publishing, media_library
+from app.niche_intelligence import discover_niches
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
     fetch_story_bible, fetch_story_days, initialize_database, retry_job, save_story_bible,
     save_story_day, set_setting, update_job_status, save_scene_plan, fetch_scene_plans,
-    fetch_research_runs,
+    fetch_research_runs, fetch_niche_scans,
 )
 
 
@@ -777,6 +778,26 @@ async def run_competitor_research(request: CompetitorResearchRequest) -> dict:
 async def list_competitor_research(limit: int = Query(default=10, ge=1, le=30)) -> dict:
     items = fetch_research_runs(limit)
     return {"items": items, "total": len(items)}
+
+@app.post("/api/intelligence/niches/discover", tags=["intelligence"])
+async def run_niche_discovery(max_results: int = Query(default=5, ge=5, le=25)) -> dict:
+    if get_setting("automation_paused", "false") == "true":
+        raise HTTPException(status_code=409, detail="Automation is paused; resume it before research.")
+    try:
+        return discover_niches(max_results=max_results)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Niche discovery failed: {exc}") from exc
+
+
+@app.get("/api/intelligence/niches/history", tags=["intelligence"])
+async def list_niche_discovery_runs(limit: int = Query(default=10, ge=1, le=20)) -> dict:
+    items = fetch_niche_scans(limit)
+    return {"items": items, "total": len(items)}
+
 
 @app.get("/api/publishing/drafts", tags=["publishing"])
 async def list_publishing_drafts(limit: int = Query(default=50, ge=1, le=200)) -> dict:
