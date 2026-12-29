@@ -9,26 +9,30 @@
 - Camera keyframes with deterministic smooth interpolation of position and zoom.
 - Single-frame SVG sampling at an arbitrary timestamp.
 - Validation for invalid dimensions, durations, duplicate IDs, unsupported prop types, invalid transforms, non-finite values, and out-of-range keyframes.
-- Unit tests for composition, visibility, camera interpolation, and invalid inputs.
+- A runnable multi-actor scene demo that exports three timestamped SVG frames.
+- Unit tests for composition, visibility, camera interpolation, empty timeline gaps, and invalid inputs.
 
 ## Run
 
 ```bash
 python -m unittest discover -s tests -v
+python -m engine.stickman.timeline_demo
 ```
+
+The demo writes three SVG frames under `stickman-timeline-demo/`.
 
 ## Current limitations
 
 - Actor tracks use pose clips; there is no inverse kinematics or automatic collision avoidance.
 - Props are primitive vector shapes, not a full illustrated asset catalogue.
 - Camera movement is a global transform; per-layer parallax and camera targets are not yet implemented.
-- Timeline output is a single SVG frame. Audio, subtitles, transitions, preview playback, and MP4 encoding are not included yet.
+- Timeline output is a single SVG frame at a time. Audio, subtitles, transitions, preview playback, and MP4 encoding are not included yet.
 - The SVG sampler is deterministic but not yet performance-profiled for high-volume frame rendering.
 
 ## Acceptance checks
 
-The tests cover two actors in one frame, prop visibility, camera interpolation, duplicate tracks, invalid prop types, and tracks extending beyond the timeline. Run the full suite, including the first foundation tests, before proceeding.
+The test suite covers two actors in one frame, prop visibility, camera interpolation, duplicate tracks, invalid prop types, out-of-range tracks, non-finite sample times, and gaps with no active actor. Run the full suite, including the first foundation tests, before proceeding.
 
 ## Next
 
-Add a small original prop library and a timeline preview/export adapter. Then profile sequential frame sampling before FFmpeg integration.
+Add an illustrated prop catalogue and timeline preview/export adapter. Then profile sequential frame sampling before FFmpeg integration.
