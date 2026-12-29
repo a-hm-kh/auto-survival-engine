@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app import database
 
@@ -30,9 +31,18 @@ def initialize_publishing() -> None:
             )
             """
         )
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(publishing_drafts)")}
+        if "scheduled_at" not in columns:
+            connection.execute("ALTER TABLE publishing_drafts ADD COLUMN scheduled_at TEXT")
+        if "schedule_timezone" not in columns:
+            connection.execute("ALTER TABLE publishing_drafts ADD COLUMN schedule_timezone TEXT")
         connection.execute(
             "CREATE INDEX IF NOT EXISTS idx_publishing_drafts_created "
             "ON publishing_drafts(created_at DESC)"
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_publishing_drafts_scheduled "
+            "ON publishing_drafts(scheduled_at)"
         )
 
 
@@ -89,7 +99,7 @@ def get_draft(draft_id: str) -> dict | None:
     with database.connect() as connection:
         row = connection.execute(
             """SELECT id, project_id, content_type, batch_number, title, description,
-            status, created_at, updated_at FROM publishing_drafts WHERE id=?""",
+            status, scheduled_at, schedule_timezone, created_at, updated_at FROM publishing_drafts WHERE id=?""",
             (draft_id,),
         ).fetchone()
     return dict(row) if row else None
@@ -99,7 +109,7 @@ def list_drafts(limit: int = 50) -> list[dict]:
     with database.connect() as connection:
         rows = connection.execute(
             """SELECT id, project_id, content_type, batch_number, title, description,
-            status, created_at, updated_at FROM publishing_drafts
+            status, scheduled_at, schedule_timezone, created_at, updated_at FROM publishing_drafts
             ORDER BY created_at DESC LIMIT ?""",
             (limit,),
         ).fetchall()
@@ -130,3 +140,64 @@ def draft_video_path(draft_id: str) -> Path | None:
     if root not in path.parents or path.suffix.lower() != ".mp4":
         raise ValueError("Stored video path is outside the project media directory")
     return path
+
+def schedule_draft(draft_id: str, scheduled_at: str, timezone_name: str) -> dict | None:
+    try:
+        zone = ZoneInfo(timezone_name)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        raise ValueError("A valid IANA timezone is required") from exc
+    try:
+        local_value = datetime.fromisoformat(scheduled_at)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("scheduled_at must be a valid ISO-8601 datetime") from exc
+    if local_value.tzinfo is None or local_value.utcoffset() is None:
+        raise ValueError("scheduled_at must include a UTC offset")
+    utc_value = local_value.astimezone(timezone.utc)
+    if utc_value <= datetime.now(timezone.utc):
+        raise ValueError("Scheduled time must be in the future")
+    if local_value.astimezone(zone).utcoffset() != local_value.utcoffset():
+        raise ValueError("The datetime offset does not match the selected timezone")
+    with database.connect() as connection:
+        row = connection.execute(
+            "SELECT status FROM publishing_drafts WHERE id=?", (draft_id,)
+        ).fetchone()
+        if row is None:
+            return None
+        if row["status"] == "rejected":
+            raise ValueError("Rejected drafts cannot be scheduled")
+        connection.execute(
+            """UPDATE publishing_drafts
+            SET scheduled_at=?, schedule_timezone=?, updated_at=CURRENT_TIMESTAMP
+            WHERE id=?""",
+            (utc_value.isoformat(), timezone_name, draft_id),
+        )
+    return get_draft(draft_id)
+
+
+def unschedule_draft(draft_id: str) -> dict | None:
+    with database.connect() as connection:
+        row = connection.execute(
+            "SELECT status FROM publishing_drafts WHERE id=?", (draft_id,)
+        ).fetchone()
+        if row is None:
+            return None
+        connection.execute(
+            """UPDATE publishing_drafts
+            SET scheduled_at=NULL, schedule_timezone=NULL, updated_at=CURRENT_TIMESTAMP
+            WHERE id=?""",
+            (draft_id,),
+        )
+    return get_draft(draft_id)
+
+
+def list_calendar_items(limit: int = 200) -> list[dict]:
+    with database.connect() as connection:
+        rows = connection.execute(
+            """SELECT id, project_id, content_type, batch_number, title, description,
+            status, scheduled_at, schedule_timezone, created_at, updated_at
+            FROM publishing_drafts
+            WHERE scheduled_at IS NOT NULL AND status != 'rejected'
+            ORDER BY scheduled_at ASC LIMIT ?""",
+            (limit,),
+        ).fetchall()
+    return [dict(row) for row in rows]
