@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter
 from datetime import datetime, timezone
 from typing import Any
@@ -189,6 +190,178 @@ def discover_niches(max_results: int = 5) -> dict[str, Any]:
             "Validate monetization assumptions using public advertiser/category evidence; do not invent RPM.",
             "Estimate production workload and repeatability for Shorts and long-form separately.",
         ],
+    }
+    run_id = save_niche_scan(result)
+    return {"id": run_id, "created_at": datetime.now(timezone.utc).isoformat(), **result}
+
+
+
+DEEP_DIVE_QUERIES: dict[str, list[str]] = {
+    "ai-tools": [
+        "AI automation workflows for small business",
+        "AI tools for creators video editing",
+        "AI productivity tools tutorials",
+        "AI agents practical use cases",
+        "free AI tools comparison tutorial",
+    ],
+    "personal-finance": [
+        "budgeting for beginners practical guide",
+        "saving money low income strategies",
+        "credit score explained education",
+        "personal finance mistakes explained",
+        "side income financial literacy",
+    ],
+    "home-diy": [
+        "DIY home repair beginner tutorial",
+        "home maintenance how to guide",
+        "small apartment DIY improvement",
+        "tool basics home repair",
+        "common household repairs explained",
+    ],
+    "history": [
+        "historical mysteries documentary",
+        "forgotten history explained",
+        "ancient history documentary",
+        "military history explained",
+        "historical events short documentary",
+    ],
+    "science": [
+        "science explained everyday phenomena",
+        "engineering technology explained",
+        "space science documentary",
+        "medical science explained education",
+        "physics experiments explained",
+    ],
+    "automotive": [
+        "car maintenance beginner guide",
+        "used car buying advice explained",
+        "car problems symptoms diagnosis",
+        "automotive technology explained",
+        "car ownership cost saving tips",
+    ],
+    "pets": [
+        "dog training beginner guide",
+        "cat behavior explained",
+        "pet health education",
+        "puppy training practical tips",
+        "common dog behavior problems",
+    ],
+    "outdoor": [
+        "camping skills beginner guide",
+        "wilderness navigation skills",
+        "outdoor gear reviews practical",
+        "hiking safety skills",
+        "bushcraft skills tutorial",
+    ],
+    "food": [
+        "budget meal prep tutorial",
+        "cheap healthy cooking recipes",
+        "beginner cooking techniques explained",
+        "food storage safety education",
+        "easy meals limited ingredients",
+    ],
+    "language": [
+        "English pronunciation lessons",
+        "English listening practice stories",
+        "English grammar explained simply",
+        "English vocabulary practical phrases",
+        "English speaking confidence practice",
+    ],
+}
+
+
+def deep_dive_niche(niche_id: str, max_results: int = 10) -> dict[str, Any]:
+    """Run a query-diversified second-stage scan for one candidate niche."""
+    if not 5 <= max_results <= 25:
+        raise ValueError("max_results must be between 5 and 25.")
+    candidate = next((item for item in CANDIDATES if item["id"] == niche_id), None)
+    if candidate is None:
+        raise ValueError("Unknown niche id.")
+    credentials = youtube_integration._credentials()
+    if credentials is None:
+        raise RuntimeError("Connect your YouTube account in Settings before running niche research.")
+
+    youtube = build("youtube", "v3", credentials=credentials, cache_discovery=False)
+    discovered: dict[str, dict[str, Any]] = {}
+    query_results: list[dict[str, Any]] = []
+    for query in DEEP_DIVE_QUERIES[niche_id]:
+        response = youtube.search().list(
+            part="snippet", q=query, type="video", order="viewCount", maxResults=max_results,
+        ).execute()
+        ids: list[str] = []
+        for item in response.get("items", []):
+            video_id = item.get("id", {}).get("videoId")
+            if not video_id:
+                continue
+            ids.append(video_id)
+            snippet = item.get("snippet", {})
+            discovered.setdefault(video_id, {
+                "video_id": video_id,
+                "title": snippet.get("title", ""),
+                "channel_id": snippet.get("channelId", ""),
+                "channel_title": snippet.get("channelTitle", ""),
+                "published_at": snippet.get("publishedAt", ""),
+                "matched_queries": [],
+            })
+            if query not in discovered[video_id]["matched_queries"]:
+                discovered[video_id]["matched_queries"].append(query)
+        query_results.append({"query": query, "returned_video_ids": ids})
+
+    videos: list[dict[str, Any]] = []
+    all_ids = list(discovered)
+    for offset in range(0, len(all_ids), 50):
+        response = youtube.videos().list(
+            part="snippet,statistics", id=",".join(all_ids[offset:offset + 50]),
+        ).execute()
+        for item in response.get("items", []):
+            base = discovered.get(item["id"], {})
+            stats = item.get("statistics", {})
+            published = item.get("snippet", {}).get("publishedAt", base.get("published_at", ""))
+            published_dt = _parse_published(published)
+            age_days = max(1, (datetime.now(timezone.utc) - published_dt).days) if published_dt else None
+            views = int(stats.get("viewCount", 0))
+            videos.append({
+                **base,
+                "title": item.get("snippet", {}).get("title", base.get("title", "")),
+                "published_at": published,
+                "views": views,
+                "views_per_day": round(views / age_days, 1) if age_days else None,
+                "url": f"https://www.youtube.com/watch?v={item['id']}",
+            })
+
+    title_terms = Counter()
+    for video in videos:
+        words = re.findall(r"[a-z0-9]{3,}", video.get("title", "").lower())
+        title_terms.update(word for word in words if word not in {
+            "the", "and", "for", "with", "how", "why", "what", "you", "your",
+            "this", "that", "from", "are", "was", "have", "has", "best", "top",
+            "guide", "video", "shorts", "explained", "tutorial",
+        })
+    result = {
+        "scan_type": "deep-dive",
+        "niche_id": niche_id,
+        "niche_name": candidate["name"],
+        "market": "global",
+        "language": "English",
+        "formats": ["shorts", "long-form"],
+        "query_count": len(DEEP_DIVE_QUERIES[niche_id]),
+        "unique_video_count": len(videos),
+        "videos": sorted(videos, key=lambda video: video["views"], reverse=True),
+        "evidence": score_evidence(videos),
+        "query_results": query_results,
+        "topic_signals": [{"term": term, "occurrences": count} for term, count in title_terms.most_common(20)],
+        "methodology": {
+            "version": "deep-dive-1",
+            "source": "YouTube Data API public search and video statistics",
+            "quota_warning": "This deep dive makes five search.list requests (typically 500 quota units), plus one or more video-stat enrichment requests.",
+            "limitations": [
+                "Search results are view-ranked and query-dependent, not a random sample.",
+                "Repeated appearances are deduplicated; query overlap is retained as a relevance signal, not proof of demand.",
+                "Topic term frequency is descriptive of sampled titles, not a full keyword-volume measurement.",
+                "No competitor retention, CTR, revenue, RPM, or subscriber conversion is available from these public results.",
+            ],
+            "status": "second-stage exploratory evidence; independent trend and monetization validation still required",
+        },
     }
     run_id = save_niche_scan(result)
     return {"id": run_id, "created_at": datetime.now(timezone.utc).isoformat(), **result}
