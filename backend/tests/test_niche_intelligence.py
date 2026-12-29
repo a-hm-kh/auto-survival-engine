@@ -154,3 +154,12 @@ def test_deep_dive_requires_youtube_connection(monkeypatch):
     monkeypatch.setattr(niche_intelligence.youtube_integration, "_credentials", lambda: None)
     with pytest.raises(RuntimeError, match="Connect your YouTube account"):
         niche_intelligence.deep_dive_niche("ai-tools")
+
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [("PT59S", 59), ("PT3M", 180), ("PT1H2M3S", 3723), ("PT0S", 0), ("", None), ("P1D", None)],
+)
+def test_parse_iso_video_duration(raw, expected):
+    assert niche_intelligence._parse_duration(raw) == expected
