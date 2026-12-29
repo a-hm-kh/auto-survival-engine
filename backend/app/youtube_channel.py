@@ -66,7 +66,7 @@ def save_oauth_client(client_id: str, client_secret: str) -> None:
     previous_id = keyring.get_password(SERVICE, "client_id")
     previous_secret = keyring.get_password(SERVICE, "client_secret")
     if previous_id and (previous_id != client_id or previous_secret != client_secret):
-        for name in ("oauth_token", "auto_publish"):
+        for name in ("oauth_token", "auto_publish", "auto_upload_after_render"):
             try:
                 keyring.delete_password(SERVICE, name)
             except keyring.errors.PasswordDeleteError:
@@ -82,13 +82,25 @@ def oauth_status() -> dict[str, Any]:
                                   and keyring.get_password(SERVICE, "client_secret")),
         "connected": bool(token and token.get("refresh_token")),
         "auto_publish_enabled": keyring.get_password(SERVICE, "auto_publish") == "true",
+        "auto_upload_after_render": keyring.get_password(SERVICE, "auto_upload_after_render") == "true",
         "channel": token.get("channel", {}) if token else {},
     }
 
 
 def set_auto_publish_enabled(enabled: bool) -> dict[str, bool]:
     keyring.set_password(SERVICE, "auto_publish", "true" if enabled else "false")
+    if not enabled:
+        keyring.set_password(SERVICE, "auto_upload_after_render", "false")
     return {"auto_publish_enabled": enabled}
+
+
+def set_auto_upload_after_render(enabled: bool) -> dict[str, bool]:
+    if enabled and keyring.get_password(SERVICE, "auto_publish") != "true":
+        raise RuntimeError("Enable scheduled publishing before automatic upload after render.")
+    if enabled and not oauth_status()["connected"]:
+        raise RuntimeError("Connect your YouTube channel before enabling automatic uploads.")
+    keyring.set_password(SERVICE, "auto_upload_after_render", "true" if enabled else "false")
+    return {"auto_upload_after_render": enabled}
 
 
 def _load_token(required: bool = True) -> dict[str, Any] | None:
