@@ -7,7 +7,7 @@ import math
 from typing import Sequence
 
 from .core import (
-    CharacterStyle, MotionClip, Pose, Scene, SceneActor, ValidationError,
+    CharacterStyle, FaceExpression, MotionClip, Pose, Scene, SceneActor, ValidationError,
     render_svg,
 )
 
@@ -65,6 +65,7 @@ class ActorTrack:
     scale: float = 1.0
     style: CharacterStyle = field(default_factory=CharacterStyle)
     loop: bool = False
+    expression: FaceExpression = field(default_factory=FaceExpression)
 
     def resolved_duration(self) -> float:
         return self.clip.duration if self.duration is None else self.duration
@@ -81,6 +82,7 @@ class ActorTrack:
         if self.scale <= 0:
             raise ValidationError(f"Actor '{self.actor_id}' scale must be positive")
         self.style.validate()
+        self.expression.validate()
 
     def sample(self, time: float) -> Pose | None:
         end = self.start + self.resolved_duration()
@@ -178,7 +180,7 @@ def render_timeline_svg(timeline: Timeline, time: float) -> str:
         pose = track.sample(t)
         if pose is not None:
             actors.append(SceneActor(
-                track.actor_id, pose, track.x, track.y, track.scale, track.style
+                track.actor_id, pose, track.x, track.y, track.scale, track.style, track.expression
             ))
     if not actors:
         # Keep a valid SVG timeline frame even during a deliberate gap.
