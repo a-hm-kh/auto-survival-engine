@@ -163,13 +163,13 @@ class HandAttachment:
             raise ValidationError("Attachment transform and timing must be finite")
         if self.scale <= 0 or self.start < 0:
             raise ValidationError("Attachment scale must be positive and start non-negative")
-        end = timeline_duration if self.end is None else self.end
-        if not math.isfinite(end) or end < self.start or end > timeline_duration:
-            raise ValidationError("Attachment visibility interval is invalid")
         matching = [actor for actor in actors if actor.actor_id == self.actor_id]
         if len(matching) != 1:
             raise ValidationError(f"Attachment references unknown actor '{self.actor_id}'")
         actor = matching[0]
+        end = actor.start + actor.resolved_duration() if self.end is None else self.end
+        if not math.isfinite(end) or end < self.start or end > timeline_duration:
+            raise ValidationError("Attachment visibility interval is invalid")
         if self.start < actor.start or end > actor.start + actor.resolved_duration():
             raise ValidationError("Attachment interval must fit inside its actor track")
         self.prop.validate(timeline_duration)
@@ -252,10 +252,10 @@ def render_timeline_svg(timeline: Timeline, time: float) -> str:
             body += _render_prop(prop)
     active_by_id = {track.actor_id: track for track in timeline.actors}
     for attachment in timeline.attachments:
-        end = timeline.duration if attachment.end is None else attachment.end
+        track = active_by_id[attachment.actor_id]
+        end = track.start + track.resolved_duration() if attachment.end is None else attachment.end
         if not attachment.start <= t <= end:
             continue
-        track = active_by_id[attachment.actor_id]
         pose = track.sample(t)
         if pose is None:
             continue
