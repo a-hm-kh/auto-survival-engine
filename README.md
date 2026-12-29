@@ -52,6 +52,25 @@ The studio now has four research workflows:
 - **Topic-demand signals:** samples YouTube videos published in the previous 90 days, compares six channel pillars, and asks Gemini to propose original topic opportunities from the observed titles and view signals. This is directional evidence, not search volume or a prediction of future views.
 - **Channel publishing and learning:** Google OAuth connection, resumable MP4 upload, YouTube-side scheduled publishing, recent channel video management, channel Analytics sync, daily snapshots, and upload weekday/hour recommendations from the channel's own historical results.
 
+### Thumbnail performance learning
+
+The studio records the thumbnail variant only after you manually apply it to a video.
+You can import the channel's official YouTube Reporting API `channel_reach_basic_a1`
+CSV report in **Channel & Publishing → Thumbnail performance learning**. The importer
+stores daily thumbnail impressions and impression CTR locally and shows weighted
+descriptive comparisons by applied variant. It requires the report columns
+`video_id`, `date`, `video_thumbnail_impressions` and
+`video_thumbnail_impressions_ctr`.
+
+Reach data is provided by the YouTube Reporting API as bulk daily reports, not by the
+targeted Analytics API. The report job and CSV download are currently a manual Google
+Cloud/API workflow; automatic Reporting API job creation and download are not yet
+implemented. The ledger is stored in `private_data/thumbnail_learning.sqlite3`.
+A variant needs at least 5,000 impressions and three distinct videos before it is
+marked as meeting the initial sample threshold. These comparisons are not randomized
+A/B tests: topic, title, audience, traffic source and video age can confound results.
+No thumbnail is selected or changed automatically.
+
 ### Integrations and API keys
 
 Open **Integrations & API keys** in the studio. The first supported API-key providers are:
