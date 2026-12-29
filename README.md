@@ -168,3 +168,7 @@ The brief does not fetch fresh metrics, does not alter the Story Bible, and does
 The Publishing Queue can create a local review draft from an assembled final Short or long-form MP4. A draft stores its title, description, project, content type, local media reference, and review state in SQLite. The queue supports pending review, approval for manual upload, or rejection. Approved drafts can be previewed from the local application and then uploaded manually by the channel owner.
 
 **This build does not upload or schedule videos on YouTube.** The current Google OAuth integration requests read-only YouTube and Analytics scopes only. No upload scope is requested, no upload endpoint exists, and approving a draft does not publish it. Adding direct uploads later requires a separate explicit authorization design, Google OAuth re-consent, upload quota handling, privacy review, and end-to-end testing against a test channel.
+
+## Content calendar and release planning
+
+The Content Calendar stores planned release dates for existing Publishing Queue drafts. Each planned time is validated as an ISO-8601 datetime with an explicit UTC offset and an IANA timezone; the database stores UTC plus the selected timezone name. Users can change or remove planned times, and rejected drafts cannot be scheduled. This is a local planning/reminder feature only: it does not create YouTube scheduled uploads, run background publication jobs, or upload content.
