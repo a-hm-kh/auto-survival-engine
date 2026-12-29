@@ -31,15 +31,17 @@ AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 DATA_API = "https://www.googleapis.com/youtube/v3"
 ANALYTICS_API = "https://youtubeanalytics.googleapis.com/v2/reports"
-WORKSPACE = Path(__file__).resolve().parents[2] / "workspace"
-DB_PATH = WORKSPACE / "channel_learning.sqlite3"
+ROOT = Path(__file__).resolve().parents[2]
+WORKSPACE = ROOT / "workspace"
+PRIVATE_DATA = ROOT / "private_data"
+DB_PATH = PRIVATE_DATA / "channel_learning.sqlite3"
 _pending_states: dict[str, datetime] = {}
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 logger = logging.getLogger(__name__)
 
 
 def _db() -> sqlite3.Connection:
-    WORKSPACE.mkdir(parents=True, exist_ok=True)
+    PRIVATE_DATA.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("""
