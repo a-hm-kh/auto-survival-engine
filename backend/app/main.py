@@ -29,6 +29,7 @@ from app.trend_sources import collect_independent_trends
 from app.market_outlook import build_market_outlook
 from app.decision_brief import build_decision_brief
 from app.pilot_blueprint import build_pilot_blueprint
+from app.content_quality import audit_editorial_package
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
@@ -114,6 +115,14 @@ class SoundEffectsRequest(BaseModel):
 class CompetitorResearchRequest(BaseModel):
     queries: list[str] = Field(min_length=1, max_length=3)
     max_results: int = Field(default=20, ge=5, le=25)
+
+
+class EditorialAuditRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    narration: str = Field(min_length=1, max_length=30000)
+    content_format: Literal["short", "long"] = "long"
+    sources: list[dict] = Field(default_factory=list, max_length=30)
+    claims: list[dict] = Field(default_factory=list, max_length=60)
 
 
 class PublishingDraftCreate(BaseModel):
@@ -892,6 +901,15 @@ async def list_independent_trend_history(limit: int = Query(default=20, ge=1, le
 async def list_niche_discovery_runs(limit: int = Query(default=10, ge=1, le=20)) -> dict:
     items = fetch_niche_scans(limit)
     return {"items": items, "total": len(items)}
+
+
+@app.post("/api/editorial/audit", tags=["editorial"])
+async def audit_editorial_content(request: EditorialAuditRequest) -> dict:
+    """Run deterministic structure and source-traceability checks before production."""
+    try:
+        return audit_editorial_package(request.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/publishing/drafts", tags=["publishing"])
