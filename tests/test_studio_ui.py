@@ -42,6 +42,7 @@ class StudioUiTests(unittest.TestCase):
             "/api/youtube/videos/{video_id}/thumbnail",
             "/api/youtube/thumbnails/learning",
             "/api/youtube/thumbnails/learning/import",
+            "/api/youtube/thumbnails/learning/sync",
         }
         self.assertTrue(expected.issubset(paths), expected - paths)
 
