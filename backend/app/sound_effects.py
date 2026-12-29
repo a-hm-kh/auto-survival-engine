@@ -82,6 +82,51 @@ def _write_effect_track(path: Path, duration: float, profile: str, seed: int) ->
         wav.writeframes(samples)
 
 
+def _write_scene_effect_track(path: Path, narration: str, scene_descriptions: list[str],
+                              duration: float, seed: int) -> dict[str, Any]:
+    """Build a deterministic ambience bed whose texture changes with each narrated scene."""
+    from app.editorial_video import _scene_durations
+
+    if not scene_descriptions or not 1.0 <= duration <= 7200:
+        raise SoundEffectsError("Scene sound design needs scenes and a valid audio duration.")
+    groups, durations = _scene_durations(narration, len(scene_descriptions), duration)
+    if len(groups) != len(scene_descriptions):
+        raise SoundEffectsError("Scene descriptions and narration groups do not align.")
+    temporary_paths: list[Path] = []
+    scene_profiles: list[str] = []
+    try:
+        raw_segments: list[bytes] = []
+        for index, (description, caption, seconds) in enumerate(
+            zip(scene_descriptions, groups, durations), start=1
+        ):
+            profile = _effect_profile(f"{description} {caption}")
+            scene_profiles.append(profile)
+            segment_path = path.with_name(f"{path.stem}-scene-{index:02d}.wav")
+            temporary_paths.append(segment_path)
+            _write_effect_track(segment_path, seconds, profile, seed + index * 7919)
+            with wave.open(str(segment_path), "rb") as source:
+                if source.getnchannels() != 1 or source.getsampwidth() != 2 or source.getframerate() != SAMPLE_RATE:
+                    raise SoundEffectsError("Scene effect segment has an unexpected audio format.")
+                required_frames = round(seconds * SAMPLE_RATE)
+                raw_segments.append(source.readframes(required_frames))
+        with wave.open(str(path), "wb") as target:
+            target.setnchannels(1)
+            target.setsampwidth(2)
+            target.setframerate(SAMPLE_RATE)
+            for raw in raw_segments:
+                target.writeframesraw(raw)
+        return {
+            "mode": "scene-specific-procedural-ambience",
+            "scene_profiles": scene_profiles,
+            "scene_count": len(scene_profiles),
+            "duration_seconds": round(duration, 2),
+            "limitations": "Procedural textures are illustrative ambience, not recorded Foley or verified real-world sound.",
+        }
+    finally:
+        for temporary_path in temporary_paths:
+            temporary_path.unlink(missing_ok=True)
+
+
 def _probe_duration(path: Path) -> float:
     ffprobe = shutil.which("ffprobe")
     if not ffprobe:
