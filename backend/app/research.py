@@ -213,24 +213,47 @@ def discover_topic_demand(max_videos: int = 15) -> dict[str, Any]:
     evidence = [{"pillar": item["query"], "median_views": item.get("median_views", 0),
                  "total_views": item.get("total_views", 0), "sample_size": item.get("sample_size", 0),
                  "top_videos": item.get("videos", [])[:5]} for item in ranked]
+    own_channel_context: dict[str, Any] = {"status": "not connected"}
+    try:
+        from backend.app import youtube_channel
+        if youtube_channel.oauth_status()["connected"]:
+            own = youtube_channel.sync_channel_learning(90, "UTC")
+            own_channel_context = {
+                "status": "connected",
+                "channel": own["channel"],
+                "posting_recommendations": own["posting_recommendations"],
+                "top_own_videos": sorted(
+                    [{"title": v["title"], "views": v.get("views"),
+                      "views_per_day": v.get("views_per_day"),
+                      "average_view_percentage": v.get("average_view_percentage")}
+                     for v in own["videos"] if v.get("privacy_status") == "public"],
+                    key=lambda x: x.get("views_per_day") or 0, reverse=True
+                )[:15],
+            }
+    except Exception as exc:
+        own_channel_context = {"status": "unavailable", "reason": str(exc)[:240]}
     ideas = "Connect Gemini to generate ranked topic ideas from these six channel pillars."
     try:
         ideas = gemini_text(
             "You are a rigorous YouTube niche researcher for a global English-language hybrid "
             "educational storytelling channel. Compare these six topic-pillar samples, all drawn "
-            "from YouTube videos published in the last 90 days. Rank the pillars by observed signal, "
-            "then propose 12 specific original video ideas. For every idea provide: working title, "
-            "pillar, evidence from supplied video titles/views, a distinctive angle, competition risk, "
-            "and confidence (low/medium/high). Do not invent search volume, viewer demographics, "
-            "retention, revenue or causal conclusions. Explain sample limitations.\n\n"
-            + json.dumps(evidence, ensure_ascii=False)
+            "from YouTube videos published in the last 90 days. Also use the creator's own channel "
+            "history if supplied: identify what appears to work on that channel, but do not overfit "
+            "a small sample or assume correlation proves causation. Rank the pillars by external "
+            "observed signal and channel fit, then propose 12 specific original video ideas. For every "
+            "idea provide: working title, pillar, external evidence, any relevant own-channel evidence, "
+            "a distinctive angle, competition risk, and confidence (low/medium/high). Do not invent "
+            "search volume, viewer demographics, retention, revenue or causal conclusions. Explain "
+            "sample limitations.\n\n"
+            + json.dumps({"external_market_sample": evidence,
+                          "own_channel_learning": own_channel_context}, ensure_ascii=False)
         )
     except Exception as exc:
         ideas = f"AI topic ranking unavailable: {exc}"
     return {"market": "global English-language YouTube", "window_days": 90,
             "pillars": evidence, "ranked_pillars": [x["query"] for x in ranked],
-            "topic_opportunities": ideas,
-            "limitations": "Six predefined topic pillars and public YouTube search samples; not full search volume or guaranteed demand."}
+            "topic_opportunities": ideas, "own_channel_learning": own_channel_context,
+            "limitations": "Six predefined topic pillars and public YouTube search samples; own-channel data is optional and directional, not full search volume or guaranteed demand."}
 
 
 def test_integration(provider: str) -> dict[str, Any]:
