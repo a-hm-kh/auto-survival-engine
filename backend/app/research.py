@@ -188,3 +188,46 @@ def write_script(topic: str, research: dict[str, Any], format: str = "short",
         + json.dumps(research, ensure_ascii=False)
     )
     return gemini_text(prompt)
+
+
+def discover_topic_demand(max_videos: int = 15) -> dict[str, Any]:
+    """Compare broad channel pillars, then propose topics from their recent performance samples."""
+    pillars = [
+        "strange history stories",
+        "engineering mysteries and mega structures",
+        "science explained strange facts",
+        "historical what if scenarios",
+        "true survival and exploration stories",
+        "mysterious places and discoveries",
+    ]
+    samples = []
+    for pillar in pillars:
+        try:
+            result = topic_demand(pillar, max_videos=max_videos, include_ideas=False)
+            samples.append(result)
+        except Exception as exc:
+            samples.append({"query": pillar, "sample_size": 0, "median_views": 0,
+                            "total_views": 0, "videos": [], "error": str(exc)})
+    ranked = sorted(samples, key=lambda x: (x.get("median_views", 0), x.get("total_views", 0)),
+                    reverse=True)
+    evidence = [{"pillar": item["query"], "median_views": item.get("median_views", 0),
+                 "total_views": item.get("total_views", 0), "sample_size": item.get("sample_size", 0),
+                 "top_videos": item.get("videos", [])[:5]} for item in ranked]
+    ideas = "Connect Gemini to generate ranked topic ideas from these six channel pillars."
+    try:
+        ideas = gemini_text(
+            "You are a rigorous YouTube niche researcher for a global English-language hybrid "
+            "educational storytelling channel. Compare these six topic-pillar samples, all drawn "
+            "from YouTube videos published in the last 90 days. Rank the pillars by observed signal, "
+            "then propose 12 specific original video ideas. For every idea provide: working title, "
+            "pillar, evidence from supplied video titles/views, a distinctive angle, competition risk, "
+            "and confidence (low/medium/high). Do not invent search volume, viewer demographics, "
+            "retention, revenue or causal conclusions. Explain sample limitations.\n\n"
+            + json.dumps(evidence, ensure_ascii=False)
+        )
+    except Exception as exc:
+        ideas = f"AI topic ranking unavailable: {exc}"
+    return {"market": "global English-language YouTube", "window_days": 90,
+            "pillars": evidence, "ranked_pillars": [x["query"] for x in ranked],
+            "topic_opportunities": ideas,
+            "limitations": "Six predefined topic pillars and public YouTube search samples; not full search volume or guaranteed demand."}
