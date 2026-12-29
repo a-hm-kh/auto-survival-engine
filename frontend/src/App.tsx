@@ -491,6 +491,14 @@ type NicheDecisionBrief = {
   }>;
   methodology: { rule: string; limitations: string[] };
 };
+type PilotBlueprint = {
+  status: string; niche_name: string; sub_niche_phrase: string;
+  sample: { video_count: number; distinct_channels: number; median_views_per_day: number | null; evidence_confidence: string;
+    recurring_title_terms: Array<{ term: string; video_count: number }>; sampled_channels: Array<{ channel: string; sampled_videos: number }>;
+    format_length_evidence: { sampled_videos_under_or_equal_180_seconds: number; sampled_videos_over_180_seconds: number; videos_without_duration: number; note: string } };
+  pilot_design: { duration_days: number; shorts_count: number; long_form_count: number; concepts: Array<{id:string;angle:string;working_title:string;shorts_execution:string;long_execution:string;description:string}>; sequence: string[] };
+  risk_checks: string[]; methodology: { source: string; youtube_quota_used: number; limitations: string[] };
+};
 type NicheScan = {
   id: string; created_at: string; market: string; language: string; formats: string[];
   candidate_count: number; video_count: number; candidates: NicheCandidate[];
@@ -513,6 +521,8 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
   const [outlookBusy, setOutlookBusy] = useState(false);
   const [decisionBrief, setDecisionBrief] = useState<NicheDecisionBrief | null>(null);
   const [decisionBusy, setDecisionBusy] = useState(false);
+  const [pilotBlueprint, setPilotBlueprint] = useState<PilotBlueprint | null>(null);
+  const [pilotBusy, setPilotBusy] = useState(false);
 
   const loadHistory = async () => {
     if (!apiConnected) return;
@@ -597,6 +607,19 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
     finally { setDecisionBusy(false); }
   };
 
+  const loadPilotBlueprint = async (nicheId: string, phrase: string) => {
+    setPilotBusy(true);
+    try {
+      const params = new URLSearchParams({ niche_id: nicheId, phrase });
+      const response = await fetch("http://127.0.0.1:8765/api/intelligence/pilot-blueprint?" + params.toString());
+      const data = await response.json() as PilotBlueprint & { detail?: string };
+      if (!response.ok) throw new Error(data.detail || "Pilot blueprint failed");
+      setPilotBlueprint(data);
+      onNotice("A 14-day creator-side pilot blueprint was built from saved research; no new YouTube quota was used.");
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Pilot blueprint failed."); }
+    finally { setPilotBusy(false); }
+  };
+
   const runDeepDive = async (nicheId: string) => {
     setDeepBusy(nicheId);
     try {
@@ -646,6 +669,18 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
 
       <div className="studio-actions"><button className="studio-generate" disabled={decisionBusy} onClick={() => void loadDecisionBrief()}>{decisionBusy ? "Building evidence-based research queue..." : "Build niche decision brief"}</button></div>
       <p className="studio-muted">Ranks the next research action from saved scans only. It does not choose a niche, estimate revenue, or consume YouTube quota.</p>
+      {subNiche?.scan_type === "sub-niche" && subNiche?.niche_id && subNiche?.sub_niche_phrase && <div className="studio-actions"><button className="studio-generate" disabled={pilotBusy} onClick={() => void loadPilotBlueprint(subNiche.niche_id, subNiche.sub_niche_phrase)}>{pilotBusy ? "Building pilot blueprint..." : "Build 14-day creator pilot from latest sub-niche test"}</button></div>}
+      {pilotBlueprint && <div className="studio-editorial-card">
+        <strong>Creator-side pilot blueprint · {pilotBlueprint.niche_name} / {pilotBlueprint.sub_niche_phrase}</strong>
+        <p className="studio-muted">{pilotBlueprint.status} · {pilotBlueprint.sample.video_count} sampled videos · {pilotBlueprint.sample.distinct_channels} channels · median {fmt(pilotBlueprint.sample.median_views_per_day)} views/day · {pilotBlueprint.sample.evidence_confidence} evidence</p>
+        <p><b>Format-length sample:</b> {pilotBlueprint.sample.format_length_evidence.sampled_videos_under_or_equal_180_seconds} videos ≤180s · {pilotBlueprint.sample.format_length_evidence.sampled_videos_over_180_seconds} over 180s · {pilotBlueprint.sample.format_length_evidence.videos_without_duration} without duration.</p>
+        <small>{pilotBlueprint.sample.format_length_evidence.note}</small>
+        <p><b>14-day test:</b> 3 Shorts + 2 long-form pilots. This is a production experiment, not a performance forecast.</p>
+        <div className="competitor-video-list">{pilotBlueprint.pilot_design.concepts.map((item) => <article className="competitor-video" key={item.id}><div className="competitor-video-main"><strong>{item.angle}</strong><span>{item.working_title}</span><small>{item.description}</small><small>Short: {item.shorts_execution}</small><small>Long: {item.long_execution}</small></div></article>)}</div>
+        <b>Execution sequence</b><ol>{pilotBlueprint.pilot_design.sequence.map((item) => <li key={item}>{item}</li>)}</ol>
+        <b>Risk checks</b><ul>{pilotBlueprint.risk_checks.map((item) => <li key={item}>{item}</li>)}</ul>
+        <small>{pilotBlueprint.methodology.limitations.join(" ")}</small>
+      </div>}
       {decisionBrief && <div className="studio-editorial-card">
         <strong>Niche decision brief · {decisionBrief.status} · {decisionBrief.candidate_count} candidates</strong>
         <p className="studio-muted">Built from saved research only · YouTube quota used: {decisionBrief.youtube_quota_used} · latest first-pass: {decisionBrief.first_pass_created_at ? new Date(decisionBrief.first_pass_created_at).toLocaleString() : "not available"}.</p>
