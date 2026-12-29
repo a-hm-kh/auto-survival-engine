@@ -10,7 +10,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from engine.production.blueprint import build_blueprint
 from engine.production.scene_renderer import render_storyboard
-from engine.production.video_export import assemble_video
+from engine.production.video_export import assemble_video, fit_scene_durations_to_audio, probe_media_duration
+from engine.production.sound_design import generate_effects_track
 
 ROOT=Path(__file__).resolve().parents[2]
 WORKSPACE=ROOT/"workspace"
@@ -120,9 +121,14 @@ def render_project(project_id:str,payload:RenderRequest):
     if not narration.exists(): raise HTTPException(400,"Generate the voice-over before rendering")
     data=json.loads(file.read_text(encoding="utf-8"))
     try:
+        timed=fit_scene_durations_to_audio(data,probe_media_duration(narration))
+        automatic_effects=project/"automatic-effects.wav"
+        if not (project/"effects.mp3").exists():
+            generate_effects_track(timed,automatic_effects)
+        effects_file=project/"effects.mp3" if (project/"effects.mp3").exists() else automatic_effects
         result=assemble_video(data,narration,project/"final.mp4",
             music_audio=project/"music.mp3" if (project/"music.mp3").exists() else None,
-            effects_audio=project/"effects.mp3" if (project/"effects.mp3").exists() else None,
+            effects_audio=effects_file,
             fps=payload.fps,music_gain=payload.music_gain,effects_gain=payload.effects_gain)
     except Exception as exc: raise HTTPException(500,f"Video render failed: {exc}") from exc
     return {**result,"video_url":f"/workspace/{project_id}/final.mp4"}
