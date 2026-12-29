@@ -35,7 +35,8 @@ The former fixed "100 Days" story format is not part of the approved channel str
 ## Specifications and implementation notes
 
 - [Channel strategy](docs/CHANNEL_STRATEGY.md)
-- [Visual production direction](docs/VISUAL_PRODUCTION_DIRECTION.md)\n- [Minimal Stickman video engine](docs/STICKMAN_VIDEO_ENGINE.md)
+- [Visual production direction](docs/VISUAL_PRODUCTION_DIRECTION.md)
+- [Minimal Stickman video engine](docs/STICKMAN_VIDEO_ENGINE.md)
 - [Character and motion foundation](docs/STICKMAN_FOUNDATION.md)
 - [Scene and timeline engine](docs/SCENE_TIMELINE.md)
 - [Illustrated asset library and SVG export](docs/ASSET_LIBRARY_EXPORT.md)
