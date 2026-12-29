@@ -13,7 +13,7 @@ from engine.production.scene_renderer import render_storyboard
 from engine.production.video_export import assemble_video, fit_scene_durations_to_audio, probe_media_duration
 from engine.production.sound_design import generate_effects_track
 from engine.production.thumbnail_engine import render_thumbnail_variants
-from engine.production import thumbnail_learning
+from engine.production import thumbnail_learning\nfrom engine.production.thumbnail_strategy import build_thumbnail_strategy
 
 ROOT=Path(__file__).resolve().parents[2]
 WORKSPACE=ROOT/"workspace"
@@ -177,6 +177,8 @@ class YouTubeThumbnailRequest(BaseModel):
 class LearningSyncRequest(BaseModel):
     days: int = Field(default=90, ge=28, le=365)
     timezone: str = Field(default="UTC", max_length=80)
+class ThumbnailStrategyRequest(BaseModel):
+    competitor_patterns: list[dict] = Field(default_factory=list, max_length=100)
 
 class BlueprintRequest(BaseModel):
     title:str=Field(min_length=1,max_length=160)
@@ -383,6 +385,16 @@ def get_thumbnail_learning():
         return thumbnail_learning.learning_summary()
     except Exception as exc:
         raise HTTPException(500, f"Could not load thumbnail learning data: {exc}") from exc
+
+
+@app.post("/api/youtube/thumbnails/strategy")
+def get_thumbnail_strategy(payload: ThumbnailStrategyRequest):
+    try:
+        return build_thumbnail_strategy(
+            thumbnail_learning.learning_summary(),
+            payload.competitor_patterns)
+    except Exception as exc:
+        raise HTTPException(500, f"Could not build thumbnail strategy: {exc}") from exc
 
 
 @app.post("/api/youtube/thumbnails/learning/sync")
