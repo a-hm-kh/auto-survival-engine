@@ -195,3 +195,27 @@
 .calendar-entry-copy strong{font-size:14px;color:#f3f2fa;overflow-wrap:anywhere}
 .calendar-entry-copy span,.calendar-entry-copy small{font-size:11px;color:#9b96ad}
 @media(max-width:700px){.calendar-editor{padding:16px}.calendar-editor-fields{grid-template-columns:1fr}.calendar-entry{align-items:flex-start;flex-wrap:wrap;gap:12px}.calendar-entry-copy{flex-basis:calc(100% - 92px)}.calendar-entry>.secondary-button{margin-left:92px}}
+
+/* Media library */
+.media-library{display:flex;flex-direction:column;gap:20px}
+.media-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.media-summary>div{display:flex;flex-direction:column;gap:5px;padding:17px 19px;border:1px solid #302c40;border-radius:13px;background:#171522}
+.media-summary strong{font-family:Manrope,sans-serif;font-size:23px;color:#f3f2fa}
+.media-summary span{font-size:11px;color:#9b96ad}
+.media-filters{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.media-filters label{display:flex;min-width:180px;flex-direction:column;gap:7px;color:#aaa5bd;font-size:12px;font-weight:600}
+.media-filters select{border:1px solid #343044;border-radius:10px;background:#171522;color:#f3f2fa;padding:11px 13px;font:inherit;font-size:13px}
+.media-result-count{margin:0 0 11px auto;color:#9b96ad;font-size:11px}
+.media-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.media-card{overflow:hidden;border:1px solid #302c40;border-radius:13px;background:#171522;min-width:0}
+.media-preview{height:170px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#0d0b14}
+.media-preview img,.media-preview video{width:100%;height:100%;object-fit:contain}
+.media-audio{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:15px;padding:16px}
+.media-audio>span{font-size:35px;color:#9b8bea}
+.media-audio audio{width:100%;max-width:290px;height:38px}
+.media-card-copy{display:flex;flex-direction:column;gap:6px;padding:13px 14px}
+.media-card-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:#f3f2fa}
+.media-card-copy span{font-size:11px;color:#c0b9d4}
+.media-card-copy small{font-size:10px;color:#8f899f}
+@media(max-width:1000px){.media-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.media-grid{grid-template-columns:1fr}.media-summary{gap:7px}.media-summary>div{padding:13px}.media-summary strong{font-size:19px}.media-result-count{width:100%;margin:0}}
