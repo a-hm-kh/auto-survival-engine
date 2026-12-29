@@ -63,9 +63,10 @@ descriptive comparisons by applied variant. It requires the report columns
 `video_thumbnail_impressions_ctr`.
 
 Reach data is provided by the YouTube Reporting API as bulk daily reports, not by the
-targeted Analytics API. The report job and CSV download are currently a manual Google
-Cloud/API workflow; automatic Reporting API job creation and download are not yet
-implemented. The ledger is stored in `private_data/thumbnail_learning.sqlite3`.
+targeted Analytics API. The studio can create the Reporting API job, download available reports and import them
+automatically; the daily background worker repeats this while the studio is running.
+The first report may take up to 48 hours to appear. Manual CSV import remains available
+as a fallback. The ledger is stored in `private_data/thumbnail_learning.sqlite3`.
 A variant needs at least 5,000 impressions and three distinct videos before it is
 marked as meeting the initial sample threshold. These comparisons are not randomized
 A/B tests: topic, title, audience, traffic source and video age can confound results.
