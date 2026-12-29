@@ -40,14 +40,14 @@ class YouTubeChannelTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Enable scheduled publishing"):
                 youtube_channel.upload_scheduled_video(video, "Title", "", [], future)
 
+    @patch("backend.app.youtube_channel._upload_resumable")
     @patch("backend.app.youtube_channel._authorized_request")
     @patch("backend.app.youtube_channel.keyring.get_password", return_value="true")
-    def test_upload_uses_private_status_and_publish_at(self, _key, request):
+    def test_upload_uses_private_status_and_publish_at(self, _key, request, upload):
         init = Mock()
         init.headers = {"Location": "https://upload.example/session"}
-        uploaded = Mock()
-        uploaded.json.return_value = {"id": "abc123XYZ", "status": {"privacyStatus": "private"}}
-        request.side_effect = [init, uploaded]
+        request.return_value = init
+        upload.return_value = {"id": "abc123XYZ", "status": {"privacyStatus": "private"}}
         with tempfile.TemporaryDirectory() as folder:
             video = Path(folder) / "render.mp4"
             video.write_bytes(b"video-bytes")
@@ -55,11 +55,11 @@ class YouTubeChannelTests(unittest.TestCase):
             result = youtube_channel.upload_scheduled_video(video, "A title", "A description",
                                                              ["history", "science"], future)
         self.assertEqual(result["video_id"], "abc123XYZ")
-        metadata = request.call_args_list[0].kwargs["json"]
+        metadata = request.call_args.kwargs["json"]
         self.assertEqual(metadata["status"]["privacyStatus"], "private")
         self.assertTrue(metadata["status"]["publishAt"].endswith("Z"))
         self.assertEqual(metadata["snippet"]["tags"], ["history", "science"])
-        self.assertEqual(request.call_args_list[1].args[1], "https://upload.example/session")
+        upload.assert_called_once_with("https://upload.example/session", video)
 
     @patch("backend.app.youtube_channel.keyring.set_password")
     def test_auto_publish_setting_is_explicit_and_persisted(self, set_password):
@@ -132,6 +132,25 @@ class YouTubeChannelTests(unittest.TestCase):
     def test_auto_upload_after_render_is_blocked_without_scheduled_publish_opt_in(self, _key):
         with self.assertRaisesRegex(RuntimeError, "Enable scheduled publishing"):
             youtube_channel.set_auto_upload_after_render(True)
+
+
+    @patch("backend.app.youtube_channel._access_token", return_value="access-token")
+    @patch("backend.app.youtube_channel.httpx.request")
+    def test_resumable_upload_advances_using_youtube_acknowledged_range(self, request, _token):
+        first = Mock(status_code=308, headers={"Range": "bytes=0-3"})
+        final = Mock(status_code=201, headers={})
+        final.json.return_value = {"id": "uploadedVideo"}
+        request.side_effect = [first, final]
+        with tempfile.TemporaryDirectory() as folder:
+            video = Path(folder) / "tiny.mp4"
+            video.write_bytes(b"abcdefgh")
+            with patch.object(youtube_channel, "UPLOAD_CHUNK_SIZE", 4):
+                result = youtube_channel._upload_resumable("https://upload.example/session", video)
+        self.assertEqual(result["id"], "uploadedVideo")
+        self.assertEqual(request.call_count, 2)
+        self.assertEqual(request.call_args_list[0].kwargs["headers"]["Content-Range"], "bytes 0-3/8")
+        self.assertEqual(request.call_args_list[1].kwargs["headers"]["Content-Range"], "bytes 4-7/8")
+        self.assertEqual(request.call_args_list[1].kwargs["content"], b"efgh")
 
 if __name__ == "__main__":
     unittest.main()
