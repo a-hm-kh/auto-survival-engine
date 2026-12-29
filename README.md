@@ -5,7 +5,7 @@ A local-first Windows desktop application for researching, producing, publishing
 ## Approved channel direction
 
 - **Content:** hybrid educational storytelling — strange facts, real stories, science explained, hypothetical "What If?" scenarios, and history/mystery.
-- **Visual identity:** original minimal 2D Stickman animation; no 3D or photorealistic character pipeline.
+- **Visual identity:** simple original Stickman characters with minimal clothing, set inside lightweight stylized 3D/2.5D environments; story-specific objects and landmarks are selected or built to fit each script.
 - **Language:** English narration and on-screen text for a global audience.
 - **Formats:** Shorts and long-form, with Shorts used to test ideas and long-form used for topics that merit deeper treatment.
 - **Editorial standard:** research-backed claims, transparent uncertainty, original scripts and assets.
@@ -16,7 +16,7 @@ The former fixed "100 Days" story format is not part of the approved channel str
 
 - A polished desktop dashboard for channel health, content pipeline, publishing, competitor research, niche intelligence, and analytics.
 - A resumable production workflow with persistent project state and asset/story continuity.
-- A dedicated deterministic Stickman animation engine built around reusable vector rigs, motion clips, scene manifests, and FFmpeg.
+- A script-to-video production engine prioritizing research, story breakdown, scene-specific visuals, voice-over timing, sound design, editing, and FFmpeg rendering. Stickman animation is a simple supporting layer.
 - Human approval by default for scripts, final renders, and publishing; unattended publishing must be explicitly enabled.
 - Local execution on the owner's Windows laptop, with visible background jobs, errors, and resource usage.
 - Budget-aware integrations: prefer free/local tools where practical; paid services remain opt-in.
@@ -27,7 +27,7 @@ The former fixed "100 Days" story format is not part of the approved channel str
 - UI: React + TypeScript
 - Local service: Python + FastAPI
 - Storage: SQLite initially
-- Animation: minimal 2D vector/SVG scene renderer with reusable character rigs and deterministic motion
+- Visuals: simple deterministic Stickman renderer + lightweight stylized 3D/2.5D environments + procedural diagrams/maps/objects + reviewed generated/reference assets
 - Media pipeline: FFmpeg
 - YouTube: Data API and Analytics API
 - Background work: persistent jobs with retry, pause, cancellation, and resume support
@@ -35,7 +35,7 @@ The former fixed "100 Days" story format is not part of the approved channel str
 ## Specifications and implementation notes
 
 - [Channel strategy](docs/CHANNEL_STRATEGY.md)
-- [Minimal Stickman video engine](docs/STICKMAN_VIDEO_ENGINE.md)
+- [Visual production direction](docs/VISUAL_PRODUCTION_DIRECTION.md)\n- [Minimal Stickman video engine](docs/STICKMAN_VIDEO_ENGINE.md)
 - [Character and motion foundation](docs/STICKMAN_FOUNDATION.md)
 - [Scene and timeline engine](docs/SCENE_TIMELINE.md)
 - [Illustrated asset library and SVG export](docs/ASSET_LIBRARY_EXPORT.md)
@@ -43,11 +43,11 @@ The former fixed "100 Days" story format is not part of the approved channel str
 
 ## Current status
 
-**Implemented:** dependency-free Python Stickman foundation with named-joint poses, validation, deterministic interpolation, reusable idle/point/wave/walk clips, and SVG rendering. The scene timeline supports multiple independently timed actors, looping clips, primitive props, camera position/zoom keyframes, and timestamp-based SVG frame sampling. A reusable original vector asset catalogue includes cars, houses, phones, money, trees, and buildings. A standard-library exporter writes numbered SVG frame sequences with JSON manifests. Characters now support procedural neutral, happy, sad, angry, surprised, and fearful faces, gaze offsets, and adjustable mouth opening. Timed expression clips interpolate gaze and mouth movement. Props can also attach to an actor's left or right wrist and follow the sampled wrist position with configurable local offset, scale, rotation, and visibility interval.
+**Implemented:** dependency-free Python Stickman foundation with named-joint poses, validation, deterministic interpolation, reusable idle/point/wave/walk clips, and SVG rendering. The scene timeline supports multiple independently timed actors, looping clips, primitive props, camera position/zoom keyframes, and timestamp-based SVG frame sampling. A reusable original vector asset catalogue includes cars, houses, phones, money, trees, and buildings. A standard-library exporter writes numbered SVG frame sequences with JSON manifests. Characters now support procedural neutral, happy, sad, angry, surprised, and fearful faces, gaze offsets, and adjustable mouth opening. Timed expression clips interpolate gaze and mouth movement. Props can also attach to an actor's left or right wrist and follow the sampled wrist position with configurable local offset, scale, rotation, and visibility interval. This is a lightweight convenience feature; advanced character physics and rigging are explicitly out of scope.
 
 **Automated tests:** standard-library unittest suites cover the character core, timeline, asset catalogue, and SVG sequence exporter. GitHub Actions is configured to run the complete test suite on pushes and pull requests; check the Actions run for the current result.
 
-**Not yet implemented:** full inverse kinematics and finger gripping, automatic hand orientation and collision avoidance, free-moving prop transform tracks, automatic speech-to-mouth synchronization, scene transitions, per-layer parallax, audio/subtitle timeline, preview playback, FFmpeg video encoding, desktop integration, YouTube connection, analytics ingestion, and publishing. Do not treat UI controls or planned integrations as implemented unless their backend behaviour and tests exist.
+**Not yet implemented:** the main production pipeline (script-to-scene planning, broad scene-specific asset construction, stylized 3D environment renderer, voice-over generation/import and alignment, sound-effect generation/planning and audio mixing, editing timeline, preview playback, FFmpeg video encoding, desktop integration, YouTube connection, analytics ingestion, and publishing). Advanced character physics, finger gripping, and realistic rigging are out of scope. Do not treat UI controls or planned integrations as implemented unless their backend behaviour and tests exist.
 
 ## Run tests and demos
 
