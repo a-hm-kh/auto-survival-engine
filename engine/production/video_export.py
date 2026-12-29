@@ -77,19 +77,33 @@ def build_audio_filter(*, has_music: bool, has_effects: bool, duration: float,
                        effects_gain: float = 0.12) -> tuple[str, str]:
     """Return FFmpeg filter_complex and final audio label."""
     chains=[f"[1:a]apad,atrim=duration={_seconds(duration)},volume={voice_gain:.3f}[voice]"]
-    mix_inputs=["[voice]"]
+    # FFmpeg filter outputs are single-consumer. Split the narration explicitly
+    # because it is used as the sidechain for each bed and again in the final mix.
+    voice_consumers = int(has_music) + int(has_effects) + 1
+    if voice_consumers > 1:
+        voice_labels = ["voice_music", "voice_effects", "voice_mix"]
+        used_labels = voice_labels[:voice_consumers]
+        chains.append("[voice]asplit=" + str(voice_consumers) +
+                      "".join(f"[{name}]" for name in used_labels))
+        voice_for_music = "[voice_music]" if has_music else None
+        voice_for_effects = "[voice_effects]" if has_effects else None
+        voice_for_mix = "[voice_mix]"
+    else:
+        voice_for_music = voice_for_effects = None
+        voice_for_mix = "[voice]"
+    mix_inputs=[voice_for_mix]
     next_input=2
     if has_music:
         chains.append(
             f"[{next_input}:a]atrim=duration={_seconds(duration)},volume={music_gain:.3f}[music];"
-            "[music][voice]sidechaincompress=threshold=0.025:ratio=8:attack=20:release=350[ducked_music]"
+            f"[music]{voice_for_music}sidechaincompress=threshold=0.025:ratio=8:attack=20:release=350[ducked_music]"
         )
         mix_inputs.append("[ducked_music]")
         next_input+=1
     if has_effects:
         chains.append(
             f"[{next_input}:a]atrim=duration={_seconds(duration)},volume={effects_gain:.3f}[effects];"
-            "[effects][voice]sidechaincompress=threshold=0.02:ratio=5:attack=10:release=220[ducked_effects]"
+            f"[effects]{voice_for_effects}sidechaincompress=threshold=0.02:ratio=5:attack=10:release=220[ducked_effects]"
         )
         mix_inputs.append("[ducked_effects]")
     chains.append("".join(mix_inputs)+f"amix=inputs={len(mix_inputs)}:duration=first:dropout_transition=2,alimiter=limit=0.95[aout]")
