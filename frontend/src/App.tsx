@@ -533,6 +533,14 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
         <strong>Second-stage research: {deepDive.niche_name}</strong>
         <p className="studio-muted">{deepDive.unique_video_count} unique public videos across {deepDive.query_count} query variants. Provisional signal: {fmt(deepDive.evidence?.provisional_score)} / 100 ({deepDive.evidence?.confidence} confidence).</p>
         <p className="studio-muted">{deepDive.methodology?.quota_warning}</p>
+        <strong>Shorts / long-form length comparison</strong>
+        <p className="studio-muted">{deepDive.format_sample_summary?.videos_with_duration ?? 0} videos have readable duration; {deepDive.format_sample_summary?.duration_unknown ?? 0} have unknown duration.</p>
+        <div className="studio-kpi-grid">
+          {Object.entries(deepDive.format_sample_summary?.duration_buckets || {}).map(([key, value]: [string, any]) => <div className="studio-kpi" key={key}><span>{key === "short_under_60s" ? "Under 60 seconds" : key === "short_61_to_180s" ? "61 to 180 seconds" : "Over 180 seconds"}</span><strong>{value.video_count} videos</strong><small>{value.share_percent == null ? "No duration sample" : value.share_percent + "% of duration-known sample"} · median {value.median_views_per_day == null ? "n/a" : fmt(value.median_views_per_day) + " views/day"}</small></div>)}
+        </div>
+        <p className="studio-muted">{deepDive.format_sample_summary?.warning || "Duration is a rough length proxy only."}</p>
+        <strong>Sample distribution</strong>
+        <p className="studio-muted">Median {fmt(deepDive.format_sample_summary?.all_sample?.median_views_per_day)} views/day · P75 {fmt(deepDive.format_sample_summary?.all_sample?.p75_views_per_day)} · P90 {fmt(deepDive.format_sample_summary?.all_sample?.p90_views_per_day)} · {deepDive.format_sample_summary?.all_sample?.distinct_channels ?? 0} distinct channels.</p>
         <strong>Frequent sampled title terms</strong>
         <p>{(deepDive.topic_signals || []).slice(0, 20).map((term: any) => term.term + " (" + term.occurrences + ")").join(" · ") || "No recurring terms found."}</p>
         <div className="competitor-video-list">{(deepDive.videos || []).slice(0, 15).map((video: any) => <div className="competitor-video-main" key={video.video_id}><a href={video.url} target="_blank" rel="noreferrer">{video.title}</a><span>{video.channel_title} · {fmt(video.views)} views · {fmt(video.views_per_day)} views/day · matched {video.matched_queries?.length || 0} queries</span></div>)}</div>
