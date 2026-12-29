@@ -172,3 +172,7 @@ The Publishing Queue can create a local review draft from an assembled final Sho
 ## Content calendar and release planning
 
 The Content Calendar stores planned release dates for existing Publishing Queue drafts. Each planned time is validated as an ISO-8601 datetime with an explicit UTC offset and an IANA timezone; the database stores UTC plus the selected timezone name. Users can change or remove planned times, and rejected drafts cannot be scheduled. This is a local planning/reminder feature only: it does not create YouTube scheduled uploads, run background publication jobs, or upload content.
+
+## Local Media Library
+
+The Media Library scans the application's local project-media directory and indexes generated PNG/JPEG/WebP images, MP3/WAV audio, and MP4 videos. It supports filtering by project and media type, shows file size and modification date, and previews supported media in the desktop UI. Files are addressed through opaque SHA-256 identifiers; the API does not accept arbitrary filesystem paths. Resolved files must remain inside the configured projects directory, and unsupported file types are not served. The library is a local index, not cloud storage or a backup service.
