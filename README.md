@@ -215,6 +215,7 @@ The Media Library scans the application's local project-media directory and inde
 
 - `POST /api/intelligence/niches/discover?max_results=5` runs the first-pass scan across ten broad English-language niche hypotheses. It requires the read-only YouTube connection.
 - `GET /api/intelligence/niches/history?limit=10` returns saved scans.
+- `GET /api/intelligence/decision-brief` builds a next-research queue from saved first-pass, deep-dive, sub-niche, and independent trend scans without making new API calls or consuming YouTube quota.
 - `GET /api/intelligence/trends?months=24` returns independent monthly Wikipedia pageview attention proxies (12–60 complete months).
 - `POST /api/intelligence/niches/{niche_id}/deep-dive?max_results=10` runs five distinct English query variants for one candidate, deduplicates videos, records query overlap, and extracts recurring title terms. Valid IDs are the ten candidate IDs in the first-pass response.
 - `POST /api/intelligence/niches/{niche_id}/sub-niche?phrase=budget%20planner&max_results=10` tests an observed phrase with five independent query formulations; typically 500 search quota units plus enrichment. Results are saved in niche scan history.
@@ -236,3 +237,8 @@ These figures describe the returned, search-ranked sample only. They are not pla
 ## Second-stage niche deep dives
 
 The Niche Intelligence workspace can run a five-query deep dive for an individual candidate. Results are deduplicated by video ID while preserving which query variants surfaced each video. The report includes sampled title-term frequency and public performance observations. It remains exploratory and does not replace independent trend/seasonality research, monetization validation, audience interviews, or production-cost testing.
+
+
+## Evidence-gated niche decision brief
+
+The Niche Intelligence workspace can build a decision brief from saved research. It classifies each candidate by the next useful research action: run a deep dive, test observed sub-niches, run a creator-side production pilot, or collect more evidence. Missing data is listed as a blocker rather than treated as evidence that a market is bad. The brief does not automatically select or permanently reject a niche, does not estimate revenue, and uses no new YouTube quota. A promising sub-niche still requires an original production pilot to test differentiation, workload, asset availability, and audience response.
