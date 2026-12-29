@@ -388,3 +388,46 @@ def test_competitor_and_gap_signals_do_not_invent_opportunities_for_empty_sample
     assert result["competitors"] == []
     assert result["observed_content_opportunities"] == []
     assert result["sample_median_views_per_day"] is None
+
+
+def test_opportunity_assessment_combines_available_proxies_and_renormalizes_weights():
+    videos = [
+        {"channel_id": "a", "published_at": "2026-12-01T00:00:00Z", "views_per_day": 100},
+        {"channel_id": "b", "published_at": "2026-11-01T00:00:00Z", "views_per_day": 80},
+        {"channel_id": "c", "published_at": "2026-10-01T00:00:00Z", "views_per_day": 60},
+        {"channel_id": "d", "published_at": "2026-09-01T00:00:00Z", "views_per_day": 40},
+        {"channel_id": "e", "published_at": "2026-08-01T00:00:00Z", "views_per_day": 20},
+    ]
+    evidence = {"components": {"public_demand_signal": 70, "competitive_opportunity_signal": 60}}
+    commercial = {"commercial_language_share_percent": {"pricing_or_cost": 40, "review_or_comparison": 20, "product_or_service": 60, "purchase_action": 20}}
+    production = {"active_publication_months_last_180_days": 4, "videos_published_last_180_days": 10, "distinct_channels": 5}
+    result = niche_intelligence.opportunity_assessment(videos, evidence, commercial, production)
+    assert result["exploratory_score"] is not None
+    assert result["status"] == "exploratory-only"
+    assert result["component_count"] == 4
+    assert result["available_weight_percent"] == 80
+    assert "observed_topic_opportunity_proxy" in result["missing_components"]
+    assert "not a forecast" in result["interpretation"]
+
+
+def test_opportunity_assessment_withholds_score_when_required_evidence_is_missing():
+    result = niche_intelligence.opportunity_assessment(
+        [{"channel_id": "a"}] * 5,
+        {"components": {"public_demand_signal": 50}},
+        {"commercial_language_share_percent": {}},
+        {"active_publication_months_last_180_days": 0, "videos_published_last_180_days": 0, "distinct_channels": 1},
+    )
+    assert result["exploratory_score"] is None
+    assert result["status"] == "insufficient-evidence"
+    assert "competitive_opportunity_proxy" in result["missing_components"]
+
+
+def test_opportunity_assessment_topic_component_is_zero_when_no_qualifying_topic_is_observed():
+    result = niche_intelligence.opportunity_assessment(
+        [{"channel_id": str(i)} for i in range(6)],
+        {"components": {"public_demand_signal": 60, "competitive_opportunity_signal": 50}},
+        {"commercial_language_share_percent": {"pricing_or_cost": 10}},
+        {"active_publication_months_last_180_days": 3, "videos_published_last_180_days": 6, "distinct_channels": 6},
+        {"sample_median_views_per_day": 100, "observed_content_opportunities": []},
+    )
+    assert result["components"]["observed_topic_opportunity_proxy"]["score"] == 0
