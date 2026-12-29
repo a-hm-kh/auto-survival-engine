@@ -35,6 +35,25 @@ class ResearchWorkflowTests(unittest.TestCase):
         self.assertFalse(post.call_args.kwargs["json"]["store"])
 
 
+
+    @patch("backend.app.research.gemini_text", return_value="Competitor insights")
+    @patch("backend.app.research._youtube_get")
+    def test_competitor_analysis_enriches_channel_stats_and_insights(self, youtube, _gemini):
+        youtube.side_effect = [
+            {"items": [{"id": {"videoId": "v1"}}, {"id": {"videoId": "v2"}}]},
+            {"items": [
+                {"id": "v1", "snippet": {"title": "A", "channelTitle": "Channel A", "channelId": "c1", "publishedAt": "2026-12-01T00:00:00Z"}, "statistics": {"viewCount": "500", "likeCount": "10", "commentCount": "2"}},
+                {"id": "v2", "snippet": {"title": "B", "channelTitle": "Channel A", "channelId": "c1", "publishedAt": "2026-12-02T00:00:00Z"}, "statistics": {"viewCount": "300", "likeCount": "8", "commentCount": "1"}}
+            ]},
+            {"items": [{"id": "c1", "snippet": {"description": "A public channel"}, "statistics": {"subscriberCount": "12000", "viewCount": "900000", "videoCount": "80"}}]}
+        ]
+        result = research.competitor_analysis("history", 10)
+        self.assertEqual(result["sample_size"], 2)
+        self.assertEqual(result["channels"][0]["subscribers"], 12000)
+        self.assertEqual(result["channels"][0]["sampled_views"], 800)
+        self.assertEqual(result["insights"], "Competitor insights")
+        self.assertEqual(youtube.call_args_list[2].args[0], "channels")
+
     @patch("backend.app.research.get_api_key", return_value="youtube-test-secret")
     @patch("backend.app.research.httpx.get")
     def test_youtube_key_is_sent_in_header_not_url(self, get, _key):
