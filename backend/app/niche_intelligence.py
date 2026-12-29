@@ -265,21 +265,54 @@ def discover_niches(max_results: int = 5) -> dict[str, Any]:
 
 
 def _build_topic_clusters(videos: list[dict[str, Any]], title_terms: Counter) -> list[dict[str, Any]]:
+    """Extract recurring one- and two-word title patterns from the observed sample."""
+    stop_words = {
+        "the", "and", "for", "with", "how", "why", "what", "you", "your",
+        "this", "that", "from", "are", "was", "have", "has", "best", "top",
+        "guide", "video", "shorts", "explained", "tutorial", "into", "about",
+        "using", "use", "new", "2024", "2025", "2026",
+    }
+    tokenized: list[tuple[dict[str, Any], list[str]]] = []
+    phrase_counts: Counter = Counter()
+    for video in videos:
+        words = re.findall(r"[a-z0-9]{3,}", video.get("title", "").lower())
+        filtered = [word for word in words if word not in stop_words]
+        tokenized.append((video, words))
+        phrase_counts.update(
+            f"{left} {right}"
+            for left, right in zip(filtered, filtered[1:])
+            if left != right
+        )
+
+    candidates = [(term, "phrase") for term, count in phrase_counts.most_common(40) if count >= 2]
+    candidates += [(term, "term") for term, count in title_terms.most_common(30) if count >= 2]
     topic_clusters: list[dict[str, Any]] = []
-    for term, count in title_terms.most_common(30):
-        matching = [video for video in videos if term in re.findall(r"[a-z0-9]{3,}", video.get("title", "").lower())]
-        if count < 2 or len(matching) < 2:
+    seen: set[str] = set()
+    for term, pattern_type in candidates:
+        if term in seen:
+            continue
+        seen.add(term)
+        parts = term.split()
+        matching = []
+        for video, words in tokenized:
+            if pattern_type == "phrase":
+                if any(words[index:index + len(parts)] == parts for index in range(len(words) - len(parts) + 1)):
+                    matching.append(video)
+            elif term in words:
+                matching.append(video)
+        if len(matching) < 2:
             continue
         daily = [float(video["views_per_day"]) for video in matching if video.get("views_per_day") is not None]
         topic_clusters.append({
             "term": term,
+            "pattern_type": pattern_type,
             "video_count": len(matching),
             "distinct_channels": len({video.get("channel_id") for video in matching if video.get("channel_id")}),
             "median_views_per_day": _median(daily) if daily else None,
             "example_titles": [video.get("title", "") for video in sorted(matching, key=lambda item: item.get("views", 0), reverse=True)[:3]],
         })
-    topic_clusters.sort(key=lambda item: (item["video_count"], item["distinct_channels"], item["median_views_per_day"] or 0), reverse=True)
-    return topic_clusters[:15]
+    topic_clusters.sort(key=lambda item: (item["video_count"], item["distinct_channels"], item["median_views_per_day"] or 0, item["pattern_type"] == "phrase"), reverse=True)
+    return topic_clusters[:20]
 
 
 DEEP_DIVE_QUERIES: dict[str, list[str]] = {
