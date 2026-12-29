@@ -458,7 +458,7 @@ type NicheCandidate = {
 };
 type IndependentTrend = {
   source: string; metric: string; period_start: string; period_end: string;
-  topics: Array<{ id: string; name: string; status: string; latest_three_months_vs_previous_three_percent: number | null; latest_three_months_year_over_year_percent: number | null; monthly_pageviews: Array<{ month: string; views: number }> }>;
+  topics: Array<{ id: string; name: string; status: string; latest_three_months_vs_previous_three_percent: number | null; latest_three_months_year_over_year_percent: number | null; monthly_pageviews: Array<{ month: string; views: number | null }> }>;
   methodology: { interpretation: string; limitations: string[] };
 };
 type NicheScan = {
