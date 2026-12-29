@@ -1,0 +1,193 @@
+from __future__ import annotations
+
+import math
+from collections import Counter
+from datetime import datetime, timezone
+from typing import Any
+
+from googleapiclient.discovery import build
+
+from app import youtube_integration
+from app.database import save_niche_scan
+
+# Broad, English-language starting hypotheses. These are candidates to test, not
+# a recommendation or a claim that the channel should stay in its old niche.
+CANDIDATES: list[dict[str, str]] = [
+    {"id": "ai-tools", "name": "AI tools and practical workflows", "query": "AI tools tutorials productivity workflows"},
+    {"id": "personal-finance", "name": "Personal finance education", "query": "personal finance beginner education money tips"},
+    {"id": "home-diy", "name": "Home DIY and practical repairs", "query": "home DIY repair tutorial beginner"},
+    {"id": "history", "name": "History and documentary explainers", "query": "history documentary explained"},
+    {"id": "science", "name": "Science and technology explainers", "query": "science technology explained documentary"},
+    {"id": "automotive", "name": "Automotive ownership and maintenance", "query": "car maintenance repair tips explained"},
+    {"id": "pets", "name": "Pet care and training", "query": "dog training pet care guide"},
+    {"id": "outdoor", "name": "Outdoor skills and practical preparedness", "query": "outdoor skills wilderness preparedness"},
+    {"id": "food", "name": "Budget cooking and food skills", "query": "budget cooking easy meals tutorial"},
+    {"id": "language", "name": "Language learning", "query": "learn English language learning tips"},
+]
+
+
+def _parse_published(value: str) -> datetime | None:
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except (ValueError, AttributeError):
+        return None
+
+
+def _median(values: list[float]) -> float:
+    ordered = sorted(values)
+    if not ordered:
+        return 0.0
+    middle = len(ordered) // 2
+    return ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2
+
+
+def score_evidence(videos: list[dict[str, Any]]) -> dict[str, Any]:
+    """Produce a transparent first-pass score from public YouTube observations.
+
+    Search results are relevance- and view-ranked, so the scores are directional
+    discovery signals only. They are not market-size, growth, RPM, or causal claims.
+    """
+    if not videos:
+        return {
+            "provisional_score": None, "confidence": "none",
+            "components": {}, "limitations": ["No public videos were returned."],
+        }
+
+    views_per_day = [float(v["views_per_day"]) for v in videos if v.get("views_per_day") is not None]
+    channel_ids = [str(v.get("channel_id") or "") for v in videos if v.get("channel_id")]
+    channel_counts = Counter(channel_ids)
+    views = [int(v.get("views", 0)) for v in videos]
+    total_views = sum(views)
+    top_three_share = (
+        sum(count for _, count in channel_counts.most_common(3)) / len(channel_ids)
+        if channel_ids else 1.0
+    )
+    recent_cutoff = datetime.now(timezone.utc).timestamp() - 90 * 86400
+    recent_count = 0
+    dated_count = 0
+    for video in videos:
+        published = _parse_published(video.get("published_at", ""))
+        if published:
+            dated_count += 1
+            if published.timestamp() >= recent_cutoff:
+                recent_count += 1
+
+    median_vpd = _median(views_per_day)
+    # Log scaling prevents a single viral result from dominating the score.
+    demand = min(100.0, round(math.log10(median_vpd + 1) * 25, 1))
+    channel_diversity = min(100.0, len(set(channel_ids)) / max(1, len(videos)) * 100)
+    competition_opportunity = round(max(0.0, min(100.0, (100 - top_three_share * 100) * 0.65 + channel_diversity * 0.35)), 1)
+    recency_signal = round(recent_count / dated_count * 100, 1) if dated_count else None
+    sample_confidence = "low" if len(videos) < 15 else "medium" if len(videos) < 40 else "high"
+
+    return {
+        "provisional_score": round(demand * 0.55 + competition_opportunity * 0.45, 1),
+        "confidence": "low" if sample_confidence == "low" else "medium",
+        "components": {
+            "public_demand_signal": demand,
+            "competitive_opportunity_signal": competition_opportunity,
+            "recent_upload_share_90d": recency_signal,
+            "median_public_views_per_day": round(median_vpd, 1),
+            "distinct_channels_in_sample": len(set(channel_ids)),
+            "top_three_channel_view_share": round(top_three_share * 100, 1),
+            "sample_size": len(videos),
+        },
+        "limitations": [
+            "YouTube search results are ranked and are not a representative sample of the whole market.",
+            "Public views do not reveal competitor retention, CTR, revenue, RPM, or subscriber conversion.",
+            "A 90-day upload share in this small sample is not a trend-growth measurement.",
+            "Monetization potential, production cost, and long-term stability are not scored in this first pass.",
+            "Scores are discovery signals, not forecasts or proof of demand.",
+        ],
+    }
+
+
+def discover_niches(max_results: int = 5) -> dict[str, Any]:
+    if not 5 <= max_results <= 25:
+        raise ValueError("max_results must be between 5 and 25.")
+    credentials = youtube_integration._credentials()
+    if credentials is None:
+        raise RuntimeError("Connect your YouTube account in Settings before running niche discovery.")
+
+    youtube = build("youtube", "v3", credentials=credentials, cache_discovery=False)
+    candidates: list[dict[str, Any]] = []
+    total_videos = 0
+    for candidate in CANDIDATES:
+        search = youtube.search().list(
+            part="snippet", q=candidate["query"], type="video",
+            order="viewCount", maxResults=max_results,
+        ).execute()
+        found: dict[str, dict[str, Any]] = {}
+        for item in search.get("items", []):
+            video_id = item.get("id", {}).get("videoId")
+            if not video_id:
+                continue
+            snippet = item.get("snippet", {})
+            found[video_id] = {
+                "video_id": video_id,
+                "title": snippet.get("title", ""),
+                "channel_id": snippet.get("channelId", ""),
+                "channel_title": snippet.get("channelTitle", ""),
+                "published_at": snippet.get("publishedAt", ""),
+            }
+
+        videos: list[dict[str, Any]] = []
+        ids = list(found)
+        for offset in range(0, len(ids), 50):
+            response = youtube.videos().list(
+                part="snippet,statistics", id=",".join(ids[offset:offset + 50]),
+            ).execute()
+            for item in response.get("items", []):
+                base = found.get(item["id"], {})
+                stats = item.get("statistics", {})
+                published = item.get("snippet", {}).get("publishedAt", base.get("published_at", ""))
+                published_dt = _parse_published(published)
+                age_days = max(1, (datetime.now(timezone.utc) - published_dt).days) if published_dt else None
+                views = int(stats.get("viewCount", 0))
+                videos.append({
+                    **base,
+                    "title": item.get("snippet", {}).get("title", base.get("title", "")),
+                    "published_at": published,
+                    "views": views,
+                    "views_per_day": round(views / age_days, 1) if age_days else None,
+                    "url": f"https://www.youtube.com/watch?v={item['id']}",
+                })
+        total_videos += len(videos)
+        evidence = score_evidence(videos)
+        candidates.append({
+            **candidate,
+            "video_count": len(videos),
+            "videos": sorted(videos, key=lambda v: v["views"], reverse=True),
+            "evidence": evidence,
+        })
+
+    candidates.sort(
+        key=lambda item: item["evidence"]["provisional_score"]
+        if item["evidence"]["provisional_score"] is not None else -1,
+        reverse=True,
+    )
+    result = {
+        "market": "global",
+        "language": "English",
+        "formats": ["shorts", "long-form"],
+        "risk_profile": "balanced",
+        "candidate_count": len(candidates),
+        "video_count": total_videos,
+        "candidates": candidates,
+        "methodology": {
+            "version": "first-pass-1",
+            "source": "YouTube Data API public search and video statistics",
+            "query_strategy": "one broad English-language discovery query per candidate",
+            "quota_warning": "Each candidate uses one YouTube search.list request (typically 100 quota units), plus video enrichment.",
+            "status": "exploratory; not sufficient to lock a channel niche",
+        },
+        "next_research_needed": [
+            "Validate demand and seasonality with an independent trends source.",
+            "Expand each promising candidate into multiple sub-niches and query variants.",
+            "Measure competition across a larger and less search-biased video sample.",
+            "Validate monetization assumptions using public advertiser/category evidence; do not invent RPM.",
+            "Estimate production workload and repeatability for Shorts and long-form separately.",
+        ],
+    }
+    run_id = save_niche_scan(result)
+    return {"id": run_id, "created_at": datetime.now(timezone.utc).isoformat(), **result}
