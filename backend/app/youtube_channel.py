@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import secrets
 import sqlite3
 from datetime import datetime, timedelta, timezone
@@ -31,6 +32,7 @@ WORKSPACE = Path(__file__).resolve().parents[2] / "workspace"
 DB_PATH = WORKSPACE / "channel_learning.sqlite3"
 _pending_states: dict[str, datetime] = {}
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+logger = logging.getLogger(__name__)
 
 
 def _db() -> sqlite3.Connection:
@@ -293,6 +295,7 @@ def sync_channel_learning(days: int = 90, timezone_name: str = "UTC") -> dict[st
         zone = ZoneInfo(timezone_name)
     except ZoneInfoNotFoundError as exc:
         raise ValueError("Choose a valid IANA timezone, for example Europe/Paris.") from exc
+    keyring.set_password(SERVICE, "learning_timezone", timezone_name)
     end = datetime.now(timezone.utc).date() - timedelta(days=2)
     start = end - timedelta(days=days - 1)
     daily_report = _analytics({
@@ -330,18 +333,28 @@ def sync_channel_learning(days: int = 90, timezone_name: str = "UTC") -> dict[st
         video["published_weekday"] = published.strftime("%A")
         video["published_hour"] = published.hour
         video["views_per_day"] = round(video["views"] / age_days, 2)
+        previous = conn.execute(
+            "SELECT views,snapshot_date FROM video_snapshots WHERE video_id=? AND snapshot_date<=? ORDER BY snapshot_date DESC LIMIT 1",
+            (video["video_id"], (datetime.now(timezone.utc).date() - timedelta(days=6)).isoformat()),
+        ).fetchone()
+        if previous:
+            elapsed = max((datetime.fromisoformat(today).date() -
+                           datetime.fromisoformat(previous["snapshot_date"]).date()).days, 1)
+            video["views_since_previous_snapshot"] = max(video["views"] - previous["views"], 0)
+            video["snapshot_interval_days"] = elapsed
         conn.execute(
             "INSERT OR REPLACE INTO video_snapshots VALUES(?,?,?,?,?,?,?)",
             (video["video_id"], today, video["views"], video["likes"], video["comments"],
              video.get("average_view_duration"), video.get("average_view_percentage")),
         )
     conn.commit()
+    eligible = [v for v in videos if v.get("privacy_status") == "public"]
     slots: dict[tuple[str, int], list[dict[str, Any]]] = {}
-    for video in videos:
+    for video in eligible:
         slots.setdefault((video["published_weekday"], video["published_hour"]), []).append(video)
     recommendations = []
     for (weekday, hour), group in slots.items():
-        if len(group) < 2:
+        if len(group) < 3:
             continue
         recommendations.append({
             "weekday": weekday, "hour": hour, "sample_size": len(group),
@@ -355,7 +368,7 @@ def sync_channel_learning(days: int = 90, timezone_name: str = "UTC") -> dict[st
     conn.close()
     return {
         "channel": channel_profile(), "period_days": days, "timezone": timezone_name,
-        "daily": daily, "videos": videos,
+        "daily": daily, "videos": videos, "public_video_sample": len(eligible),
         "posting_recommendations": recommendations[:10],
         "learning_status": "historical patterns" if recommendations else
             "collect more published videos; at least two videos in a time slot are required",
@@ -379,3 +392,14 @@ def update_video_metadata(video_id: str, title: str, description: str | None,
                                  params={"part": "snippet"}, json=body).json()
     return {"video_id": video_id, "title": result.get("snippet", {}).get("title"),
             "url": "https://www.youtube.com/watch?v=" + video_id}
+
+
+def learning_worker(stop_event, interval_seconds: int = 24 * 60 * 60) -> None:
+    """Refresh channel learning daily while the local studio is running."""
+    while not stop_event.wait(interval_seconds):
+        try:
+            if oauth_status()["connected"]:
+                zone = keyring.get_password(SERVICE, "learning_timezone") or "UTC"
+                sync_channel_learning(90, zone)
+        except Exception:
+            logger.exception("Automatic YouTube channel learning sync failed")
