@@ -115,7 +115,7 @@ def _write_scene_aligned_srt(path: Path, groups: list[str], durations: list[floa
     cursor = 0.0
     for index, (caption, seconds) in enumerate(zip(groups, durations), start=1):
         end = cursor + seconds
-        blocks.append(f"{index}\\n{_srt_timestamp(cursor)} --> {_srt_timestamp(end)}\\n{caption}")
+        blocks.append(f"{index}\n{_srt_timestamp(cursor)} --> {_srt_timestamp(end)}\n{caption}")
         cursor = end
     path.write_text("\\n\\n".join(blocks) + "\\n", encoding="utf-8-sig")
 
