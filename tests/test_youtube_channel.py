@@ -117,7 +117,7 @@ class YouTubeChannelTests(unittest.TestCase):
                     "views": index * 1000, "likes": 20, "comments": 2,
                     "privacy_status": "public", "url": "https://youtube.com/watch?v=" + video_id,
                 })
-                video_rows.append([video_id, index * 500, index * 20, 30.0])
+                video_rows.append([video_id, index * 500, index * 20, 30.0, 42.0])
             reports = [
                 {"rows": [[now.date().isoformat(), 100, 50.0, 30.0, 3]]},
                 {"rows": video_rows},
@@ -129,7 +129,10 @@ class YouTubeChannelTests(unittest.TestCase):
                  patch.object(youtube_channel.keyring, "set_password"):
                 result = youtube_channel.sync_channel_learning(90, "UTC")
             self.assertEqual(result["public_video_sample"], 3)
-            self.assertNotIn("averageViewPercentage", analytics_call.call_args_list[1].args[0]["metrics"])
+            video_params = analytics_call.call_args_list[1].args[0]
+            self.assertIn("averageViewPercentage", video_params["metrics"])
+            self.assertEqual(video_params["maxResults"], "200")
+            self.assertEqual(video_params["sort"], "-views")
             self.assertEqual(len(result["posting_recommendations"]), 1)
             recommendation = result["posting_recommendations"][0]
             self.assertEqual(recommendation["hour"], 10)
