@@ -23,15 +23,31 @@ def _db() -> sqlite3.Connection:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
+    existing = conn.execute("PRAGMA table_info(applied_thumbnails)").fetchall()
+    if existing and not any(column["name"] == "id" for column in existing):
+        conn.execute("ALTER TABLE applied_thumbnails RENAME TO applied_thumbnails_legacy")
     conn.execute("""
         CREATE TABLE IF NOT EXISTS applied_thumbnails (
-            video_id TEXT PRIMARY KEY,
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            video_id TEXT NOT NULL,
             project_id TEXT NOT NULL,
             variant TEXT NOT NULL,
             title TEXT NOT NULL,
             applied_at TEXT NOT NULL
         )
     """)
+    legacy = conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='applied_thumbnails_legacy'"
+    ).fetchone()
+    if legacy:
+        conn.execute("""
+            INSERT INTO applied_thumbnails
+                (video_id, project_id, variant, title, applied_at)
+            SELECT video_id, project_id, variant, title, applied_at
+            FROM applied_thumbnails_legacy
+        """)
+        conn.execute("DROP TABLE applied_thumbnails_legacy")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_applied_thumbnail_video_time ON applied_thumbnails(video_id, applied_at)")
     conn.execute("""
         CREATE TABLE IF NOT EXISTS imported_reports (
             report_id TEXT PRIMARY KEY,
@@ -54,16 +70,16 @@ def _db() -> sqlite3.Connection:
 
 
 def record_applied_thumbnail(video_id: str, project_id: str, variant: str,
-                             title: str) -> dict[str, Any]:
+                             title: str, applied_at: datetime | None = None) -> dict[str, Any]:
     if not video_id or len(video_id) > 20:
         raise ValueError("Invalid video ID.")
     if variant not in VALID_VARIANTS:
         raise ValueError("Unknown thumbnail variant.")
-    now = datetime.now(timezone.utc).isoformat()
+    now = (applied_at or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat()
     conn = _db()
     with conn:
         conn.execute(
-            "INSERT OR REPLACE INTO applied_thumbnails VALUES(?,?,?,?,?)",
+            "INSERT INTO applied_thumbnails (video_id,project_id,variant,title,applied_at) VALUES(?,?,?,?,?)",
             (video_id, project_id, variant, title[:160], now),
         )
     conn.close()
@@ -131,9 +147,22 @@ def learning_summary(min_impressions: int = 5000,
     """Return descriptive variant comparisons; never call them causal or auto-apply."""
     conn = _db()
     rows = conn.execute("""
-        SELECT a.variant, a.video_id, r.impressions, r.ctr
-        FROM applied_thumbnails a
-        JOIN reach_daily r ON r.video_id = a.video_id
+        SELECT a.variant, r.video_id, r.impressions, r.ctr
+        FROM reach_daily r
+        JOIN applied_thumbnails a ON a.id = (
+            SELECT a2.id
+            FROM applied_thumbnails a2
+            WHERE a2.video_id = r.video_id
+              AND date(a2.applied_at) < r.report_date
+              AND NOT EXISTS (
+                  SELECT 1 FROM applied_thumbnails a3
+                  WHERE a3.video_id = r.video_id
+                    AND a3.applied_at > a2.applied_at
+                    AND date(a3.applied_at) <= r.report_date
+              )
+            ORDER BY a2.applied_at DESC
+            LIMIT 1
+        )
     """).fetchall()
     conn.close()
     by_variant: dict[str, dict[str, Any]] = defaultdict(
