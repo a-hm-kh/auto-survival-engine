@@ -5,7 +5,7 @@ from .presets import motion_library, standing_pose
 from .core import MotionClip
 from .assets import instantiate_asset
 from .timeline import (
-    ActorTrack, CameraKeyframe, CameraTrack, Prop, Timeline, render_timeline_svg,
+    ActorTrack, CameraKeyframe, CameraTrack, HandAttachment, Prop, Timeline, render_timeline_svg,
 )
 
 
@@ -42,6 +42,14 @@ def build_demo_timeline() -> Timeline:
             ),
             *instantiate_asset("house", "demo-house", 40, 300, scale=0.75, start=0.0, end=3.0),
             *instantiate_asset("tree", "demo-tree", 800, 280, scale=0.65, start=0.0, end=3.0),
+        ],
+        attachments=[
+            HandAttachment(
+                "guest-phone-grip", "guest", "wrist_r",
+                Prop("guest-phone", "rect", 0, 0, 18, 34, fill="#222222", stroke="#171717"),
+                offset_x=2, offset_y=0, rotation=8, scale=1.0,
+                start=0.6, end=3.0,
+            ),
         ],
         camera=CameraTrack([
             CameraKeyframe(0.0, 0.0, 0.0, 1.0),
