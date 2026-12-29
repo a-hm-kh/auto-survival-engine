@@ -4,6 +4,7 @@ from engine.stickman.core import (
     CharacterStyle, MotionClip, Pose, Scene, SceneActor, ValidationError,
     interpolate_pose, render_svg, validate_scene,
 )
+from engine.stickman.presets import motion_library, standing_pose
 
 POSE_A = Pose({
     "head": (100, 40), "neck": (100, 58),
@@ -33,6 +34,17 @@ class StickmanCoreTests(unittest.TestCase):
         self.assertIn("<circle", svg)
         self.assertEqual(svg.count("<line"), 10)
         self.assertTrue(svg.endswith("</svg>"))
+
+    def test_motion_library_contains_reusable_clips(self):
+        library = motion_library()
+        self.assertEqual(set(library), {"idle", "point_right", "wave", "walk_cycle"})
+        for clip in library.values():
+            clip.validate()
+            self.assertEqual(set(clip.sample(0).joints), set(standing_pose().joints))
+
+    def test_walk_cycle_returns_to_start_pose(self):
+        clip = motion_library()["walk_cycle"]
+        self.assertEqual(clip.sample(0).joints, clip.sample(clip.duration).joints)
 
     def test_rejects_missing_joint(self):
         with self.assertRaises(ValidationError):
