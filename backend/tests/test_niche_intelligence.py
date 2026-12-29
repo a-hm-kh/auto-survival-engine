@@ -203,3 +203,26 @@ def test_topic_clusters_require_multiple_videos_and_rank_observed_terms():
     assert automation["distinct_channels"] == 3
     assert automation["median_views_per_day"] == 150
     assert all(item["term"] != "business" for item in clusters)
+
+
+def test_score_confidence_is_high_only_with_broad_well_covered_sample():
+    published = datetime.now(timezone.utc).isoformat()
+    videos = [
+        {"views": 1000 + index, "views_per_day": 100 + index, "channel_id": f"channel-{index % 12}", "published_at": published}
+        for index in range(40)
+    ]
+    result = niche_intelligence.score_evidence(videos)
+    assert result["confidence"] == "high"
+    assert result["sample_quality"]["sample_size"] == 40
+    assert result["sample_quality"]["distinct_channels"] == 12
+
+
+def test_score_confidence_stays_low_when_many_results_come_from_one_channel():
+    published = datetime.now(timezone.utc).isoformat()
+    videos = [
+        {"views": 1000 + index, "views_per_day": 100 + index, "channel_id": "same-channel", "published_at": published}
+        for index in range(40)
+    ]
+    result = niche_intelligence.score_evidence(videos)
+    assert result["confidence"] == "low"
+    assert result["sample_quality"]["distinct_channels"] == 1
