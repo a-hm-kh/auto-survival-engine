@@ -1,4 +1,5 @@
 """Offline tests for OAuth safety, scheduling guards and resumable publishing."""
+import sqlite3
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -159,7 +160,10 @@ class YouTubeChannelTests(unittest.TestCase):
             workspace = root / "workspace"
             workspace.mkdir()
             legacy = workspace / "channel_learning.sqlite3"
-            legacy.write_bytes(b"legacy")
+            legacy_conn = sqlite3.connect(legacy)
+            legacy_conn.execute("CREATE TABLE legacy_marker (value TEXT)")
+            legacy_conn.commit()
+            legacy_conn.close()
             private_db = root / "private_data" / "channel_learning.sqlite3"
             with patch.object(youtube_channel, "WORKSPACE", workspace), \
                  patch.object(youtube_channel, "DB_PATH", private_db):
