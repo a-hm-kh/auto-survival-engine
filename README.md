@@ -142,3 +142,7 @@ The demos write SVG files in the current working directory.
 - Use OAuth and least-privilege scopes.
 - Keep manual approval enabled until the owner explicitly enables auto-publishing.
 - Add per-job cost limits and a global pause switch before paid generation integrations.
+
+## Competitor thumbnail visual analysis
+
+The Competitors workspace now displays public YouTube thumbnails and extracts lightweight pixel-level signals (dimensions, luminance, contrast, saturation, quadrant brightness and dominant colors) for up to 12 videos per search. Downloads are restricted to YouTube image hosts and capped at 5 MB. This does not perform OCR or face recognition and does not reveal competitor CTR, impressions, retention or revenue. Treat the results as descriptive research signals, not proof of what causes views. See [the detailed documentation](docs/COMPETITOR_THUMBNAIL_ANALYSIS.md).
