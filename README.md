@@ -76,7 +76,7 @@ The app does not create accounts or purchase credits. Provider quotas, pricing a
 
 ## 48-hour MVP release scope
 
-The first release is intentionally narrow: turn an approved English narration script into a validated scene blueprint, allow the creator to review/edit the scene directions, render a consistent simple Stickman-led visual sequence, add narration and a restrained sound bed, export an MP4, and complete a human quality check. Research automation, channel analytics, competitor intelligence, auto-publishing, advanced 3D modelling, and complex character animation are not release blockers and are deferred.
+The first release now includes a bounded research-to-script path (competitor sampling, web-source assessment, English script drafting and recent YouTube demand signals) alongside script-to-video production. Human approval remains required. Full channel analytics, YouTube OAuth/publishing, primary-source extraction, Google Trends/search-volume intelligence, advanced 3D modelling, and complex character animation remain deferred.
 
 The initial script planner is deterministic and transparent. It preserves narration and proposes visual categories from simple cues and optional per-scene visual notes. It is not an autonomous factual researcher or a universal image generator. The example workflow is:
 
