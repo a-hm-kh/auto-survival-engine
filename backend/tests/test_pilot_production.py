@@ -68,7 +68,7 @@ async def test_production_builds_images_voice_mix_and_video(monkeypatch, tmp_pat
         output.write_bytes(b"mixed")
         return {"voice_gain": voice_gain, "effects_gain": effects_gain, "ducking": True}
     monkeypatch.setattr(pilot_production.sound_effects, "_mix_day", fake_mix)
-    def fake_render(images, audio, output, subtitles, narration, width, height):
+    def fake_render(images, audio, output, subtitles, narration, width, height, scene_directions=None):
         output.write_bytes(b"mp4")
         subtitles.write_text("1\n00:00:00,000 --> 00:00:12,000\nCaption", encoding="utf-8")
         return {"duration_seconds": 12, "resolution": f"{width}x{height}"}
@@ -81,7 +81,7 @@ async def test_production_builds_images_voice_mix_and_video(monkeypatch, tmp_pat
     assert manifest["scene_count"] == 5
     assert manifest["visual_direction"]["scene_count"] == 5
     assert (tmp_path / "visual-direction.json").is_file()
-    assert manifest["visual_direction"]["scenes"][0]["prompt"]
+    assert manifest["visual_direction"]["scenes"][0]["prompt"]\n    assert manifest["render"]["resolution"] == "720x1280"
     assert manifest["audio_mix"]["ducking"] is True
     assert (tmp_path / "pilot-short.mp4").is_file()
     assert progress[-1] == 95
@@ -241,3 +241,40 @@ def test_scene_groups_split_long_single_sentence_across_all_visual_beats():
     assert len(groups) == 5
     assert " ".join(groups).split() == narration.split()
     assert all(groups)
+
+
+def test_renderer_uses_requested_scene_camera_moves(monkeypatch, tmp_path):
+    from app import editorial_video
+    monkeypatch.setattr(editorial_video.shutil, "which", lambda _: "ffmpeg")
+    monkeypatch.setattr(editorial_video, "_probe_duration", lambda _: 9.0)
+    commands = []
+    def fake_run(command, **kwargs):
+        commands.append(command)
+        from pathlib import Path
+        from types import SimpleNamespace
+        if "-filter_complex" in command:
+            Path(command[-1]).write_bytes(b"mock-video")
+        return SimpleNamespace(stdout=json.dumps({
+            "streams": [
+                {"codec_type": "video", "codec_name": "h264", "width": 720, "height": 1280},
+                {"codec_type": "audio", "codec_name": "aac"}
+            ],
+            "format": {"duration": "9.0"}
+        }))
+    monkeypatch.setattr(editorial_video.subprocess, "run", fake_run)
+    directions = [
+        {"camera_movement": "slow push-in"},
+        {"camera_movement": "gentle lateral drift"},
+        {"camera_movement": "slow pull-back"},
+    ]
+    result = editorial_video._render_slideshow(
+        [tmp_path / "a.png", tmp_path / "b.png", tmp_path / "c.png"],
+        tmp_path / "voice.mp3", tmp_path / "out.mp4", tmp_path / "out.srt",
+        "First scene. Second scene. Third scene.", 720, 1280, directions
+    )
+    assert [scene["camera_motion"] for scene in result["scene_timing"]] == [
+        "slow-push-in", "gentle-lateral-drift", "slow-pull-back"
+    ]
+    graph = commands[0][commands[0].index("-filter_complex") + 1]
+    assert "max(1.0,1.06-on*0.00055)" in graph
+    assert graph.count("zoompan") == 3
