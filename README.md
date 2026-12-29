@@ -64,9 +64,9 @@ The local studio runs the first end-to-end production path: script → scene pla
 
 ## Run the local studio on Windows
 
-1. Install FFmpeg and add its `bin` directory to PATH.
-2. Double-click `run_windows.bat`.
-3. Open `http://127.0.0.1:8765` if the browser does not open automatically.
+1. Install FFmpeg (for example, in PowerShell: `winget install --id Gyan.FFmpeg --exact`) and ensure its `bin` directory is on PATH.
+2. Double-click `run_windows.bat`; it creates the Python environment, installs dependencies, starts the local API, and opens the studio in your browser.
+3. If the browser does not open automatically, visit `http://127.0.0.1:8765`.
 
 The first run installs Python dependencies. Voice-over generation requires an internet connection. Project files are stored locally under `workspace/`.
 
