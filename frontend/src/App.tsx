@@ -780,6 +780,60 @@ function ContentCalendar({ apiConnected, onNotice }: { apiConnected: boolean; on
   </section>;
 }
 
+type MediaAsset = { id: string; project_id: string; project_title: string; name: string; kind: "image" | "audio" | "video"; extension: string; size_bytes: number; modified_at: string; batch_number: number | null; day_number: number | null; file_url: string };
+function MediaLibrary({ apiConnected, onNotice }: { apiConnected: boolean; onNotice: (message: string) => void }) {
+  const [assets, setAssets] = useState<MediaAsset[]>([]);
+  const [projects, setProjects] = useState<StudioProject[]>([]);
+  const [kind, setKind] = useState("all");
+  const [projectId, setProjectId] = useState("all");
+  const [counts, setCounts] = useState({ image: 0, audio: 0, video: 0 });
+  const [busy, setBusy] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const base = "http://127.0.0.1:8765";
+  useEffect(() => {
+    if (!apiConnected) return;
+    let active = true;
+    const load = async () => {
+      setBusy(true);
+      try {
+        const query = new URLSearchParams({ kind, limit: "500" });
+        if (projectId !== "all") query.set("project_id", projectId);
+        const [mediaResponse, projectResponse] = await Promise.all([fetch(base + "/api/media?" + query.toString()), fetch(base + "/api/projects")]);
+        if (!mediaResponse.ok || !projectResponse.ok) throw new Error("Could not load media library");
+        const mediaData = await mediaResponse.json() as { items: MediaAsset[]; counts: { image: number; audio: number; video: number } };
+        const projectData = await projectResponse.json() as { items: StudioProject[] };
+        if (active) { setAssets(mediaData.items); setCounts(mediaData.counts); setProjects(projectData.items); }
+      } catch (error) { if (active) onNotice(error instanceof Error ? error.message : "Could not load media library."); }
+      finally { if (active) setBusy(false); }
+    };
+    void load();
+    return () => { active = false; };
+  }, [apiConnected, kind, projectId, refresh]);
+  const formatSize = (bytes: number) => bytes < 1024 * 1024 ? (bytes / 1024).toFixed(0) + " KB" : (bytes / (1024 * 1024)).toFixed(1) + " MB";
+  const formatDate = (value: string) => new Date(value).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
+  return <section className="section-block media-library">
+    <div className="section-heading"><div><h2>Media library</h2><p>Browse generated images, voiceovers and rendered videos across your projects.</p></div><button className="secondary-button" disabled={!apiConnected || busy} onClick={() => setRefresh((value) => value + 1)}>Refresh library</button></div>
+    {!apiConnected ? <div className="empty-inline">Start the local API to browse your generated media.</div> : <>
+      <div className="media-summary">
+        <div><strong>{counts.image}</strong><span>Images</span></div><div><strong>{counts.audio}</strong><span>Audio files</span></div><div><strong>{counts.video}</strong><span>Videos</span></div>
+      </div>
+      <div className="media-filters">
+        <label>Media type<select value={kind} onChange={(event) => setKind(event.target.value)}><option value="all">All media</option><option value="image">Images</option><option value="audio">Audio</option><option value="video">Videos</option></select></label>
+        <label>Project<select value={projectId} onChange={(event) => setProjectId(event.target.value)}><option value="all">All projects</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
+        <span className="media-result-count">{assets.length} file{assets.length === 1 ? "" : "s"} shown{busy ? " · refreshing" : ""}</span>
+      </div>
+      {assets.length === 0 ? <div className="empty-inline"><Film size={18} /><span>No media files found for this filter. Generate images, voiceovers or videos in Content Studio first.</span></div> : <div className="media-grid">
+        {assets.map((asset) => <article className="media-card" key={asset.id}>
+          <div className="media-preview">
+            {asset.kind === "image" ? <img src={base + asset.file_url} alt={asset.name} loading="lazy" /> : asset.kind === "video" ? <video controls preload="metadata" src={base + asset.file_url} /> : <div className="media-audio"><span>♫</span><audio controls preload="none" src={base + asset.file_url} /></div>}
+          </div>
+          <div className="media-card-copy"><strong title={asset.name}>{asset.name}</strong><span>{asset.project_title}</span><small>{asset.kind.toUpperCase()} · {formatSize(asset.size_bytes)} · {formatDate(asset.modified_at)}</small>{(asset.batch_number || asset.day_number) && <small>{asset.batch_number ? "Batch " + asset.batch_number : ""}{asset.batch_number && asset.day_number ? " · " : ""}{asset.day_number ? "Day " + asset.day_number : ""}</small>}</div>
+        </article>)}
+      </div>}
+    </>}
+  </section>;
+}
+
 function App() {
   const [active, setActive] = useState("Overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -877,7 +931,7 @@ function App() {
 
         <div className="page-content">
           {notice && <div className="notice"><AlertCircle size={16} /><span>{notice}</span><button onClick={() => setNotice("")}>Dismiss</button></div>}
-          {active === "Competitor Research" ? <CompetitorResearch apiConnected={apiConnected} onNotice={setNotice} /> : active === "Analytics & Learning" ? <AnalyticsLearning apiConnected={apiConnected} onNotice={setNotice} /> : active === "Settings" ? <YouTubeSettings apiConnected={apiConnected} onNotice={setNotice} /> : active === "Publishing Queue" ? <PublishingQueue apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Calendar" ? <ContentCalendar apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Studio" ? <ContentStudio apiConnected={apiConnected} workerReady={Boolean(workerState?.registered_handlers.includes("script"))} voiceoverReady={Boolean(workerState?.registered_handlers.includes("voiceover"))} soundEffectsReady={Boolean(workerState?.registered_handlers.includes("sound_effects"))} imageGenerationReady={Boolean(workerState?.registered_handlers.includes("images"))} videoReady={Boolean(workerState?.registered_handlers.includes("video"))} editorialReady={Boolean(workerState?.registered_handlers.includes("short_script") && workerState?.registered_handlers.includes("long_script"))} videoAssemblyReady={Boolean(workerState?.registered_handlers.includes("editorial_video"))} onNotice={setNotice} /> : <>
+          {active === "Competitor Research" ? <CompetitorResearch apiConnected={apiConnected} onNotice={setNotice} /> : active === "Analytics & Learning" ? <AnalyticsLearning apiConnected={apiConnected} onNotice={setNotice} /> : active === "Settings" ? <YouTubeSettings apiConnected={apiConnected} onNotice={setNotice} /> : active === "Media Library" ? <MediaLibrary apiConnected={apiConnected} onNotice={setNotice} /> : active === "Publishing Queue" ? <PublishingQueue apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Calendar" ? <ContentCalendar apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Studio" ? <ContentStudio apiConnected={apiConnected} workerReady={Boolean(workerState?.registered_handlers.includes("script"))} voiceoverReady={Boolean(workerState?.registered_handlers.includes("voiceover"))} soundEffectsReady={Boolean(workerState?.registered_handlers.includes("sound_effects"))} imageGenerationReady={Boolean(workerState?.registered_handlers.includes("images"))} videoReady={Boolean(workerState?.registered_handlers.includes("video"))} editorialReady={Boolean(workerState?.registered_handlers.includes("short_script") && workerState?.registered_handlers.includes("long_script"))} videoAssemblyReady={Boolean(workerState?.registered_handlers.includes("editorial_video"))} onNotice={setNotice} /> : <>
           <section className="welcome-row">
             <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR CHANNEL COMMAND CENTER</div><h1>Good to see you<span className="accent">.</span></h1><p className="welcome-sub">Everything happening with Auto Survival, in one place.</p></div>
             <div className="welcome-actions"><button className={`secondary-button ${paused ? "paused" : ""}`} onClick={() => void toggleAutomation()}>{paused ? <Play size={15} /> : <Pause size={15} />}{paused ? "Resume automation" : "Pause automation"}</button><button className="primary-button" onClick={() => selectNav("Content Studio")}><Plus size={17} /> Create content</button></div>
