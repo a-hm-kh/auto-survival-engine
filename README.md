@@ -49,7 +49,7 @@ The studio now has four research workflows:
 - **Competitor intelligence:** samples public YouTube search results, ranks sampled videos by views, and aggregates the sampled views per channel. This is not private competitor analytics and does not reveal retention, revenue, subscriber conversion, or the full channel catalogue.
 - **Research and source assessment:** Tavily discovers web sources; Gemini reviews returned source excerpts, classifies claims and identifies evidence gaps. Source links are returned alongside the assessment. AI classifications are provisional: open primary sources and manually review important claims before publishing.
 - **Research-backed scriptwriter:** accepts a topic/title, researches it first, then drafts an English Short or long-form script with source markers, source notes and unresolved facts. Generated scripts remain editable and require human approval.
-- **Topic-demand signals:** samples YouTube videos published in the previous 90 days and reports observed views and median views. This is a directional signal, not search volume or a prediction of future views.
+- **Topic-demand signals:** samples YouTube videos published in the previous 90 days, compares six channel pillars, and asks Gemini to propose original topic opportunities from the observed titles and view signals. This is directional evidence, not search volume or a prediction of future views.
 
 ### Integrations and API keys
 
