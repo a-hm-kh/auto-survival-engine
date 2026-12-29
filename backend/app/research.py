@@ -190,7 +190,7 @@ def write_script(topic: str, research: dict[str, Any], format: str = "short",
     return gemini_text(prompt)
 
 
-def discover_topic_demand(max_videos: int = 15) -> dict[str, Any]:
+def discover_topic_demand(max_videos: int = 15, timezone_name: str = "UTC") -> dict[str, Any]:
     """Compare broad channel pillars, then propose topics from their recent performance samples."""
     pillars = [
         "strange history stories",
@@ -217,7 +217,7 @@ def discover_topic_demand(max_videos: int = 15) -> dict[str, Any]:
     try:
         from backend.app import youtube_channel
         if youtube_channel.oauth_status()["connected"]:
-            own = youtube_channel.sync_channel_learning(90, "UTC")
+            own = youtube_channel.sync_channel_learning(90, timezone_name)
             own_channel_context = {
                 "status": "connected",
                 "channel": own["channel"],
