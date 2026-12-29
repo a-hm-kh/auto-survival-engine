@@ -95,4 +95,4 @@ def test_zero_byte_media_is_not_indexed_or_served(media_workspace):
     root, project = media_workspace
     empty = _write_asset(root, project["id"], "batch-01/images/partial.png", b"")
     assert media_library.scan_assets()["total"] == 0
-    assert media_library.get_asset_path(media_library._asset_id("".join(empty.relative_to(root / "projects").parts))) is None
+    assert media_library.get_asset_path(media_library._asset_id(empty.relative_to(root / "projects").as_posix())) is None
