@@ -213,6 +213,11 @@ The Media Library scans the application's local project-media directory and inde
 The old 100-day story generator remains in the repository temporarily for migration safety and existing test coverage, but its creation and generation flow is removed from the active desktop navigation. The new production workspace is intentionally gated until a niche has been researched and approved. Legacy story endpoints are not the current product workflow and will be removed or migrated in a later cleanup after dependent data paths are audited.
 
 
+## Format-length evidence
+
+Second-stage reports now include a descriptive length-bucket comparison (under 60 seconds, 61–180 seconds, and over 180 seconds), median views/day by bucket, and sample median/P75/P90 views/day. These are **duration proxies**, not verified Shorts-versus-long-form classifications: YouTube Shorts can be up to three minutes, and API duration alone does not establish whether a video was distributed as a Short. Unknown durations are reported separately.
+
+These figures describe the returned, search-ranked sample only. They are not platform-wide benchmarks and must not be used as predicted performance for a new channel.
 ## Second-stage niche deep dives
 
 The Niche Intelligence workspace can run a five-query deep dive for an individual candidate. Results are deduplicated by video ID while preserving which query variants surfaced each video. The report includes sampled title-term frequency and public performance observations. It remains exploratory and does not replace independent trend/seasonality research, monetization validation, audience interviews, or production-cost testing.
