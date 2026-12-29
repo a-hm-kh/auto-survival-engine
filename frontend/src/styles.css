@@ -178,3 +178,20 @@
 .publishing-status.rejected{background:#3a2529;color:#f0a3a8!important}
 .publishing-preview video{display:block;width:100%;max-height:560px;background:#08070c;border-radius:12px}
 @media(max-width:700px){.publishing-fields{grid-template-columns:1fr}.publishing-wide{grid-column:auto}.publishing-create,.publishing-preview{padding:16px}.publishing-draft-main{flex-direction:column}}
+
+/* Content calendar */
+.content-calendar{display:flex;flex-direction:column;gap:22px}
+.calendar-editor{padding:24px}
+.calendar-editor-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:22px}
+.calendar-editor-fields label{display:flex;flex-direction:column;gap:8px;color:#aaa5bd;font-size:12px;font-weight:600}
+.calendar-editor-fields input,.calendar-editor-fields select{width:100%;border:1px solid #343044;border-radius:10px;background:#171522;color:#f3f2fa;padding:12px 13px;font:inherit;font-size:13px;outline:none}
+.calendar-editor-fields input:focus,.calendar-editor-fields select:focus{border-color:#8874ef}
+.calendar-agenda{display:flex;flex-direction:column;gap:12px}
+.calendar-entry{display:flex;align-items:center;gap:18px;border:1px solid #302c40;border-radius:14px;background:#171522;padding:16px 18px}
+.calendar-date{width:76px;min-width:76px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 6px;border-radius:10px;background:#242037}
+.calendar-date strong{font-size:15px;color:#f3f2fa}
+.calendar-date span{font-size:12px;color:#a89cdb}
+.calendar-entry-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:5px}
+.calendar-entry-copy strong{font-size:14px;color:#f3f2fa;overflow-wrap:anywhere}
+.calendar-entry-copy span,.calendar-entry-copy small{font-size:11px;color:#9b96ad}
+@media(max-width:700px){.calendar-editor{padding:16px}.calendar-editor-fields{grid-template-columns:1fr}.calendar-entry{align-items:flex-start;flex-wrap:wrap;gap:12px}.calendar-entry-copy{flex-basis:calc(100% - 92px)}.calendar-entry>.secondary-button{margin-left:92px}}
