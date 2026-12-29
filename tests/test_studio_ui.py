@@ -16,6 +16,22 @@ class StudioUiTests(unittest.TestCase):
                        'id="demandView"', 'id="integrationsView"', 'id="productionView"'):
             self.assertIn(marker, html)
 
+
+    def test_research_and_integration_api_routes_are_registered(self):
+        from backend.app.main import app
+        paths = {route.path for route in app.routes}
+        expected = {
+            "/api/integrations",
+            "/api/integrations/{provider}",
+            "/api/integrations/{provider}/test",
+            "/api/research/competitors",
+            "/api/research/topic",
+            "/api/research/script",
+            "/api/research/discover",
+            "/api/research/demand",
+        }
+        self.assertTrue(expected.issubset(paths), expected - paths)
+
     def test_inline_javascript_parses_when_node_is_available(self):
         node = shutil.which("node")
         if not node:
