@@ -90,19 +90,11 @@ def _scene_narration_groups(narration: str, count: int) -> list[str]:
     if not sentences:
         raise EditorialVideoError("Narration is empty; cannot align scenes.")
     count = max(1, min(count, len(sentences)))
-    groups: list[list[str]] = [[] for _ in range(count)]
-    total_words = sum(max(1, len(sentence.split())) for sentence in sentences)
-    target_words = total_words / count
-    group_index = 0
-    words_in_group = 0
-    for index, sentence in enumerate(sentences):
-        remaining_groups = count - group_index
-        remaining_sentences = len(sentences) - index
-        if group_index < count - 1 and groups[group_index] and words_in_group >= target_words and remaining_sentences >= remaining_groups:
-            group_index += 1
-            words_in_group = 0
-        groups[group_index].append(sentence)
-        words_in_group += max(1, len(sentence.split()))
+    groups: list[list[str]] = []
+    for index in range(count):
+        start = index * len(sentences) // count
+        end = (index + 1) * len(sentences) // count
+        groups.append(sentences[start:end])
     return [" ".join(group) for group in groups if group]
 
 
