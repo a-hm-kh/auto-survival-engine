@@ -465,6 +465,21 @@ type IndependentTrend = {
   topics: Array<{ id: string; name: string; status: string; latest_three_months_vs_previous_three_percent: number | null; latest_three_months_year_over_year_percent: number | null; monthly_pageviews: Array<{ month: string; views: number | null }> }>;
   methodology: { interpretation: string; limitations: string[] };
 };
+type MarketOutlook = {
+  status: string;
+  niche_scan_created_at: string | null;
+  previous_niche_scan_created_at: string | null;
+  trend_scan_created_at: string | null;
+  candidate_count: number;
+  candidates: Array<{
+    id: string; name: string; exploratory_score: number | null;
+    previous_exploratory_score: number | null; youtube_score_change_points: number | null;
+    youtube_sample_direction: string; independent_attention_change_percent: number | null;
+    independent_attention_year_over_year_percent: number | null; independent_attention_direction: string;
+    cross_source_alignment: string; evidence_confidence: string; sample_consistency: string; warnings: string[];
+  }>;
+  methodology: { rule: string; limitations: string[] };
+};
 type NicheScan = {
   id: string; created_at: string; market: string; language: string; formats: string[];
   candidate_count: number; video_count: number; candidates: NicheCandidate[];
@@ -483,6 +498,8 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
   const [trends, setTrends] = useState<IndependentTrend | null>(null);
   const [trendBusy, setTrendBusy] = useState(false);
   const [trendHistory, setTrendHistory] = useState<Array<{ id: string; created_at: string; result: IndependentTrend }>>([]);
+  const [marketOutlook, setMarketOutlook] = useState<MarketOutlook | null>(null);
+  const [outlookBusy, setOutlookBusy] = useState(false);
 
   const loadHistory = async () => {
     if (!apiConnected) return;
@@ -543,6 +560,18 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
     finally { setTrendBusy(false); }
   };
 
+  const loadMarketOutlook = async () => {
+    setOutlookBusy(true);
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/intelligence/market-outlook");
+      const data = await response.json() as MarketOutlook & { detail?: string };
+      if (!response.ok) throw new Error(data.detail || "Market outlook failed");
+      setMarketOutlook(data);
+      onNotice(data.status === "available" ? "Cross-source market outlook assembled from saved research; no new API quota was used." : "Market outlook is incomplete. Run and save both research sources first.");
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Market outlook failed."); }
+    finally { setOutlookBusy(false); }
+  };
+
   const runDeepDive = async (nicheId: string) => {
     setDeepBusy(nicheId);
     try {
@@ -578,6 +607,18 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
       <p className="studio-muted">Quota note: this first pass makes up to 10 YouTube search requests (typically 1,000 quota units), plus video-stat enrichment. Do not run repeatedly without a reason.</p>
       <div className="studio-actions"><button className="studio-voice" disabled={trendBusy} onClick={() => void loadIndependentTrends()}>{trendBusy ? "Loading independent trend data..." : "Load independent trend signals"}</button></div>
       <p className="studio-muted">This source uses monthly English Wikipedia article pageviews as an independent public-attention proxy. It does not measure YouTube search demand, buyer intent, or revenue.</p>
+      <div className="studio-actions"><button className="studio-generate" disabled={outlookBusy} onClick={() => void loadMarketOutlook()}>{outlookBusy ? "Building market outlook..." : "Build cross-source market outlook"}</button></div>
+      <p className="studio-muted">Combines already-saved YouTube niche scans with independent attention history. This does not trigger new searches or consume YouTube quota, and deliberately does not blend unlike metrics into one score.</p>
+      {marketOutlook && <div className="studio-editorial-card">
+        <strong>Cross-source market outlook · {marketOutlook.status}</strong>
+        <p className="studio-muted">YouTube samples: {marketOutlook.niche_scan_created_at ? new Date(marketOutlook.niche_scan_created_at).toLocaleString() : "not available"} · Independent attention: {marketOutlook.trend_scan_created_at ? new Date(marketOutlook.trend_scan_created_at).toLocaleString() : "not available"}</p>
+        <div className="competitor-video-list">{marketOutlook.candidates.map((item) => <div className="competitor-video" key={item.id}>
+          <div className="competitor-video-main"><strong>{item.name}</strong><span>{item.cross_source_alignment.replaceAll("-", " ")} · YouTube sample {item.youtube_sample_direction.replaceAll("-", " ")} · Wikipedia attention {item.independent_attention_direction.replaceAll("-", " ")}</span><small>Exploratory score: {fmt(item.exploratory_score)} · prior: {fmt(item.previous_exploratory_score)} · change: {fmt(item.youtube_score_change_points)} points</small><small>Attention proxy: {item.independent_attention_change_percent == null ? "—" : (item.independent_attention_change_percent > 0 ? "+" : "") + item.independent_attention_change_percent + "%"} recent · {item.independent_attention_year_over_year_percent == null ? "—" : (item.independent_attention_year_over_year_percent > 0 ? "+" : "") + item.independent_attention_year_over_year_percent + "%"} year over year</small><small>Evidence quality: {item.evidence_confidence} · sample consistency: {item.sample_consistency}</small></div>
+        </div>)}</div>
+        <p className="studio-muted">{marketOutlook.methodology.rule}</p>
+        <small>{marketOutlook.methodology.limitations.join(" ")}</small>
+      </div>}
+
       {trends && <div className="studio-editorial-card">
         <strong>Independent attention proxy · {trends.period_start} to {trends.period_end}</strong>
         <p className="studio-muted">{trends.methodology.interpretation}</p>
