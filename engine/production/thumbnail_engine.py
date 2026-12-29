@@ -65,36 +65,43 @@ def render_thumbnail_variants(blueprint: dict[str, Any], output_dir: str | Path)
 
     headline = _headline(title)
     variants = [
-        ("curiosity", "#ffcf4a", "WHAT REALLY HAPPENED?"),
-        ("contrast", "#ff665e", "THE STORY THEY MISSED"),
-        ("minimal", "#8fb5ff", ""),
+        ("curiosity", "#ffcf4a", "left"),
+        ("contrast", "#ff665e", "bottom"),
+        ("minimal", "#8fb5ff", "top"),
     ]
     paths: list[Path] = []
-    for name, accent, kicker in variants:
-        image = base.copy().filter(ImageFilter.GaussianBlur(radius=0.25))
+    for name, accent, layout in variants:
+        image = base.copy()
         overlay = Image.new("RGBA", image.size, (5, 10, 22, 0))
-        pixels = overlay.load()
-        # Darken the left half for legible text while retaining the scene.
-        for x in range(720):
-            alpha = int(188 * (1 - x / 900))
-            for y in range(720):
-                pixels[x, y] = (5, 10, 22, alpha)
+        draw_overlay = ImageDraw.Draw(overlay)
+        if layout == "left":
+            draw_overlay.rectangle((0, 0, 700, 720), fill=(5, 10, 22, 185))
+            text_box = (54, 145, 660, 650)
+            marker_box = (54, 48, 340, 96)
+        elif layout == "bottom":
+            draw_overlay.rectangle((0, 420, 1280, 720), fill=(5, 10, 22, 220))
+            text_box = (58, 440, 1210, 690)
+            marker_box = (54, 48, 340, 96)
+        else:
+            draw_overlay.rectangle((650, 0, 1280, 720), fill=(5, 10, 22, 180))
+            text_box = (690, 180, 1220, 650)
+            marker_box = (54, 48, 340, 96)
         image = Image.alpha_composite(image.convert("RGBA"), overlay)
         draw = ImageDraw.Draw(image)
-        # Consistent small channel marker; no fabricated claims or fake UI.
-        draw.rounded_rectangle((54, 48, 340, 96), radius=18, fill=(12, 22, 42, 225))
+        draw.rounded_rectangle(marker_box, radius=18, fill=(12, 22, 42, 225))
         draw.text((76, 59), "THE STORY, EXPLAINED", font=_font(22), fill="#eaf1ff")
+        available_width = text_box[2] - text_box[0]
         title_font = _font(70 if len(headline) < 24 else 58)
-        lines = _fit_lines(draw, headline, title_font, 660, 3)
-        y = 235 if kicker else 275
-        if kicker:
-            draw.text((58, 158), kicker, font=_font(27), fill=accent)
+        lines = _fit_lines(draw, headline, title_font, available_width, 3)
+        line_height = 82
+        total_height = len(lines) * line_height
+        y = max(text_box[1], text_box[1] + (text_box[3] - text_box[1] - total_height) // 2)
         for line in lines:
-            draw.text((56, y), line, font=title_font, fill="#ffffff",
+            draw.text((text_box[0], y), line, font=title_font, fill="#ffffff",
                       stroke_width=3, stroke_fill="#111827")
-            y += 82
-        # A restrained accent rule creates a repeatable visual signature.
-        draw.rounded_rectangle((58, min(y + 12, 650), 250, min(y + 22, 660)),
+            y += line_height
+        draw.rounded_rectangle((text_box[0], min(y + 8, 660),
+                                min(text_box[0] + 190, text_box[2]), min(y + 18, 670)),
                                radius=5, fill=accent)
         path = out / f"thumbnail-{name}.png"
         image.convert("RGB").save(path, "PNG", optimize=True)
