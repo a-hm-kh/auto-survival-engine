@@ -329,6 +329,7 @@ def discover_niches(max_results: int = 5) -> dict[str, Any]:
             "evidence": evidence,
             "commercial_signals": commercial_intent_signals(videos),
             "production_feasibility": production_feasibility_signals(videos),
+            "opportunity_assessment": opportunity_assessment(videos, evidence, commercial_intent_signals(videos), production_feasibility_signals(videos)),
         })
 
     candidates.sort(
@@ -471,6 +472,103 @@ def competitor_and_gap_signals(videos: list[dict[str, Any]], topic_clusters: lis
             "Competitor rankings and topic opportunities describe only this view-ranked, query-dependent sample. "
             "Limited channel coverage is not proof of an unmet market need; validate each lead with more queries, "
             "fresh samples, audience comments, and production tests before choosing a topic."
+        ),
+    }
+
+
+def opportunity_assessment(
+    videos: list[dict[str, Any]],
+    evidence: dict[str, Any],
+    commercial: dict[str, Any],
+    production: dict[str, Any],
+    competitor_analysis: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Build a transparent, exploratory score from observed proxies, never a market verdict."""
+    weights = {
+        "public_demand_proxy": 30,
+        "competitive_opportunity_proxy": 20,
+        "commercial_language_proxy": 15,
+        "observed_supply_repeatability_proxy": 15,
+        "observed_topic_opportunity_proxy": 20,
+    }
+    source_components = evidence.get("components", {})
+    components: dict[str, dict[str, Any]] = {}
+
+    demand = source_components.get("public_demand_signal")
+    if demand is not None:
+        components["public_demand_proxy"] = {
+            "score": round(max(0.0, min(100.0, float(demand))), 1),
+            "basis": "Log-scaled median public views/day in a view-ranked YouTube sample.",
+        }
+    competition = source_components.get("competitive_opportunity_signal")
+    if competition is not None:
+        components["competitive_opportunity_proxy"] = {
+            "score": round(max(0.0, min(100.0, float(competition))), 1),
+            "basis": "Channel diversity and top-three-channel concentration in the sampled results.",
+        }
+
+    offer_shares = commercial.get("commercial_language_share_percent", {})
+    available_offer_shares = [float(value) for value in offer_shares.values() if value is not None]
+    if available_offer_shares:
+        components["commercial_language_proxy"] = {
+            "score": round(sum(available_offer_shares) / len(available_offer_shares), 1),
+            "basis": "Mean share of sampled titles/descriptions containing pricing, review, product/service, or purchase-action language; not revenue evidence.",
+        }
+
+    active_months = production.get("active_publication_months_last_180_days")
+    recent_count = production.get("videos_published_last_180_days")
+    distinct_channels = production.get("distinct_channels")
+    if active_months is not None and recent_count is not None and distinct_channels is not None:
+        supply_score = (
+            min(100.0, float(active_months) / 6 * 50)
+            + min(100.0, float(recent_count) / 20 * 100) * 0.30
+            + min(100.0, float(distinct_channels) / 10 * 100) * 0.20
+        )
+        components["observed_supply_repeatability_proxy"] = {
+            "score": round(supply_score, 1),
+            "basis": "Recent active months (50%), sampled recent video count (30%), and distinct channels (20%); not a creator workload or cost estimate.",
+        }
+
+    if competitor_analysis is not None and competitor_analysis.get("sample_median_views_per_day") is not None:
+        baseline = float(competitor_analysis["sample_median_views_per_day"])
+        leads = competitor_analysis.get("observed_content_opportunities", [])
+        ratios = [
+            float(lead["median_views_per_day"]) / baseline
+            for lead in leads
+            if baseline > 0 and lead.get("median_views_per_day") is not None
+        ]
+        topic_score = min(100.0, max(0.0, (sum(ratios) / len(ratios) - 1) * 50)) if ratios else 0.0
+        components["observed_topic_opportunity_proxy"] = {
+            "score": round(topic_score, 1),
+            "basis": "Relative views/day uplift for recurring topics with limited sampled channel coverage; zero means no qualifying lead was observed in this sample.",
+        }
+
+    required = {"public_demand_proxy", "competitive_opportunity_proxy"}
+    enough_dimensions = len(components) >= 3 and required.issubset(components) and len(videos) >= 5
+    used_weight = sum(weights[key] for key in components)
+    weighted_score = (
+        round(sum(components[key]["score"] * weights[key] for key in components) / used_weight, 1)
+        if enough_dimensions and used_weight else None
+    )
+    return {
+        "exploratory_score": weighted_score,
+        "status": "exploratory-only" if weighted_score is not None else "insufficient-evidence",
+        "component_count": len(components),
+        "available_weight_percent": round(used_weight / sum(weights.values()) * 100, 1),
+        "components": {
+            key: {**value, "weight_percent": weights[key]}
+            for key, value in components.items()
+        },
+        "missing_components": [key for key in weights if key not in components],
+        "interpretation": (
+            "This weighted score ranks research leads only. Its inputs are biased public-sample proxies, "
+            "commercial language is not verified monetization, and publication supply is not production feasibility. "
+            "It is not a forecast, market-size estimate, RPM estimate, or automatic niche decision."
+        ),
+        "scoring_rule": (
+            "Weights: public demand 30%, competition 20%, commercial language 15%, observed supply 15%, "
+            "observed topic opportunities 20%. Missing dimensions are excluded and remaining weights renormalized. "
+            "A score is withheld unless at least five videos and three dimensions including demand and competition are available."
         ),
     }
 
@@ -625,6 +723,7 @@ def research_subniche(niche_id: str, phrase: str, max_results: int = 10) -> dict
         "evidence": score_evidence(videos), "format_sample_summary": _format_sample_summary(videos),
         "commercial_signals": commercial_intent_signals(videos),
         "production_feasibility": production_feasibility_signals(videos),
+        "opportunity_assessment": opportunity_assessment(videos, score_evidence(videos), commercial_intent_signals(videos), production_feasibility_signals(videos)),
         "query_results": query_results,
         "methodology": {
             "version": "sub-niche-1", "source": "YouTube Data API public search and video statistics",
@@ -731,6 +830,7 @@ def deep_dive_niche(niche_id: str, max_results: int = 10) -> dict[str, Any]:
         "topic_signals": [{"term": term, "occurrences": count} for term, count in title_terms.most_common(20)],
         "topic_clusters": topic_clusters,
         "competitor_analysis": competitor_analysis,
+        "opportunity_assessment": opportunity_assessment(videos, score_evidence(videos), commercial_intent_signals(videos), production_feasibility_signals(videos), competitor_analysis),
         "methodology": {
             "version": "deep-dive-1",
             "source": "YouTube Data API public search and video statistics",
