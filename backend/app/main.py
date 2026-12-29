@@ -27,6 +27,7 @@ from app import publishing, media_library
 from app.niche_intelligence import discover_niches, deep_dive_niche, research_subniche
 from app.trend_sources import collect_independent_trends
 from app.market_outlook import build_market_outlook
+from app.decision_brief import build_decision_brief
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
@@ -847,6 +848,15 @@ async def get_market_outlook() -> dict:
     """Build a cross-source outlook from saved scans without consuming API quota."""
     return build_market_outlook(
         niche_scans=fetch_niche_scans(limit=20),
+        trend_scans=fetch_trend_scans(limit=50),
+    )
+
+
+@app.get("/api/intelligence/decision-brief", tags=["intelligence"])
+async def get_niche_decision_brief() -> dict:
+    """Build a cautious next-research queue from saved scans without consuming API quota."""
+    return build_decision_brief(
+        niche_scans=fetch_niche_scans(limit=50),
         trend_scans=fetch_trend_scans(limit=50),
     )
 
