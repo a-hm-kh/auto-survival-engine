@@ -28,7 +28,7 @@ async def restrict_local_browser_origins(request, call_next):
 
 
 
-from backend.app import integrations, research
+from backend.app import integrations, research, youtube_channel
 
 class ApiKeyRequest(BaseModel):
     api_key: str = Field(min_length=12, max_length=512)
@@ -134,6 +134,27 @@ def research_topic_demand(payload: CompetitorRequest):
         raise HTTPException(502, f"YouTube topic-demand research failed: {exc}") from exc
 
 
+
+class YouTubeOAuthClientRequest(BaseModel):
+    client_id: str = Field(min_length=10, max_length=512)
+    client_secret: str = Field(min_length=8, max_length=512)
+class AutoPublishRequest(BaseModel):
+    enabled: bool
+class YouTubePublishRequest(BaseModel):
+    project_id: str = Field(pattern=r"^[a-f0-9]{32}$")
+    title: str = Field(min_length=1, max_length=100)
+    description: str = Field(default="", max_length=5000)
+    tags: list[str] = Field(default_factory=list, max_length=30)
+    scheduled_at: str
+    category_id: str = Field(default="27", max_length=8)
+class YouTubeVideoUpdateRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=100)
+    description: str | None = Field(default=None, max_length=5000)
+    tags: list[str] | None = Field(default=None, max_length=30)
+class LearningSyncRequest(BaseModel):
+    days: int = Field(default=90, ge=28, le=365)
+    timezone: str = Field(default="UTC", max_length=80)
+
 class BlueprintRequest(BaseModel):
     title:str=Field(min_length=1,max_length=160)
     narration:str=Field(min_length=20,max_length=30000)
@@ -171,6 +192,90 @@ def create_project(payload:BlueprintRequest):
                                height=960 if payload.format=="short" else 540)
     return {"project_id":project_id,"blueprint":data,
             "preview_urls":[f"/workspace/{project_id}/storyboard/{p.name}" for p in previews]}
+
+
+@app.get("/api/youtube/status")
+def youtube_status():
+    return youtube_channel.oauth_status()
+
+@app.put("/api/youtube/oauth-client")
+def save_youtube_oauth_client(payload: YouTubeOAuthClientRequest):
+    try:
+        youtube_channel.save_oauth_client(payload.client_id, payload.client_secret)
+        return {"saved": True}
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+@app.post("/api/youtube/oauth/start")
+def start_youtube_oauth():
+    try:
+        return youtube_channel.start_oauth()
+    except RuntimeError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+@app.get("/api/youtube/oauth/callback", response_class=HTMLResponse)
+def youtube_oauth_callback(code: str = "", state: str = "", error: str = ""):
+    if error:
+        return HTMLResponse("<h2>YouTube connection was not completed.</h2><p>Return to the local studio and try again.</p>", status_code=400)
+    try:
+        result = youtube_channel.complete_oauth(code, state)
+        title = result["channel"].get("title", "your channel")
+        return HTMLResponse(f"<h2>YouTube connected successfully</h2><p>Connected channel: {title}</p><p>You can close this tab and return to Auto Survival Engine.</p>")
+    except Exception as exc:
+        return HTMLResponse(f"<h2>YouTube connection failed</h2><p>{str(exc)}</p><p>Return to the local studio and try again.</p>", status_code=400)
+
+@app.post("/api/youtube/disconnect")
+def disconnect_youtube():
+    return youtube_channel.disconnect()
+
+@app.put("/api/youtube/auto-publish")
+def set_youtube_auto_publish(payload: AutoPublishRequest):
+    return youtube_channel.set_auto_publish_enabled(payload.enabled)
+
+@app.post("/api/youtube/publish")
+def publish_youtube_video(payload: YouTubePublishRequest):
+    project = _project_path(payload.project_id)
+    video = project / "final.mp4"
+    if not video.exists():
+        raise HTTPException(400, "Render the MP4 before scheduling publication.")
+    try:
+        return youtube_channel.upload_scheduled_video(
+            video, payload.title, payload.description, payload.tags,
+            payload.scheduled_at, payload.category_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"YouTube upload failed: {exc}") from exc
+
+@app.get("/api/youtube/videos")
+def youtube_recent_videos():
+    try:
+        return {"videos": youtube_channel.list_recent_videos(50)}
+    except Exception as exc:
+        raise HTTPException(502, f"Could not load channel videos: {exc}") from exc
+
+@app.post("/api/youtube/learning/sync")
+def sync_youtube_learning(payload: LearningSyncRequest):
+    try:
+        return youtube_channel.sync_channel_learning(payload.days, payload.timezone)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"Channel learning sync failed: {exc}") from exc
+
+@app.put("/api/youtube/videos/{video_id}")
+def update_youtube_video(video_id: str, payload: YouTubeVideoUpdateRequest):
+    if not re.fullmatch(r"[A-Za-z0-9_-]{6,20}", video_id):
+        raise HTTPException(400, "Invalid YouTube video ID")
+    try:
+        return youtube_channel.update_video_metadata(
+            video_id, payload.title, payload.description, payload.tags)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"Could not update YouTube video: {exc}") from exc
 
 @app.get("/api/projects/{project_id}")
 def get_project(project_id:str):
