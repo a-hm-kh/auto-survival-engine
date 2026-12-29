@@ -7,7 +7,7 @@ from typing import Any
 
 import httpx
 
-from backend.app.integrations import get_api_key
+from backend.app.integrations import get_api_key\nfrom engine.production.competitor_thumbnail_analysis import analyze_public_thumbnail
 
 TIMEOUT = 35.0
 GEMINI_MODEL = "gemini-3.8-flash"
@@ -68,12 +68,19 @@ def competitor_analysis(query: str, max_videos: int = 25) -> dict[str, Any]:
     videos, channels = [], {}
     for item in stats.get("items", []):
         snip, stat = item.get("snippet", {}), item.get("statistics", {})
+        thumbnail_set = snip.get("thumbnails", {})
+        thumbnail = (thumbnail_set.get("maxres") or thumbnail_set.get("standard")
+                     or thumbnail_set.get("high") or thumbnail_set.get("medium")
+                     or thumbnail_set.get("default") or {})
         row = {"video_id": item["id"], "title": snip.get("title", ""),
                "channel": snip.get("channelTitle", ""), "channel_id": snip.get("channelId", ""),
                "published_at": snip.get("publishedAt", ""),
                "views": int(stat.get("viewCount", 0)),
                "likes": int(stat.get("likeCount", 0)),
                "comments": int(stat.get("commentCount", 0)),
+               "thumbnail_url": thumbnail.get("url", ""),
+               "thumbnail_width": thumbnail.get("width"),
+               "thumbnail_height": thumbnail.get("height"),
                "url": f"https://www.youtube.com/watch?v={item['id']}"}
         videos.append(row)
         channel = channels.setdefault(row["channel_id"], {"channel_id": row["channel_id"],
@@ -97,6 +104,15 @@ def competitor_analysis(query: str, max_videos: int = 25) -> dict[str, Any]:
             channel["description"] = item.get("snippet", {}).get("description", "")[:500]
     ranked = sorted(channels.values(), key=lambda c: c["sampled_views"], reverse=True)
     ranked_videos = sorted(videos, key=lambda x: x["views"], reverse=True)
+    # Analyze a bounded subset to keep research latency and network usage predictable.
+    visual_sample = []
+    for video in ranked_videos[:12]:
+        visual = analyze_public_thumbnail(video.get("thumbnail_url", "")) if video.get("thumbnail_url") else {
+            "status": "unavailable", "reason": "No public thumbnail URL returned by YouTube."}
+        video["thumbnail_visual"] = visual
+        if visual.get("status") == "analyzed":
+            visual_sample.append({"video_id": video["video_id"], "title": video["title"],
+                                  "channel": video["channel"], "visual": visual})
     insights = "Connect Google Gemini to generate a narrative competitor breakdown."
     try:
         prompt = (
@@ -112,7 +128,9 @@ def competitor_analysis(query: str, max_videos: int = 25) -> dict[str, Any]:
         insights = f"AI breakdown unavailable: {exc}"
     return {"query": query, "sample_size": len(videos), "videos": ranked_videos,
             "channels": ranked, "insights": insights,
-            "limitations": "Search sample only; not full-channel analytics, retention, revenue or demographics."}
+            "thumbnail_visual_sample_size": len(visual_sample),
+            "thumbnail_visual_patterns": visual_sample,
+            "limitations": "Search sample only; not full-channel analytics, retention, revenue or demographics. Thumbnail analysis uses pixel-level composition signals only; it does not read text, identify faces, or reveal competitor CTR."}
 
 
 def topic_demand(query: str, max_videos: int = 25, include_ideas: bool = True) -> dict[str, Any]:
