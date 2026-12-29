@@ -23,7 +23,7 @@ from app.editorial_video import render_editorial_video
 from app import youtube_integration
 from app.competitor_research import research_competitors
 from app.analytics_learning import performance_report, build_learning_brief
-from app import publishing
+from app import publishing, media_library
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
@@ -842,3 +842,29 @@ async def unschedule_publishing_draft(draft_id: str) -> dict:
     if draft is None:
         raise HTTPException(status_code=404, detail="Publishing draft not found.")
     return {"draft": draft, "publishing_enabled": False}
+
+@app.get("/api/media", tags=["media"])
+async def list_media_assets(
+    project_id: str | None = None,
+    kind: Literal["all", "image", "audio", "video"] = "all",
+    limit: int = Query(default=200, ge=1, le=500),
+) -> dict:
+    try:
+        return media_library.scan_assets(project_id=project_id, kind=kind, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+@app.get("/api/media/{asset_id}/file", tags=["media"])
+async def get_media_asset_file(asset_id: str):
+    path = media_library.get_asset_path(asset_id)
+    if path is None or not path.is_file():
+        raise HTTPException(status_code=404, detail="Media asset not found.")
+    media_type = media_library.ALLOWED_EXTENSIONS.get(path.suffix.lower())
+    if media_type == "image":
+        from mimetypes import guess_type
+        content_type = guess_type(path.name)[0] or "application/octet-stream"
+    elif media_type == "video":
+        content_type = "video/mp4"
+    else:
+        content_type = "audio/mpeg" if path.suffix.lower() == ".mp3" else "audio/wav"
+    return FileResponse(path, media_type=content_type, filename=path.name)
