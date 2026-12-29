@@ -27,6 +27,12 @@ class BlueprintTests(unittest.TestCase):
         self.assertIn("historical_map", scene.suggested_assets)
         self.assertIn("ship", scene.suggested_assets)
 
+    def test_identifies_eiffel_tower_and_ship_assets(self):
+        tower = build_blueprint("The Eiffel Tower", "The Eiffel Tower became a famous landmark.")
+        self.assertIn("eiffel_tower", tower.scenes[0].suggested_assets)
+        voyage = build_blueprint("The voyage", "Three ships crossed the ocean.")
+        self.assertIn("ship", voyage.scenes[0].suggested_assets)
+
     def test_engineering_story_proposes_diagram(self):
         result = build_blueprint(
             "A great dam", "Workers built a dam using a complex machine.",
