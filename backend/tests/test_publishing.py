@@ -153,3 +153,15 @@ def test_publishing_schema_migration_is_idempotent(publishing_workspace):
     with database.connect() as connection:
         columns = {row["name"] for row in connection.execute("PRAGMA table_info(publishing_drafts)")}
     assert {"scheduled_at", "schedule_timezone"}.issubset(columns)
+
+def test_rejecting_scheduled_draft_clears_its_calendar_entry(publishing_workspace):
+    root, project = publishing_workspace
+    _write_short_assets(root, project["id"])
+    draft = publishing.create_draft(project["id"], "short", 1, "Reject this", "")
+    local_time = datetime.now(ZoneInfo("UTC")) + timedelta(days=1)
+    publishing.schedule_draft(draft["id"], local_time.isoformat(), "UTC")
+
+    rejected = publishing.set_draft_status(draft["id"], "rejected")
+    assert rejected["scheduled_at"] is None
+    assert rejected["schedule_timezone"] is None
+    assert publishing.list_calendar_items() == []
