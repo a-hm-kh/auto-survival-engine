@@ -84,6 +84,20 @@ class ResearchWorkflowTests(unittest.TestCase):
         self.assertEqual(result["window_days"], 90)
         self.assertEqual(youtube.call_args_list[0].args[0], "search")
 
+
+    @patch("backend.app.research.gemini_text", return_value="Ranked topics")
+    @patch("backend.app.research.topic_demand")
+    def test_automatic_discovery_compares_all_channel_pillars(self, demand, _gemini):
+        demand.side_effect = lambda query, max_videos, include_ideas: {
+            "query": query, "median_views": 100 if query == "strange history stories" else 50,
+            "total_views": 500, "sample_size": 5, "videos": []
+        }
+        result = research.discover_topic_demand(5)
+        self.assertEqual(len(result["pillars"]), 6)
+        self.assertEqual(result["ranked_pillars"][0], "strange history stories")
+        self.assertEqual(result["topic_opportunities"], "Ranked topics")
+        self.assertTrue(all(call.kwargs["include_ideas"] is False for call in demand.call_args_list))
+
     @patch("backend.app.research.gemini_text", return_value="SCRIPT\nA clear opening.\nSOURCE NOTES")
     def test_script_prompt_requires_evidence_markers(self, gemini):
         result = research.write_script("A topic", {"sources": [{"url": "https://example.org"}]})
