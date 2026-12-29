@@ -33,6 +33,21 @@ def test_collect_independent_trends_compares_complete_month_windows(monkeypatch)
     assert "not YouTube search volume" in result["methodology"]["interpretation"]
 
 
+def test_missing_months_are_not_misreported_as_zero_growth(monkeypatch):
+    def sparse_fetch(article, start, end, timeout=12.0):
+        return {"items": [
+            {"timestamp": "2026100100", "views": 100},
+            {"timestamp": "2026110100", "views": 120},
+        ]}
+
+    monkeypatch.setattr(trend_sources, "_fetch_pageviews", sparse_fetch)
+    result = trend_sources.collect_independent_trends(months=12, today=date(2026, 12, 29))
+    topic = result["topics"][0]
+    assert topic["status"] == "available"
+    assert topic["monthly_pageviews"][-3]["views"] is None
+    assert topic["latest_three_months_vs_previous_three_percent"] is None
+
+
 def test_collect_independent_trends_keeps_provider_failures_explicit(monkeypatch):
     def fail(*args, **kwargs):
         raise TimeoutError("provider timed out")
