@@ -19,6 +19,59 @@ def _seconds(value: float) -> str:
     return f"{max(0.0, float(value)):.3f}"
 
 
+def fit_scene_durations_to_audio(blueprint: dict[str, Any], audio_duration: float) -> dict[str, Any]:
+    """Scale scene timing to real narration duration without changing narration."""
+    import copy
+    if audio_duration <= 0:
+        raise ValueError("Narration audio duration must be positive")
+    result = copy.deepcopy(blueprint)
+    scenes = result.get("scenes", [])
+    estimated = sum(float(scene["duration_seconds"]) for scene in scenes)
+    if not scenes or estimated <= 0:
+        raise ValueError("Blueprint has no valid scene durations")
+    for scene in scenes:
+        scene["duration_seconds"] = round(float(scene["duration_seconds"]) * audio_duration / estimated, 3)
+    drift = round(audio_duration - sum(float(s["duration_seconds"]) for s in scenes), 3)
+    scenes[-1]["duration_seconds"] = round(float(scenes[-1]["duration_seconds"]) + drift, 3)
+    result["total_duration_seconds"] = round(audio_duration, 3)
+    return result
+
+
+def probe_media_duration(path: str | Path, *, ffprobe: str = "ffprobe") -> float:
+    if shutil.which(ffprobe) is None:
+        raise FileNotFoundError("FFprobe was not found on PATH")
+    completed = subprocess.run(
+        [ffprobe, "-v", "error", "-show_entries", "format=duration",
+         "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+        capture_output=True, text=True, check=False,
+    )
+    if completed.returncode:
+        raise RuntimeError("Could not read narration duration: " + completed.stderr[-1000:])
+    try:
+        duration = float(completed.stdout.strip())
+    except ValueError as exc:
+        raise RuntimeError("FFprobe returned an invalid media duration") from exc
+    if duration <= 0:
+        raise ValueError("Narration audio has no duration")
+    return duration
+
+
+def _write_srt(scenes: list[dict[str, Any]], output: Path) -> None:
+    def stamp(seconds: float) -> str:
+        milliseconds = int(round(seconds * 1000))
+        hours, remainder = divmod(milliseconds, 3_600_000)
+        minutes, remainder = divmod(remainder, 60_000)
+        secs, millis = divmod(remainder, 1000)
+        return f"{hours:02}:{minutes:02}:{secs:02},{millis:03}"
+    cursor = 0.0
+    rows = []
+    for index, scene in enumerate(scenes, 1):
+        end = cursor + float(scene["duration_seconds"])
+        rows.append(f"{index}\n{stamp(cursor)} --> {stamp(end)}\n{scene['narration']}\n")
+        cursor = end
+    output.write_text("\n".join(rows), encoding="utf-8")
+
+
 def build_audio_filter(*, has_music: bool, has_effects: bool, duration: float,
                        voice_gain: float = 1.0, music_gain: float = 0.16,
                        effects_gain: float = 0.12) -> tuple[str, str]:
@@ -75,11 +128,16 @@ def assemble_video(
     if fmt not in {"short","long"}:
         raise ValueError("video format must be short or long")
     width,height=(1080,1920) if fmt=="short" else (1920,1080)
-    duration=sum(float(s["duration_seconds"]) for s in scenes)
-    if duration<=0 or fps<1 or fps>60:
-        raise ValueError("Invalid timeline duration or fps")
+    if fps<1 or fps>60:
+        raise ValueError("Invalid fps")
     out=Path(output_mp4).resolve()
     out.parent.mkdir(parents=True,exist_ok=True)
+    audio_duration=probe_media_duration(narration)
+    timed_blueprint=fit_scene_durations_to_audio(blueprint,audio_duration)
+    scenes=timed_blueprint["scenes"]
+    duration=sum(float(s["duration_seconds"]) for s in scenes)
+    subtitle_path=out.with_suffix(".srt")
+    _write_srt(scenes,subtitle_path)
     with tempfile.TemporaryDirectory(prefix="auto-survival-") as temp:
         work=Path(temp)
         concat=work/"scenes.txt"
@@ -114,6 +172,6 @@ def assemble_video(
         raise RuntimeError("FFmpeg did not create a valid output file")
     return {
         "output":str(out),"duration_seconds":round(duration,3),
-        "resolution":f"{width}x{height}","fps":fps,"size_bytes":out.stat().st_size,
+        "resolution":f"{width}x{height}","fps":fps,"size_bytes":out.stat().st_size,"subtitle":str(subtitle_path),
         "audio_tracks":{"narration":True,"music":bool(music),"effects":bool(effects)},
     }
