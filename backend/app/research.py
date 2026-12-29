@@ -7,7 +7,8 @@ from typing import Any
 
 import httpx
 
-from backend.app.integrations import get_api_key\nfrom engine.production.competitor_thumbnail_analysis import analyze_public_thumbnail
+from backend.app.integrations import get_api_key
+from engine.production.competitor_thumbnail_analysis import analyze_public_thumbnail
 
 TIMEOUT = 35.0
 GEMINI_MODEL = "gemini-3.8-flash"
