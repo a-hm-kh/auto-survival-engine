@@ -79,6 +79,10 @@ def initialize_database() -> None:
                 updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 PRIMARY KEY(project_id, day_number)
             );
+            CREATE TABLE IF NOT EXISTS niche_scans (
+                id TEXT PRIMARY KEY, result_json TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
             CREATE TABLE IF NOT EXISTS analytics_snapshots (
                 id TEXT PRIMARY KEY, start_date TEXT NOT NULL, end_date TEXT NOT NULL,
                 report_json TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -471,3 +475,31 @@ def fetch_latest_analytics_snapshot() -> dict | None:
         "report": json.loads(row["report_json"]),
         "created_at": row["created_at"],
     }
+
+
+
+def save_niche_scan(result: dict) -> str:
+    scan_id = str(uuid4())
+    with connect() as connection:
+        connection.execute(
+            "INSERT INTO niche_scans (id, result_json) VALUES (?, ?)",
+            (scan_id, json.dumps(result, ensure_ascii=False)),
+        )
+        connection.execute(
+            """DELETE FROM niche_scans WHERE id NOT IN
+            (SELECT id FROM niche_scans ORDER BY created_at DESC LIMIT 20)"""
+        )
+    return scan_id
+
+
+def fetch_niche_scans(limit: int = 10) -> list[dict]:
+    with connect() as connection:
+        rows = connection.execute(
+            """SELECT id, result_json, created_at FROM niche_scans
+            ORDER BY created_at DESC LIMIT ?""", (limit,)
+        ).fetchall()
+    return [{
+        "id": row["id"],
+        "result": json.loads(row["result_json"]),
+        "created_at": row["created_at"],
+    } for row in rows]
