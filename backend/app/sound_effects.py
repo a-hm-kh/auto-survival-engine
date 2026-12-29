@@ -96,6 +96,8 @@ def _write_scene_effect_track(path: Path, narration: str, scene_descriptions: li
     scene_profiles: list[str] = []
     try:
         raw_segments: list[bytes] = []
+        target_frames = round(duration * SAMPLE_RATE)
+        frames_written = 0
         for index, (description, caption, seconds) in enumerate(
             zip(scene_descriptions, groups, durations), start=1
         ):
@@ -107,8 +109,13 @@ def _write_scene_effect_track(path: Path, narration: str, scene_descriptions: li
             with wave.open(str(segment_path), "rb") as source:
                 if source.getnchannels() != 1 or source.getsampwidth() != 2 or source.getframerate() != SAMPLE_RATE:
                     raise SoundEffectsError("Scene effect segment has an unexpected audio format.")
-                required_frames = round(seconds * SAMPLE_RATE)
-                raw_segments.append(source.readframes(required_frames))
+                required_frames = (
+                    target_frames - frames_written if index == len(scene_descriptions)
+                    else round(seconds * SAMPLE_RATE)
+                )
+                segment = source.readframes(required_frames)
+                raw_segments.append(segment)
+                frames_written += len(segment) // (source.getnchannels() * source.getsampwidth())
         with wave.open(str(path), "wb") as target:
             target.setnchannels(1)
             target.setsampwidth(2)
