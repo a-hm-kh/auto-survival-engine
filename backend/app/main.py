@@ -20,7 +20,89 @@ WORKSPACE.mkdir(parents=True,exist_ok=True)
 app=FastAPI(title="Auto Survival Engine",version="0.1.0")
 app.mount("/workspace",StaticFiles(directory=WORKSPACE),name="workspace")
 
-class BlueprintRequest(BaseModel):
+
+from backend.app import integrations, research
+
+class ApiKeyRequest(BaseModel):
+    api_key: str = Field(min_length=12, max_length=512)
+class CompetitorRequest(BaseModel):
+    query: str = Field(min_length=2, max_length=200)
+    max_videos: int = Field(default=25, ge=5, le=50)
+class TopicResearchRequest(BaseModel):
+    topic: str = Field(min_length=3, max_length=300)
+class ScriptRequest(TopicResearchRequest):
+    format: Literal["short", "long"] = "short"
+    target_minutes: int = Field(default=6, ge=2, le=30)
+    tone: str = Field(default="curious, cinematic, clear", max_length=120)
+
+@app.get("/api/integrations")
+def list_integrations():
+    try:
+        return {"providers": integrations.configured_providers()}
+    except Exception as exc:
+        raise HTTPException(503, f"Secure credential storage is unavailable: {exc}") from exc
+
+@app.put("/api/integrations/{provider}")
+def put_integration(provider: str, payload: ApiKeyRequest):
+    try:
+        integrations.save_api_key(provider, payload.api_key)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(503, f"Could not store the key in the operating-system credential vault: {exc}") from exc
+    return {"saved": True, "provider": provider}
+
+@app.delete("/api/integrations/{provider}")
+def remove_integration(provider: str):
+    try:
+        integrations.delete_api_key(provider)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(503, f"Could not remove the key from the operating-system credential vault: {exc}") from exc
+    return {"deleted": True, "provider": provider}
+
+@app.post("/api/research/competitors")
+def research_competitors(payload: CompetitorRequest):
+    try:
+        return research.competitor_analysis(payload.query, payload.max_videos)
+    except RuntimeError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"YouTube competitor research failed: {exc}") from exc
+
+@app.post("/api/research/topic")
+def research_topic(payload: TopicResearchRequest):
+    try:
+        return research.research_topic(payload.topic)
+    except RuntimeError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"Research or source analysis failed: {exc}") from exc
+
+@app.post("/api/research/script")
+def generate_researched_script(payload: ScriptRequest):
+    try:
+        evidence = research.research_topic(payload.topic)
+        script = research.write_script(payload.topic, evidence, payload.format,
+                                       payload.target_minutes, payload.tone)
+        return {"topic": payload.topic, "format": payload.format, "script": script,
+                "research": evidence}
+    except RuntimeError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"Research-backed script generation failed: {exc}") from exc
+
+@app.post("/api/research/demand")
+def research_topic_demand(payload: CompetitorRequest):
+    try:
+        return research.topic_demand(payload.query, payload.max_videos)
+    except RuntimeError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(502, f"YouTube topic-demand research failed: {exc}") from exc
+
+\nclass BlueprintRequest(BaseModel):
     title:str=Field(min_length=1,max_length=160)
     narration:str=Field(min_length=20,max_length=30000)
     format:Literal["short","long"]="short"
