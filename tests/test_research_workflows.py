@@ -36,6 +36,18 @@ class ResearchWorkflowTests(unittest.TestCase):
 
 
 
+    @patch("backend.app.research.get_api_key", return_value="gemini-test-secret-key")
+    @patch("backend.app.research._gemini_post_with_retry")
+    def test_gemini_falls_back_to_generate_content_after_interactions_failure(self, post, _key):
+        fallback = Mock()
+        fallback.json.return_value = {"candidates": [{"content": {"parts": [{"text": "Recovered analysis"}]}}]}
+        post.side_effect = [RuntimeError("Interactions API HTTP 503"), fallback]
+        self.assertEqual(research.gemini_text("analyze channel"), "Recovered analysis")
+        self.assertIn("/v1beta/interactions", post.call_args_list[0].args[0])
+        self.assertIn(":generateContent", post.call_args_list[1].args[0])
+        self.assertEqual(post.call_args_list[1].args[2]["contents"][0]["parts"][0]["text"], "analyze channel")
+
+
     @patch("backend.app.research.analyze_public_thumbnail", return_value={"status": "analyzed", "mean_luminance": 0.4})
     @patch("backend.app.research.gemini_text", return_value="Competitor insights")
     @patch("backend.app.research._youtube_get")
