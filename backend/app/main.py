@@ -444,6 +444,15 @@ def render_project(project_id:str,payload:RenderRequest):
             effects_audio=effects_file,
             fps=payload.fps,music_gain=payload.music_gain,effects_gain=payload.effects_gain)
     except Exception as exc: raise HTTPException(500,f"Video render failed: {exc}") from exc
+    thumbnail_urls = []
+    try:
+        thumbnail_paths = render_thumbnail_variants(data, project / "thumbnails")
+        thumbnail_urls = [f"/workspace/{project_id}/thumbnails/{path.name}" for path in thumbnail_paths]
+    except Exception as exc:
+        # Thumbnail failure must not discard a successfully rendered video.
+        thumbnail_error = str(exc)
+    else:
+        thumbnail_error = None
     publication = None
     auto_upload_error = None
     if payload.auto_upload_after_render:
@@ -464,7 +473,8 @@ def render_project(project_id:str,payload:RenderRequest):
             auto_upload_error = str(exc)
     return {**result,"video_url":f"/workspace/{project_id}/final.mp4",
             "subtitle_url":f"/workspace/{project_id}/final.srt",
-            "publication": publication, "auto_upload_error": auto_upload_error}
+            "publication": publication, "auto_upload_error": auto_upload_error,
+            "thumbnail_urls": thumbnail_urls, "thumbnail_error": thumbnail_error}
 
 @app.get("/api/projects/{project_id}/video")
 def download_video(project_id:str):
