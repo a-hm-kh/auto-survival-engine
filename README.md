@@ -41,20 +41,21 @@ The former fixed "100 Days" story format is not part of the approved channel str
 
 ## Current status
 
-**Implemented:** dependency-free Python Stickman foundation with named-joint poses, validation, deterministic interpolation, reusable idle/point/wave/walk clips, and SVG rendering. The scene timeline supports multiple independently timed actors, looping clips, simple vector props (rectangle/circle/line/text), camera position/zoom keyframes, and timestamp-based SVG frame sampling.
+**Implemented:** dependency-free Python Stickman foundation with named-joint poses, validation, deterministic interpolation, reusable idle/point/wave/walk clips, and SVG rendering. The scene timeline supports multiple independently timed actors, looping clips, simple vector props (rectangle/circle/line/text), camera position/zoom keyframes, and timestamp-based SVG frame sampling. A runnable demo exports three sample frames.
 
-**Automated tests:** standard-library unittest suites cover the character core and timeline. A GitHub Actions workflow runs the complete test suite on pushes and pull requests.
+**Automated tests:** standard-library unittest suites cover the character core and timeline. GitHub Actions is configured to run tests on pushes and pull requests; check the Actions run for the current result.
 
 **Not yet implemented:** full inverse kinematics, illustrated prop catalogue, scene transitions, per-layer parallax, audio/subtitle timeline, preview playback, FFmpeg video encoding, desktop integration, YouTube connection, analytics ingestion, and publishing. Do not treat UI controls or planned integrations as implemented unless their backend behaviour and tests exist.
 
-## Run tests and demo
+## Run tests and demos
 
 ```bash
 python -m unittest discover -s tests -v
 python -m engine.stickman.demo
+python -m engine.stickman.timeline_demo
 ```
 
-The demo writes `stickman-demo.svg` in the current working directory.
+The demos write SVG files in the current working directory.
 
 ## Security
 
