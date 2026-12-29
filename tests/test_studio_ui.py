@@ -13,7 +13,7 @@ class StudioUiTests(unittest.TestCase):
     def test_new_research_and_integration_views_are_present(self):
         html = STUDIO.read_text(encoding="utf-8")
         for marker in ('id="competitorsView"', 'id="researchView"', 'id="scriptView"',
-                       'id="demandView"', 'id="integrationsView"', 'id="channelView"', 'id="productionView"'):
+                       'id="demandView"', 'id="nicheView"', 'id="integrationsView"', 'id="channelView"', 'id="productionView"'):
             self.assertIn(marker, html)
 
 
@@ -29,6 +29,10 @@ class StudioUiTests(unittest.TestCase):
             "/api/research/script",
             "/api/research/discover",
             "/api/research/demand",
+            "/api/intelligence/niches/history",
+            "/api/intelligence/niches/discover",
+            "/api/intelligence/niches/{niche_id}/deep-dive",
+            "/api/intelligence/trends",
             "/api/youtube/status",
             "/api/youtube/oauth-client",
             "/api/youtube/oauth/start",
