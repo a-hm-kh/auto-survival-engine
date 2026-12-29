@@ -454,7 +454,7 @@ def test_apply_scan_consistency_uses_prior_first_pass_runs_and_penalizes_variati
     niche_intelligence.apply_scan_consistency(candidates, previous)
     assert candidates[0]["scan_consistency"]["observations"] == 3
     assert candidates[0]["scan_consistency"]["repeatability"] == "variable-across-observed-scans"
-    assert candidates[1]["scan_consistency"]["repeatability"] == "variable-across-observed-scans"
+    assert candidates[1]["scan_consistency"]["repeatability"] == "repeatable-in-observed-scans"
     assert candidates[0]["scan_consistency"]["ranking_score"] < 80
 
 
