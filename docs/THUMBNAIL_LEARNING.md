@@ -23,8 +23,9 @@ They are distinct from the targeted YouTube Analytics API. See Google's
 ## Safety and interpretation
 
 - Variant-to-video association is recorded only after the owner applies a thumbnail.
-- Imported daily rows are upserted by video and report date, making re-imports safe.
-- CTR is aggregated as impressions-weighted CTR, not a simple average of daily percentages.
+- Imported daily rows are upserted by video and report date. Report IDs are persisted to skip already-imported downloads.
+- Thumbnail application history is retained; report days on which a new thumbnail was applied are excluded from variant comparisons because that day's impressions may contain mixed exposure.
+- CTR is normalized to a 0–1 ratio (accepting either ratio-form or percentage-form CSV values) and aggregated as impressions-weighted CTR, not a simple average of daily percentages.
 - A variant is marked as having a minimum sample only after both 5,000 impressions and
   three distinct videos by default.
 - These are descriptive comparisons, not randomized A/B tests. Topic, title, traffic
