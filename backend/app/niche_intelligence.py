@@ -51,6 +51,51 @@ def _median(values: list[float]) -> float:
     return ordered[middle] if len(ordered) % 2 else (ordered[middle - 1] + ordered[middle]) / 2
 
 
+def _percentile(values: list[float], percentile: float) -> float | None:
+    if not values:
+        return None
+    ordered = sorted(values)
+    position = (len(ordered) - 1) * percentile
+    lower = math.floor(position)
+    upper = math.ceil(position)
+    if lower == upper:
+        return round(ordered[lower], 1)
+    fraction = position - lower
+    return round(ordered[lower] * (1 - fraction) + ordered[upper] * fraction, 1)
+
+
+def _format_sample_summary(videos: list[dict[str, Any]]) -> dict[str, Any]:
+    # Duration buckets are rough proxies; duration cannot prove actual Shorts format.
+    known = [video for video in videos if video.get("duration_seconds") is not None]
+    buckets = {
+        "short_under_60s": [v for v in known if v["duration_seconds"] <= 60],
+        "short_61_to_180s": [v for v in known if 60 < v["duration_seconds"] <= 180],
+        "longer_than_180s": [v for v in known if v["duration_seconds"] > 180],
+    }
+    summary: dict[str, Any] = {
+        "videos_with_duration": len(known),
+        "duration_unknown": len(videos) - len(known),
+        "duration_buckets": {},
+        "all_sample": {},
+    }
+    for label, sample in buckets.items():
+        daily = [float(v["views_per_day"]) for v in sample if v.get("views_per_day") is not None]
+        summary["duration_buckets"][label] = {
+            "video_count": len(sample),
+            "share_percent": round(len(sample) / len(known) * 100, 1) if known else None,
+            "median_views_per_day": _median(daily) if daily else None,
+        }
+    daily_all = [float(v["views_per_day"]) for v in videos if v.get("views_per_day") is not None]
+    summary["all_sample"] = {
+        "median_views_per_day": _median(daily_all) if daily_all else None,
+        "p75_views_per_day": _percentile(daily_all, 0.75),
+        "p90_views_per_day": _percentile(daily_all, 0.90),
+        "median_views": _median([float(v.get("views", 0)) for v in videos]) if videos else None,
+        "distinct_channels": len({v.get("channel_id") for v in videos if v.get("channel_id")}),
+    }
+    summary["warning"] = "Duration buckets are not authoritative Shorts/long-form labels; treat them as length proxies only."
+    return summary
+
 def score_evidence(videos: list[dict[str, Any]]) -> dict[str, Any]:
     """Produce a transparent first-pass score from public YouTube observations.
 
@@ -358,6 +403,7 @@ def deep_dive_niche(niche_id: str, max_results: int = 10) -> dict[str, Any]:
         "unique_video_count": len(videos),
         "videos": sorted(videos, key=lambda video: video["views"], reverse=True),
         "evidence": score_evidence(videos),
+        "format_sample_summary": _format_sample_summary(videos),
         "query_results": query_results,
         "topic_signals": [{"term": term, "occurrences": count} for term, count in title_terms.most_common(20)],
         "methodology": {
