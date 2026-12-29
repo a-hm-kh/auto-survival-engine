@@ -20,6 +20,7 @@ from backend.app import integrations
 SERVICE = "AutoSurvivalEngine.YouTube"
 SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
+    "https://www.googleapis.com/auth/youtube.force-ssl",
     "https://www.googleapis.com/auth/youtube.readonly",
     "https://www.googleapis.com/auth/yt-analytics.readonly",
 ]
@@ -142,7 +143,7 @@ def disconnect() -> dict[str, bool]:
                        data={"token": token["refresh_token"]}, timeout=15)
         except httpx.HTTPError:
             pass
-    for name in ("oauth_token", "client_id", "client_secret", "auto_publish"):
+    for name in ("oauth_token", "auto_publish"):
         try:
             keyring.delete_password(SERVICE, name)
         except keyring.errors.PasswordDeleteError:
