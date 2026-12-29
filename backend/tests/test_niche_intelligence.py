@@ -299,3 +299,30 @@ def test_score_confidence_stays_low_when_many_results_come_from_one_channel():
     result = niche_intelligence.score_evidence(videos)
     assert result["confidence"] == "low"
     assert result["sample_quality"]["distinct_channels"] == 1
+
+def test_commercial_intent_signals_separate_disclosures_from_offer_language():
+    videos = [
+        {
+            "title": "Best budget planner review",
+            "description": "This video is sponsored. Use code SAVE10 for a discount.",
+        },
+        {
+            "title": "Free spreadsheet tutorial",
+            "description": "Download the template and compare the tools.",
+        },
+        {"title": "How to plan your week", "description": ""},
+    ]
+    result = niche_intelligence.commercial_intent_signals(videos)
+    assert result["sample_size"] == 3
+    assert result["videos_with_description"] == 2
+    assert result["disclosure_marker_video_counts"]["sponsorship"] == 1
+    assert result["disclosure_marker_video_counts"]["discount_code"] == 1
+    assert result["commercial_language_video_counts"]["review_or_comparison"] == 2
+    assert result["commercial_language_video_counts"]["product_or_service"] == 0
+    assert "not verified sponsorships" in result["warning"]
+
+
+def test_commercial_intent_signals_return_unknown_percentages_for_empty_sample():
+    result = niche_intelligence.commercial_intent_signals([])
+    assert result["sample_size"] == 0
+    assert result["disclosure_marker_share_percent"]["sponsorship"] is None
