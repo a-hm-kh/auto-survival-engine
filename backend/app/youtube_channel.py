@@ -393,6 +393,8 @@ def list_recent_videos(max_results: int = 25) -> list[dict[str, Any]]:
                                          "id": ",".join(ids)})
     return [{
         "video_id": x["id"], "title": x.get("snippet", {}).get("title", ""),
+        "description": x.get("snippet", {}).get("description", ""),
+        "tags": x.get("snippet", {}).get("tags", []),
         "published_at": x.get("snippet", {}).get("publishedAt", ""),
         "views": int(x.get("statistics", {}).get("viewCount", 0)),
         "likes": int(x.get("statistics", {}).get("likeCount", 0)),
