@@ -480,6 +480,17 @@ type MarketOutlook = {
   }>;
   methodology: { rule: string; limitations: string[] };
 };
+type NicheDecisionBrief = {
+  status: string; created_from_saved_research_only: boolean; youtube_quota_used: number; first_pass_created_at: string | null; candidate_count: number;
+  candidates: Array<{
+    id: string; name: string; status: string; first_pass_score: number | null; first_pass_confidence: string;
+    first_pass_video_count: number; first_pass_distinct_channels: number; deep_dive_score: number | null;
+    deep_dive_confidence: string; deep_dive_video_count: number; sub_niche_score: number | null;
+    sub_niche_confidence: string; independent_attention_change_percent: number | null;
+    reasons: string[]; evidence_gaps: string[]; next_action: string;
+  }>;
+  methodology: { rule: string; limitations: string[] };
+};
 type NicheScan = {
   id: string; created_at: string; market: string; language: string; formats: string[];
   candidate_count: number; video_count: number; candidates: NicheCandidate[];
@@ -500,6 +511,8 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
   const [trendHistory, setTrendHistory] = useState<Array<{ id: string; created_at: string; result: IndependentTrend }>>([]);
   const [marketOutlook, setMarketOutlook] = useState<MarketOutlook | null>(null);
   const [outlookBusy, setOutlookBusy] = useState(false);
+  const [decisionBrief, setDecisionBrief] = useState<NicheDecisionBrief | null>(null);
+  const [decisionBusy, setDecisionBusy] = useState(false);
 
   const loadHistory = async () => {
     if (!apiConnected) return;
@@ -572,6 +585,18 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
     finally { setOutlookBusy(false); }
   };
 
+  const loadDecisionBrief = async () => {
+    setDecisionBusy(true);
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/intelligence/decision-brief");
+      const data = await response.json() as NicheDecisionBrief & { detail?: string };
+      if (!response.ok) throw new Error(data.detail || "Niche decision brief failed");
+      setDecisionBrief(data);
+      onNotice(data.status === "available" ? "Niche research queue built from saved evidence; no YouTube quota was used." : "No first-pass niche scan is saved yet.");
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Niche decision brief failed."); }
+    finally { setDecisionBusy(false); }
+  };
+
   const runDeepDive = async (nicheId: string) => {
     setDeepBusy(nicheId);
     try {
@@ -619,6 +644,24 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
         <small>{marketOutlook.methodology.limitations.join(" ")}</small>
       </div>}
 
+      <div className="studio-actions"><button className="studio-generate" disabled={decisionBusy} onClick={() => void loadDecisionBrief()}>{decisionBusy ? "Building evidence-based research queue..." : "Build niche decision brief"}</button></div>
+      <p className="studio-muted">Ranks the next research action from saved scans only. It does not choose a niche, estimate revenue, or consume YouTube quota.</p>
+      {decisionBrief && <div className="studio-editorial-card">
+        <strong>Niche decision brief · {decisionBrief.status} · {decisionBrief.candidate_count} candidates</strong>
+        <p className="studio-muted">Built from saved research only · YouTube quota used: {decisionBrief.youtube_quota_used} · latest first-pass: {decisionBrief.first_pass_created_at ? new Date(decisionBrief.first_pass_created_at).toLocaleString() : "not available"}.</p>
+        <div className="competitor-video-list">{decisionBrief.candidates.map((item, index) => <article className="competitor-video" key={item.id}>
+          <div className="competitor-video-main">
+            <strong>{index + 1}. {item.name} · {item.status.replaceAll("-", " ")}</strong>
+            <span>First pass: {fmt(item.first_pass_score)} / 100 · {item.first_pass_confidence} confidence · {item.first_pass_distinct_channels} channels</span>
+            <small>Deep dive: {item.deep_dive_video_count ? item.deep_dive_video_count + " videos · " + fmt(item.deep_dive_score) + " score · " + item.deep_dive_confidence : "not run"} · Sub-niche: {item.sub_niche_score == null ? "not tested" : fmt(item.sub_niche_score) + " / 100 · " + item.sub_niche_confidence}</small>
+            <small>Independent attention proxy: {item.independent_attention_change_percent == null ? "not available" : (item.independent_attention_change_percent > 0 ? "+" : "") + item.independent_attention_change_percent + "%"}</small>
+            <p>{item.next_action}</p>
+            <small><b>Evidence gaps:</b> {item.evidence_gaps.length ? item.evidence_gaps.join(" · ") : "No listed gaps at this stage; creator-side validation is still required."}</small>
+          </div>
+        </article>)}</div>
+        <p className="studio-muted">{decisionBrief.methodology.rule}</p>
+        <small>{decisionBrief.methodology.limitations.join(" ")}</small>
+      </div>}
       {trends && <div className="studio-editorial-card">
         <strong>Independent attention proxy · {trends.period_start} to {trends.period_end}</strong>
         <p className="studio-muted">{trends.methodology.interpretation}</p>
