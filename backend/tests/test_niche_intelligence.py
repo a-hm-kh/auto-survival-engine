@@ -431,3 +431,51 @@ def test_opportunity_assessment_topic_component_is_zero_when_no_qualifying_topic
         {"sample_median_views_per_day": 100, "observed_content_opportunities": []},
     )
     assert result["components"]["observed_topic_opportunity_proxy"]["score"] == 0
+
+
+def test_apply_scan_consistency_uses_prior_first_pass_runs_and_penalizes_variation():
+    candidates = [
+        {"id": "ai-tools", "opportunity_assessment": {"exploratory_score": 80}},
+        {"id": "pets", "opportunity_assessment": {"exploratory_score": 70}},
+    ]
+    previous = [
+        {"result": {"scan_type": "first-pass", "candidates": [
+            {"id": "ai-tools", "opportunity_assessment": {"exploratory_score": 82}},
+            {"id": "pets", "opportunity_assessment": {"exploratory_score": 71}},
+        ]}},
+        {"result": {"candidates": [
+            {"id": "ai-tools", "opportunity_assessment": {"exploratory_score": 20}},
+            {"id": "pets", "opportunity_assessment": {"exploratory_score": 69}},
+        ]}},
+        {"result": {"scan_type": "deep-dive", "candidates": [
+            {"id": "ai-tools", "opportunity_assessment": {"exploratory_score": 99}},
+        ]}},
+    ]
+    niche_intelligence.apply_scan_consistency(candidates, previous)
+    assert candidates[0]["scan_consistency"]["observations"] == 3
+    assert candidates[0]["scan_consistency"]["repeatability"] == "variable-across-observed-scans"
+    assert candidates[1]["scan_consistency"]["repeatability"] == "variable-across-observed-scans"
+    assert candidates[0]["scan_consistency"]["ranking_score"] < 80
+
+
+def test_apply_scan_consistency_withholds_repeatability_claim_with_one_observation():
+    candidates = [{"id": "science", "opportunity_assessment": {"exploratory_score": 55}}]
+    niche_intelligence.apply_scan_consistency(candidates, [])
+    assert candidates[0]["scan_consistency"]["observations"] == 1
+    assert candidates[0]["scan_consistency"]["repeatability"] == "insufficient-repeat-scans"
+    assert candidates[0]["scan_consistency"]["ranking_score"] == 55
+
+
+def test_apply_scan_consistency_ignores_missing_scores_and_non_first_pass_history():
+    candidates = [{"id": "history", "opportunity_assessment": {"exploratory_score": 60}}]
+    previous = [
+        {"result": {"scan_type": "deep-dive", "candidates": [
+            {"id": "history", "opportunity_assessment": {"exploratory_score": 95}},
+        ]}},
+        {"result": {"candidates": [
+            {"id": "history", "opportunity_assessment": {"exploratory_score": None}},
+        ]}},
+    ]
+    niche_intelligence.apply_scan_consistency(candidates, previous)
+    assert candidates[0]["scan_consistency"]["observations"] == 1
+    assert candidates[0]["scan_consistency"]["ranking_score"] == 60
