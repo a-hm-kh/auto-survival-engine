@@ -31,6 +31,7 @@ from app.decision_brief import build_decision_brief
 from app.pilot_blueprint import build_pilot_blueprint
 from app.content_quality import audit_editorial_package
 from app.pilot_script import generate_pilot_script, read_pilot_script
+from app.pilot_production import approve_pilot_script, generate_pilot_production, read_pilot_production
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
@@ -51,7 +52,7 @@ async def lifespan(_: FastAPI):
         await worker.stop()
 
 
-worker = JobWorker(handlers={**({"script": generate_story_batch} if llm_is_configured() else {}), **({"images": generate_images_batch} if image_is_configured() else {}), "voiceover": generate_voiceover_batch, "sound_effects": generate_sound_effects_batch, "video": render_video_batch, "short_script": generate_batch_short_script, "long_script": generate_long_script, "editorial_voiceover": generate_editorial_voiceover, "editorial_video": render_editorial_video, **({"pilot_script": generate_pilot_script} if llm_is_configured() else {})})
+worker = JobWorker(handlers={**({"script": generate_story_batch} if llm_is_configured() else {}), **({"images": generate_images_batch} if image_is_configured() else {}), "voiceover": generate_voiceover_batch, "sound_effects": generate_sound_effects_batch, "video": render_video_batch, "short_script": generate_batch_short_script, "long_script": generate_long_script, "editorial_voiceover": generate_editorial_voiceover, "editorial_video": render_editorial_video, **({"pilot_script": generate_pilot_script} if llm_is_configured() else {}), "pilot_production": generate_pilot_production})
 
 app = FastAPI(title="Auto Survival Engine API", version="0.5.0",
               description="Local API for the Auto Survival Engine desktop application.",
@@ -904,6 +905,10 @@ async def list_niche_discovery_runs(limit: int = Query(default=10, ge=1, le=20))
     return {"items": items, "total": len(items)}
 
 
+class PilotProductionRequest(BaseModel):
+    project_id: str = Field(min_length=36, max_length=36)
+
+
 class PilotScriptRequest(BaseModel):
     project_id: str = Field(min_length=36, max_length=36)
     niche: str = Field(min_length=2, max_length=120)
@@ -932,6 +937,43 @@ async def get_pilot_script(project_id: str) -> dict:
     if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
         raise HTTPException(status_code=404, detail="Project not found.")
     return {"script": read_pilot_script(project_id)}
+
+
+@app.post("/api/projects/{project_id}/pilot-script/approve", tags=["editorial"])
+async def approve_project_pilot_script(project_id: str) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    try:
+        script = approve_pilot_script(project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"script": script, "approved_for_production": True}
+
+
+@app.post("/api/editorial/pilot-production", status_code=202, tags=["production"])
+async def queue_pilot_production(request: PilotProductionRequest) -> dict:
+    if not any(item["id"] == request.project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    if get_setting("automation_paused", "false") == "true":
+        raise HTTPException(status_code=409, detail="Automation is paused.")
+    try:
+        script = read_pilot_script(request.project_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if not script or script.get("status") != "approved-for-production":
+        raise HTTPException(status_code=409, detail="Approve the pilot script before production.")
+    if not image_is_configured():
+        raise HTTPException(status_code=503, detail="Configure ASE_IMAGE_MODEL and ASE_IMAGE_API_KEY.")
+    job = create_job("pilot_production", "Render approved niche pilot",
+                     {"project_id": request.project_id})
+    return {"job": job, "human_review_required": True}
+
+
+@app.get("/api/projects/{project_id}/pilot-production", tags=["production"])
+async def get_pilot_production(project_id: str) -> dict:
+    if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
+        raise HTTPException(status_code=404, detail="Project not found.")
+    return {"production": read_pilot_production(project_id)}
 
 
 @app.post("/api/editorial/audit", tags=["editorial"])
