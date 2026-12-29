@@ -65,8 +65,6 @@ def collect_independent_trends(months: int = 24, today: date | None = None) -> d
     # Use only complete calendar months to avoid comparing partial periods.
     end = _month_start(-1, current)
     start = _month_start(-months, current)
-    end_date = date(end.year, end.month, 1)
-    end_date = date(end_date.year, end_date.month, 1)
     end_day = date(end.year, end.month, 28)
     while True:
         try:
@@ -87,7 +85,7 @@ def collect_independent_trends(months: int = 24, today: date | None = None) -> d
                     by_month[stamp[:6]] = int(item.get("views", 0))
             keys = [month.strftime("%Y%m") for month in month_starts]
             values = [by_month.get(key, 0) for key in keys]
-            recent_change = _window_change(values, 0, len(values) - 3)
+            recent_change = _window_change(values, len(values) - 6, len(values) - 3)
             year_change = None
             if len(values) >= 15:
                 year_change = _window_change(values, len(values) - 15, len(values) - 3)
