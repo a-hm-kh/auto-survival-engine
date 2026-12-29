@@ -20,12 +20,25 @@ button,.button{border:0;border-radius:10px;padding:12px 16px;background:linear-g
 <nav class="tabs" aria-label="Workspace sections">
 <button class="active" data-view="productionView">Video production</button>
 <button data-view="competitorsView">Competitors</button>
+<button data-view="nicheView">Niche Intelligence</button>
 <button data-view="researchView">Research & fact-check</button>
 <button data-view="scriptView">AI scriptwriter</button>
 <button data-view="demandView">Topic demand</button>
 <button data-view="integrationsView">Integrations & API keys</button>
 <button data-view="channelView">Channel & Publishing</button>
 </nav>
+<section id="nicheView" class="view"><div class="panel">
+<h2>Niche intelligence</h2>
+<p class="sub">Discover global English-language opportunities for Shorts and long-form video. This is evidence-led screening, not a revenue prediction or automatic niche decision.</p>
+<div class="metric-grid" style="margin-bottom:14px"><div class="metric"><b>10</b><small>Broad niche hypotheses</small></div><div class="metric"><b>Global · EN</b><small>Target market</small></div><div class="metric"><b>Shorts + Long</b><small>Formats considered</small></div></div>
+<p class="muted">First pass uses up to 10 YouTube Search requests (about 1,000 quota units). It samples public videos from the last 12 months and compares rough views/day signals. It cannot reveal CTR, retention, RPM, revenue or total search volume.</p>
+<div class="actions"><button id="nicheScanRun">Run first-pass niche scan</button><button class="secondary" id="nicheHistoryRefresh">Refresh saved research</button><button class="secondary" id="nicheTrendsRun">Load independent trend signals</button></div>
+<div id="nicheStatus" class="output" style="margin-top:14px">Ready. Connect the YouTube Data API in Integrations before running discovery.</div>
+<div id="nicheHistory" class="audio" style="margin-top:14px"></div>
+<div id="nicheResults" class="audio" style="margin-top:14px"></div>
+<div id="nicheDeepDive" class="audio" style="margin-top:14px"></div>
+<div id="nicheTrends" class="audio" style="margin-top:14px"></div>
+</div></section>
 <section id="competitorsView" class="view"><div class="panel"><h2>Competitor intelligence</h2><p class="sub">Search public YouTube videos and compare sampled views, channels and winning formats. This is a sample, not private channel analytics.</p><label>Keyword or competitor topic</label><input id="competitorQuery" placeholder="e.g. strange historical mysteries"><div class="actions"><button id="competitorRun">Analyze competitors</button></div><div id="competitorOutput" class="output" style="margin-top:16px">Connect YouTube Data API; add Gemini for the written competitor breakdown.</div></div></section>
 <section id="researchView" class="view"><div class="panel"><h2>Research & source verification</h2><p class="sub">Collect web sources, then ask Gemini to classify claims and identify gaps. AI assessments need human review.</p><label>Topic or factual question</label><input id="researchTopic" placeholder="e.g. How the Eiffel Tower was built"><div class="actions"><button id="researchRun">Research and assess sources</button></div><div id="researchOutput" class="output" style="margin-top:16px">Connect Tavily and Gemini in Integrations first.</div></div></section>
 <section id="scriptView" class="view"><div class="panel"><h2>Research-backed scriptwriter</h2><p class="sub">Enter an idea or title. The app researches it first, then drafts an English script with source markers and review notes.</p><label>Idea or video title</label><input id="scriptTopic" placeholder="e.g. The bridge that changed New York"><div class="row"><div><label>Format</label><select id="scriptFormat"><option value="short">Short · 45–60 sec</option><option value="long">Long-form</option></select></div><div><label>Long video target · minutes</label><input id="scriptMinutes" type="number" min="2" max="30" value="6"></div></div><label>Tone</label><input id="scriptTone" value="curious, cinematic, clear"><div class="actions"><button id="scriptRun">Research & write script</button><button class="secondary" id="useScript" disabled>Use in video production</button></div><div id="scriptOutput" class="output" style="margin-top:16px">The script will appear here with source notes and unresolved facts.</div></div></section>
@@ -129,6 +142,55 @@ $("demandRun").onclick=async()=>{try{showOutput("demandOutput","Sampling recent 
 async function loadIntegrations(){try{const d=await api("/api/integrations");const root=$("integrationList");root.innerHTML="";d.providers.forEach(p=>{const card=document.createElement("div");card.className="audio-card";const title=document.createElement("b");title.textContent=p.label;const desc=document.createElement("p");desc.className="muted";desc.textContent=p.purpose;const status=document.createElement("p");status.className="muted";status.textContent=p.configured?"Configured · stored securely":"Not configured";const field=document.createElement("input");field.type="password";field.autocomplete="new-password";field.placeholder="Paste API key to save or replace";field.setAttribute("aria-label",p.label+" API key");const actions=document.createElement("div");actions.className="actions";const save=document.createElement("button");save.textContent="Save key";save.onclick=async()=>{try{await api("/api/integrations/"+p.id,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({api_key:field.value})});field.value="";status.textContent="Configured · stored securely";notice(p.label+" key saved in the OS credential vault.","good")}catch(e){notice(e.message,"error")}};const test=document.createElement("button");test.className="secondary";test.textContent="Test connection";test.onclick=async()=>{try{const result=await api("/api/integrations/"+p.id+"/test",{method:"POST"});notice(result.message,"good")}catch(e){notice(e.message,"error")}};const remove=document.createElement("button");remove.className="secondary";remove.textContent="Remove";remove.onclick=async()=>{try{await api("/api/integrations/"+p.id,{method:"DELETE"});status.textContent="Not configured";field.value="";notice(p.label+" key removed.","good")}catch(e){notice(e.message,"error")}};actions.append(save,test,remove);card.append(title,desc,status,field,actions);root.append(card)})}catch(e){$("integrationList").textContent=e.message}}
 
 $("discoverRun").onclick=async()=>{try{showOutput("demandOutput","Sampling six channel pillars and ranking recent performance…");const d=await researchPost("/api/research/discover",{max_videos:15,timezone:$("learningTimezone").value||localTimezone()});showOutput("demandOutput",d)}catch(e){showOutput("demandOutput",e.message)}};
+
+
+// Niche Intelligence: bounded public-data discovery, persistent history and multi-query validation.
+const nicheApi=(path,options={})=>api(path,options);
+function nicheNode(tag,text,className){const el=document.createElement(tag);if(text!==undefined&&text!==null)el.textContent=String(text);if(className)el.className=className;return el}
+function renderNicheScan(data){
+ const root=$("nicheResults");root.innerHTML="";
+ const summary=nicheNode("div",null,"metric-grid");
+ [["Hypotheses",data.candidate_count],["Videos sampled",data.video_count],["Market","Global · English"]].forEach(([label,value])=>{const box=nicheNode("div",null,"metric");box.append(nicheNode("b",value),nicheNode("small",label));summary.append(box)});
+ root.append(summary,nicheNode("h3","Exploratory ranking"));
+ (data.candidates||[]).forEach((item,index)=>{
+  const card=nicheNode("article",null,"audio-card");
+  card.append(nicheNode("b",(index+1)+". "+item.name));
+  const q=item.evidence||{}, quality=q.sample_quality||{}, components=q.components||{};
+  card.append(nicheNode("p","Sample: "+item.video_count+" videos · "+(quality.distinct_channels||0)+" distinct channels · Confidence: "+(q.confidence||"unknown"),"muted"));
+  card.append(nicheNode("p","Provisional relative signal: "+(q.provisional_score==null?"—":q.provisional_score+"/100")+" · Median views/day: "+(components.median_public_views_per_day==null?"—":Number(components.median_public_views_per_day).toLocaleString()),"muted"));
+  (q.limitations||[]).slice(0,2).forEach(x=>card.append(nicheNode("small",x,"muted")));
+  (item.videos||[]).slice(0,3).forEach(v=>{const row=nicheNode("p",null,"muted");const a=nicheNode("a",v.title||"Untitled video");a.href=v.url;a.target="_blank";a.rel="noopener noreferrer";row.append(a,nicheNode("span"," · "+(v.channel_title||"Unknown channel")+" · "+Number(v.views||0).toLocaleString()+" views · "+(v.views_per_day==null?"n/a":Number(v.views_per_day).toLocaleString()+" views/day")));card.append(row)});
+  const actions=nicheNode("div",null,"actions"), deep=nicheNode("button","Deep-dive this niche","secondary");
+  deep.onclick=async()=>{deep.disabled=true;deep.textContent="Running 5 query variants…";$("nicheStatus").textContent="Collecting a deeper sample for "+item.name+"…";try{const result=await nicheApi("/api/intelligence/niches/"+encodeURIComponent(item.id)+"/deep-dive?max_results=10",{method:"POST"});renderNicheDeepDive(result);await loadNicheHistory();$("nicheStatus").textContent="Deep-dive saved: "+result.unique_video_count+" unique videos across "+result.query_count+" query variants."}catch(e){$("nicheStatus").textContent=e.message}finally{deep.disabled=false;deep.textContent="Deep-dive this niche"}};
+  actions.append(deep);card.append(actions);root.append(card);
+ });
+ const limits=nicheNode("article",null,"audio-card");limits.append(nicheNode("b","What this scan cannot decide"));(data.next_research_needed||[]).forEach(x=>limits.append(nicheNode("p","• "+x,"muted")));limits.append(nicheNode("small",data.methodology?.quota_warning||"","muted"));root.append(limits);
+}
+function renderNicheDeepDive(data){
+ const root=$("nicheDeepDive");root.innerHTML="";const card=nicheNode("article",null,"audio-card");
+ card.append(nicheNode("h3","Deep-dive: "+data.niche_name));
+ card.append(nicheNode("p",data.unique_video_count+" unique videos · "+data.query_count+" query variants · Confidence: "+(data.evidence?.confidence||"unknown"),"muted"));
+ card.append(nicheNode("p",data.methodology?.status||"","muted"));
+ card.append(nicheNode("h4","Shorts / long-form duration sample"));
+ const buckets=data.format_sample_summary?.duration_buckets||{};
+ Object.entries(buckets).forEach(([key,value])=>card.append(nicheNode("p",key.replaceAll("_"," ")+": "+value.video_count+" videos · "+(value.share_percent==null?"n/a":value.share_percent+"%")+" · median views/day "+(value.median_views_per_day??"n/a"),"muted")));
+ card.append(nicheNode("p",data.format_sample_summary?.warning||"","muted"));
+ card.append(nicheNode("h4","Repeated title terms (research leads, not keyword volume)"));
+ (data.topic_clusters||[]).slice(0,20).forEach(x=>card.append(nicheNode("p",x.term+" · "+x.video_count+" videos · "+x.distinct_channels+" channels","muted")));
+ card.append(nicheNode("h4","Sample videos"));
+ (data.videos||[]).slice(0,20).forEach(v=>{const p=nicheNode("p",null,"muted"),a=nicheNode("a",v.title);a.href=v.url;a.target="_blank";a.rel="noopener noreferrer";p.append(a,nicheNode("span"," · "+(v.channel_title||"")+" · "+Number(v.views||0).toLocaleString()+" views · "+(v.views_per_day??"n/a")+" views/day"));card.append(p)});
+ root.append(card);
+}
+async function loadNicheHistory(){
+ try{const data=await nicheApi("/api/intelligence/niches/history?limit=10");const root=$("nicheHistory");root.innerHTML="";if(!data.items?.length){root.append(nicheNode("p","No saved niche research yet.","muted"));return}
+ root.append(nicheNode("h3","Saved research"));
+ data.items.forEach(item=>{const b=nicheNode("button",(item.result?.scan_type==="deep-dive"?"Deep dive · "+(item.result.niche_name||"Niche"):"First-pass scan")+" · "+new Date(item.created_at).toLocaleString(),"secondary");b.onclick=()=>{if(item.result?.scan_type==="deep-dive")renderNicheDeepDive(item.result);else renderNicheScan(item.result)};root.append(b)});
+ }catch(e){$("nicheHistory").textContent=e.message}
+}
+$("nicheScanRun").onclick=async()=>{const btn=$("nicheScanRun");btn.disabled=true;btn.textContent="Scanning 10 niche hypotheses…";$("nicheStatus").textContent="Searching public YouTube samples. This may take a little while; avoid starting another scan.";try{const data=await nicheApi("/api/intelligence/niches/discover?max_results=5",{method:"POST"});renderNicheScan(data);await loadNicheHistory();$("nicheStatus").textContent="First-pass scan completed and saved. Review evidence and sample limitations before choosing a candidate."}catch(e){$("nicheStatus").textContent=e.message}finally{btn.disabled=false;btn.textContent="Run first-pass niche scan"}};
+$("nicheHistoryRefresh").onclick=loadNicheHistory;
+$("nicheTrendsRun").onclick=async()=>{const btn=$("nicheTrendsRun");btn.disabled=true;btn.textContent="Loading trend signals…";const root=$("nicheTrends");root.textContent="Loading English Wikipedia monthly pageviews as an independent public-attention proxy…";try{const data=await nicheApi("/api/intelligence/trends?months=24");root.innerHTML="";root.append(nicheNode("h3","Independent attention proxy · "+data.period_start+" to "+data.period_end),nicheNode("p",data.methodology?.interpretation||"","muted"));(data.topics||[]).forEach(t=>root.append(nicheNode("p",t.name+" · "+t.status+" · recent 3-month change: "+(t.latest_three_months_vs_previous_three_percent==null?"n/a":t.latest_three_months_vs_previous_three_percent+"%")+" · year-over-year: "+(t.latest_three_months_year_over_year_percent==null?"n/a":t.latest_three_months_year_over_year_percent+"%"),"muted")));(data.methodology?.limitations||[]).forEach(x=>root.append(nicheNode("small",x,"muted")))}catch(e){root.textContent=e.message}finally{btn.disabled=false;btn.textContent="Load independent trend signals"}};
+loadNicheHistory();
 
 async function loadProjectOptions(){try{const d=await api("/api/projects");const list=$("projectOptions");list.innerHTML="";d.projects.filter(p=>p.video_ready).forEach(p=>{const option=document.createElement("option");option.value=p.project_id;option.label=p.title+" · "+p.format;list.append(option)})}catch(e){$("publishResult").textContent=e.message}}
 $("refreshProjects").onclick=loadProjectOptions;
