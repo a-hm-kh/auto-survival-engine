@@ -70,6 +70,39 @@ class YouTubeChannelTests(unittest.TestCase):
 
 
 
+    def test_reporting_api_creates_job_and_imports_available_reach_report(self):
+        csv_data = (
+            b"video_id,date,video_thumbnail_impressions,video_thumbnail_impressions_ctr\\n"
+            b"video123,2026-12-27,1200,0.08\\n"
+        )
+        jobs = Mock()
+        jobs.json.return_value = {"jobs": []}
+        created = Mock()
+        created.json.return_value = {"id": "reach-job-1",
+                                     "reportTypeId": "channel_reach_basic_a1"}
+        reports = Mock()
+        reports.json.return_value = {"reports": [{
+            "id": "reach-report-1",
+            "downloadUrl": "https://download.example/reach.csv",
+        }]}
+        download = Mock()
+        download.content = csv_data
+        with patch.object(youtube_channel, "_authorized_request",
+                          side_effect=[jobs, created, reports, download]) as request, \\
+             patch("engine.production.thumbnail_learning.import_reach_csv",
+                   return_value={"imported_rows": 1, "ignored_rows": 0,
+                                 "already_imported": False, "report_id": "reach-report-1"}):
+            result = youtube_channel.sync_thumbnail_reach_reports()
+        self.assertTrue(result["job_created"])
+        self.assertEqual(result["job_id"], "reach-job-1")
+        self.assertEqual(result["imported_reports"], 1)
+        self.assertEqual(result["imported_rows"], 1)
+        self.assertEqual(request.call_count, 4)
+        self.assertEqual(request.call_args_list[1].kwargs["json"]["reportTypeId"],
+                         "channel_reach_basic_a1")
+        self.assertEqual(request.call_args_list[3].args[1],
+                         "https://download.example/reach.csv")
+
     def test_learning_sync_ranks_repeated_public_upload_slots(self):
         from datetime import datetime, timedelta, timezone
         from unittest.mock import patch
