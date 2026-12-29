@@ -266,6 +266,16 @@ def publish_youtube_video(payload: YouTubePublishRequest):
     except Exception as exc:
         raise HTTPException(502, f"YouTube upload failed: {exc}") from exc
 
+
+@app.get("/api/youtube/learning/next-slot")
+def suggest_youtube_publish_time(timezone: str = "UTC"):
+    try:
+        return youtube_channel.suggest_next_publish_time(timezone)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
 @app.get("/api/youtube/videos")
 def youtube_recent_videos():
     try:
