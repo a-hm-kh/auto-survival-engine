@@ -1,3 +1,4 @@
+from collections import Counter
 from datetime import datetime, timezone
 
 import pytest
@@ -186,3 +187,19 @@ def test_format_sample_summary_separates_length_buckets_without_claiming_format(
 def test_percentile_interpolates_and_handles_empty_values():
     assert niche_intelligence._percentile([10, 20, 30, 40], 0.75) == 32.5
     assert niche_intelligence._percentile([], 0.9) is None
+
+
+
+def test_topic_clusters_require_multiple_videos_and_rank_observed_terms():
+    videos = [
+        {"title": "AI automation for small business", "channel_id": "a", "views": 1000, "views_per_day": 100},
+        {"title": "AI automation tools for creators", "channel_id": "b", "views": 2000, "views_per_day": 200},
+        {"title": "AI agents and automation workflow", "channel_id": "c", "views": 1500, "views_per_day": 150},
+        {"title": "One-off topic", "channel_id": "d", "views": 10, "views_per_day": 1},
+    ]
+    clusters = niche_intelligence._build_topic_clusters(videos, Counter({"automation": 3, "business": 1}))
+    automation = next(item for item in clusters if item["term"] == "automation")
+    assert automation["video_count"] == 3
+    assert automation["distinct_channels"] == 3
+    assert automation["median_views_per_day"] == 150
+    assert all(item["term"] != "business" for item in clusters)
