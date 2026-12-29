@@ -31,7 +31,7 @@ from app.decision_brief import build_decision_brief
 from app.pilot_blueprint import build_pilot_blueprint
 from app.content_quality import audit_editorial_package
 from app.pilot_script import generate_pilot_script, read_pilot_script
-from app.pilot_production import approve_pilot_script, generate_pilot_production, read_pilot_production
+from app.pilot_production import (PilotProductionError, approve_pilot_script, generate_pilot_production, read_pilot_production)
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
@@ -945,7 +945,7 @@ async def approve_project_pilot_script(project_id: str) -> dict:
         raise HTTPException(status_code=404, detail="Project not found.")
     try:
         script = approve_pilot_script(project_id)
-    except ValueError as exc:
+    except PilotProductionError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {"script": script, "approved_for_production": True}
 
@@ -958,7 +958,7 @@ async def queue_pilot_production(request: PilotProductionRequest) -> dict:
         raise HTTPException(status_code=409, detail="Automation is paused.")
     try:
         script = read_pilot_script(request.project_id)
-    except ValueError as exc:
+    except RuntimeError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     if not script or script.get("status") != "approved-for-production":
         raise HTTPException(status_code=409, detail="Approve the pilot script before production.")
@@ -975,7 +975,7 @@ async def get_pilot_production_video(project_id: str):
         raise HTTPException(status_code=404, detail="Project not found.")
     try:
         manifest = read_pilot_production(project_id)
-    except ValueError as exc:
+    except PilotProductionError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     if not manifest:
         raise HTTPException(status_code=404, detail="Pilot production has not completed.")
@@ -992,7 +992,11 @@ async def get_pilot_production_video(project_id: str):
 async def get_pilot_production(project_id: str) -> dict:
     if not any(item["id"] == project_id for item in fetch_projects(limit=500)):
         raise HTTPException(status_code=404, detail="Project not found.")
-    return {"production": read_pilot_production(project_id)}
+    try:
+        production = read_pilot_production(project_id)
+    except PilotProductionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {"production": production}
 
 
 @app.post("/api/editorial/audit", tags=["editorial"])
