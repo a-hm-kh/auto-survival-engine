@@ -1,7 +1,7 @@
 import unittest
 
 from engine.stickman.core import (
-    CharacterStyle, FaceExpression, MotionClip, Pose, Scene, SceneActor, ValidationError,
+    CharacterStyle, ExpressionClip, FaceExpression, MotionClip, Pose, Scene, SceneActor, ValidationError,
     interpolate_pose, render_svg, validate_scene,
 )
 from engine.stickman.presets import motion_library, standing_pose
@@ -43,6 +43,24 @@ class StickmanCoreTests(unittest.TestCase):
         svg = render_svg(scene)
         self.assertIn("<circle", svg)
         self.assertIn("<path", svg)
+
+    def test_expression_clip_interpolates_gaze_and_mouth(self):
+        clip = ExpressionClip(1.0, [
+            (0.0, FaceExpression("neutral", gaze_x=0, mouth_open=0)),
+            (1.0, FaceExpression("surprised", gaze_x=1, mouth_open=1)),
+        ])
+        sampled = clip.sample(0.5)
+        self.assertAlmostEqual(sampled.gaze_x, 0.5)
+        self.assertAlmostEqual(sampled.mouth_open, 0.5)
+        self.assertEqual(sampled.emotion, "surprised")
+
+    def test_expression_clip_rejects_unsorted_keyframes(self):
+        clip = ExpressionClip(1.0, [
+            (0.8, FaceExpression("happy")),
+            (0.2, FaceExpression("sad")),
+        ])
+        with self.assertRaises(ValidationError):
+            clip.validate()
 
     def test_expression_validation_rejects_invalid_values(self):
         with self.assertRaises(ValidationError):
