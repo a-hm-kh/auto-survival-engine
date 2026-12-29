@@ -91,7 +91,7 @@ def import_reach_csv(csv_text: str, report_id: str | None = None) -> dict[str, A
     """Import official YouTube Reporting API channel reach CSV rows."""
     if not csv_text or len(csv_text.encode("utf-8")) > 20 * 1024 * 1024:
         raise ValueError("Reach report is empty or exceeds 20 MB.")
-    reader = csv.DictReader(io.StringIO(csv_text.lstrip("\ufeff")))
+    reader = csv.DictReader(io.StringIO(csv_text.lstrip("\\ufeff")))
     required = {"video_id", "date", "video_thumbnail_impressions",
                 "video_thumbnail_impressions_ctr"}
     fields = set(reader.fieldnames or [])
@@ -101,43 +101,44 @@ def import_reach_csv(csv_text: str, report_id: str | None = None) -> dict[str, A
     ignored = 0
     now = datetime.now(timezone.utc).isoformat()
     conn = _db()
+    already_imported = False
     with conn:
         if report_id:
             previous = conn.execute(
                 "SELECT imported_rows FROM imported_reports WHERE report_id=?",
                 (report_id,),
             ).fetchone()
-            if previous:
-                conn.close()
-                return {"imported_rows": 0, "ignored_rows": 0,
-                        "already_imported": True, "report_id": report_id}
-        for row in reader:
-            video_id = (row.get("video_id") or "").strip()
-            date_value = (row.get("date") or "").strip()
-            try:
-                impressions = int(float(row["video_thumbnail_impressions"]))
-                ctr = float(row["video_thumbnail_impressions_ctr"])
-                datetime.strptime(date_value, "%Y-%m-%d")
-                if not video_id or len(video_id) > 20 or impressions < 0 or not 0 <= ctr <= 100:
-                    raise ValueError
-                # Normalize percentage-form exports to a 0..1 ratio.
-                if ctr > 1:
-                    ctr /= 100.0
-            except (TypeError, ValueError, KeyError):
-                ignored += 1
-                continue
-            conn.execute("""
-                INSERT OR REPLACE INTO reach_daily
-                (video_id, report_date, impressions, ctr, imported_at)
-                VALUES(?,?,?,?,?)
-            """, (video_id, date_value, impressions, ctr, now))
-            imported += 1
-        if report_id:
-            conn.execute(
-                "INSERT OR REPLACE INTO imported_reports VALUES(?,?,?)",
-                (report_id, now, imported),
-            )
+            already_imported = previous is not None
+        if not already_imported:
+            for row in reader:
+                video_id = (row.get("video_id") or "").strip()
+                date_value = (row.get("date") or "").strip()
+                try:
+                    impressions = int(float(row["video_thumbnail_impressions"]))
+                    ctr = float(row["video_thumbnail_impressions_ctr"])
+                    datetime.strptime(date_value, "%Y-%m-%d")
+                    if not video_id or len(video_id) > 20 or impressions < 0 or not 0 <= ctr <= 100:
+                        raise ValueError
+                    if ctr > 1:
+                        ctr /= 100.0
+                except (TypeError, ValueError, KeyError):
+                    ignored += 1
+                    continue
+                conn.execute("""
+                    INSERT OR REPLACE INTO reach_daily
+                    (video_id, report_date, impressions, ctr, imported_at)
+                    VALUES(?,?,?,?,?)
+                """, (video_id, date_value, impressions, ctr, now))
+                imported += 1
+            if report_id:
+                conn.execute(
+                    "INSERT OR REPLACE INTO imported_reports VALUES(?,?,?)",
+                    (report_id, now, imported),
+                )
     conn.close()
+    if already_imported:
+        return {"imported_rows": 0, "ignored_rows": 0,
+                "already_imported": True, "report_id": report_id}
     return {"imported_rows": imported, "ignored_rows": ignored,
             "already_imported": False, "report_id": report_id}
 
