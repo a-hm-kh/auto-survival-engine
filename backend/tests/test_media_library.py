@@ -90,3 +90,9 @@ def test_empty_project_folder_returns_empty_library(media_workspace):
     assert result["items"] == []
     assert result["total"] == 0
     assert result["counts"] == {"image": 0, "audio": 0, "video": 0}
+
+def test_zero_byte_media_is_not_indexed_or_served(media_workspace):
+    root, project = media_workspace
+    empty = _write_asset(root, project["id"], "batch-01/images/partial.png", b"")
+    assert media_library.scan_assets()["total"] == 0
+    assert media_library.get_asset_path(media_library._asset_id("".join(empty.relative_to(root / "projects").parts))) is None
