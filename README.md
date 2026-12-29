@@ -68,7 +68,7 @@ The local studio runs the first end-to-end production path: script → scene pla
 2. Double-click `run_windows.bat`; it creates the Python environment, installs dependencies, starts the local API, and opens the studio in your browser.
 3. If the browser does not open automatically, visit `http://127.0.0.1:8765`.
 
-The first run installs Python dependencies. Voice-over generation requires an internet connection. Project files are stored locally under `workspace/`.
+The first run installs Python dependencies. Voice-over generation requires an internet connection. Project files are stored locally under `workspace/`. This first release is a local browser-based studio launched by a Windows batch file, not yet a packaged native `.exe`.
 
 ## Run tests and demos
 
