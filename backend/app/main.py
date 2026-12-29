@@ -239,7 +239,7 @@ def youtube_oauth_callback(code: str = "", state: str = "", error: str = ""):
         title = html.escape(result["channel"].get("title", "your channel"))
         return HTMLResponse(f"<h2>YouTube connected successfully</h2><p>Connected channel: {title}</p><p>You can close this tab and return to Auto Survival Engine.</p>")
     except Exception as exc:
-        return HTMLResponse(f"<h2>YouTube connection failed</h2><p>{str(exc)}</p><p>Return to the local studio and try again.</p>", status_code=400)
+        return HTMLResponse(f"<h2>YouTube connection failed</h2><p>{html.escape(str(exc))}</p><p>Return to the local studio and try again.</p>", status_code=400)
 
 @app.post("/api/youtube/disconnect")
 def disconnect_youtube():
