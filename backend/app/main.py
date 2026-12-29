@@ -364,9 +364,13 @@ def set_youtube_video_thumbnail(video_id: str, payload: YouTubeThumbnailRequest)
         raise HTTPException(404, "Generate the selected project thumbnail first.")
     try:
         result = youtube_channel.upload_custom_thumbnail(video_id, image)
-        blueprint = json.loads((project / "blueprint.json").read_text(encoding="utf-8"))
-        thumbnail_learning.record_applied_thumbnail(
-            video_id, payload.project_id, payload.variant, blueprint.get("title", ""))
+        try:
+            blueprint = json.loads((project / "blueprint.json").read_text(encoding="utf-8"))
+            thumbnail_learning.record_applied_thumbnail(
+                video_id, payload.project_id, payload.variant, blueprint.get("title", ""))
+        except Exception as exc:
+            # The YouTube update has already succeeded; report ledger failure separately.
+            result["learning_record_error"] = str(exc)
         return result
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
