@@ -85,3 +85,71 @@ def test_unknown_project_and_invalid_metadata_are_rejected(publishing_workspace)
         publishing.create_draft(project["id"], "short", 1, " ", "")
     with pytest.raises(ValueError):
         publishing.create_draft(project["id"], "short", 1, "x" * 101, "")
+
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+
+def test_schedule_is_timezone_aware_and_appears_in_calendar(publishing_workspace):
+    root, project = publishing_workspace
+    _write_short_assets(root, project["id"])
+    draft = publishing.create_draft(project["id"], "short", 1, "Calendar item", "")
+    local_time = datetime.now(ZoneInfo("Europe/Paris")) + timedelta(days=2)
+    scheduled = publishing.schedule_draft(draft["id"], local_time.isoformat(), "Europe/Paris")
+
+    assert scheduled["schedule_timezone"] == "Europe/Paris"
+    assert scheduled["scheduled_at"].endswith("+00:00")
+    calendar = publishing.list_calendar_items()
+    assert [item["id"] for item in calendar] == [draft["id"]]
+
+
+def test_schedule_can_be_changed_and_removed(publishing_workspace):
+    root, project = publishing_workspace
+    _write_short_assets(root, project["id"])
+    draft = publishing.create_draft(project["id"], "short", 1, "Calendar item", "")
+    first = datetime.now(ZoneInfo("UTC")) + timedelta(days=1)
+    second = datetime.now(ZoneInfo("UTC")) + timedelta(days=3)
+
+    publishing.schedule_draft(draft["id"], first.isoformat(), "UTC")
+    changed = publishing.schedule_draft(draft["id"], second.isoformat(), "UTC")
+    assert changed["scheduled_at"] == second.isoformat()
+    cleared = publishing.unschedule_draft(draft["id"])
+    assert cleared["scheduled_at"] is None
+    assert cleared["schedule_timezone"] is None
+    assert publishing.list_calendar_items() == []
+
+
+@pytest.mark.parametrize(
+    ("scheduled_at", "timezone_name"),
+    [
+        ("2035-01-01T10:00:00", "UTC"),
+        ("not-a-date", "UTC"),
+        ("2020-01-01T10:00:00+00:00", "UTC"),
+        ("2035-01-01T10:00:00+00:00", "Not/A_Real_Zone"),
+        ("2035-01-01T10:00:00+03:00", "Europe/Paris"),
+    ],
+)
+def test_invalid_or_inconsistent_schedule_is_rejected(publishing_workspace, scheduled_at, timezone_name):
+    root, project = publishing_workspace
+    _write_short_assets(root, project["id"])
+    draft = publishing.create_draft(project["id"], "short", 1, "Calendar item", "")
+    with pytest.raises(ValueError):
+        publishing.schedule_draft(draft["id"], scheduled_at, timezone_name)
+
+
+def test_rejected_draft_cannot_be_scheduled(publishing_workspace):
+    root, project = publishing_workspace
+    _write_short_assets(root, project["id"])
+    draft = publishing.create_draft(project["id"], "short", 1, "Rejected", "")
+    publishing.set_draft_status(draft["id"], "rejected")
+    local_time = datetime.now(ZoneInfo("UTC")) + timedelta(days=1)
+    with pytest.raises(ValueError, match="Rejected drafts"):
+        publishing.schedule_draft(draft["id"], local_time.isoformat(), "UTC")
+
+
+def test_publishing_schema_migration_is_idempotent(publishing_workspace):
+    publishing.initialize_publishing()
+    publishing.initialize_publishing()
+    with database.connect() as connection:
+        columns = {row["name"] for row in connection.execute("PRAGMA table_info(publishing_drafts)")}
+    assert {"scheduled_at", "schedule_timezone"}.issubset(columns)
