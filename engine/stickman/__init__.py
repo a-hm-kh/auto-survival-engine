@@ -1,7 +1,7 @@
 """Deterministic minimal Stickman scene primitives."""
 
 from .core import (
-    CharacterStyle, FaceExpression, MotionClip, Pose, Scene, SceneActor, ValidationError,
+    CharacterStyle, ExpressionClip, FaceExpression, MotionClip, Pose, Scene, SceneActor, ValidationError,
     interpolate_pose, render_svg, validate_scene,
 )
 from .presets import motion_library, point_right_pose, standing_pose, walk_pose, wave_pose
@@ -12,7 +12,7 @@ from .assets import ASSETS, AssetTemplate, ShapeSpec, instantiate_asset, list_as
 from .exporter import export_svg_frames
 
 __all__ = [
-    "CharacterStyle", "FaceExpression", "MotionClip", "Pose", "Scene", "SceneActor",
+    "CharacterStyle", "ExpressionClip", "FaceExpression", "MotionClip", "Pose", "Scene", "SceneActor",
     "ValidationError", "interpolate_pose", "render_svg", "validate_scene",
     "motion_library", "point_right_pose", "standing_pose", "walk_pose", "wave_pose",
     "ActorTrack", "CameraKeyframe", "CameraTrack", "Prop", "Timeline",
