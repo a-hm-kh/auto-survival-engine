@@ -8,7 +8,7 @@ from typing import Any
 
 from googleapiclient.discovery import build
 
-from app import youtube_integration
+from app import database, youtube_integration
 from app.database import save_niche_scan
 
 # Broad, English-language starting hypotheses. These are candidates to test, not
