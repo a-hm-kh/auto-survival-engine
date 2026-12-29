@@ -26,7 +26,7 @@ class ThumbnailLearningTests(unittest.TestCase):
             "video_id,date,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n"
             "video1,2026-12-20,1000,0.10\n"
             "video2,2026-12-21,2000,0.20\n"
-            "video3,2026-12-22,2000,0.15\n"
+            "video3,2026-12-22,2000,15\n"
         )
         result = learning.import_reach_csv(csv_text)
         summary = learning.learning_summary(min_impressions=5000, min_videos=3)
@@ -75,7 +75,7 @@ class ThumbnailLearningTests(unittest.TestCase):
             "video_id,date,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n"
             "video1,2026-12-20,100,0.25\n"
             "video2,bad-date,20,20\n"
-            "video3,2026-12-22,20,1.20\n"
+            "video3,2026-12-22,20,120\n"
         )
         summary = learning.learning_summary()
         self.assertEqual(result["imported_rows"], 1)
