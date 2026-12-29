@@ -68,6 +68,8 @@ def scan_assets(project_id: str | None = None, kind: str = "all", limit: int = 5
             if day_match:
                 day_number = int(day_match.group(1))
         stat = path.stat()
+        if stat.st_size <= 0:
+            continue
         assets.append({
             "id": _asset_id(relative),
             "project_id": current_project_id,
@@ -102,7 +104,7 @@ def get_asset_path(asset_id: str) -> Path | None:
             relative = path.relative_to(root).as_posix()
         except (OSError, ValueError):
             continue
-        if path.suffix.lower() not in ALLOWED_EXTENSIONS:
+        if path.suffix.lower() not in ALLOWED_EXTENSIONS or path.stat().st_size <= 0:
             continue
         if _asset_id(relative) == asset_id:
             return path
