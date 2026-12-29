@@ -454,7 +454,7 @@ function ProductionWorkspace() {
 type NicheCandidate = {
   id: string; name: string; query: string; video_count: number;
   evidence: { provisional_score: number | null; confidence: string; components: Record<string, number | null>; limitations: string[] };
-  videos: Array<{ video_id: string; title: string; channel_title: string; views: number; views_per_day: number | null; url: string }>;
+  videos: Array<{ video_id: string; title: string; channel_title: string; views: number; views_per_day: number | null; duration_seconds?: number | null; url: string }>;
 };
 type NicheScan = {
   id: string; created_at: string; market: string; language: string; formats: string[];
@@ -526,7 +526,7 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
         <div className="competitor-video-list">{scan.candidates.map((item, index) => <article className="competitor-video" key={item.id}>
           <div className="competitor-video-main"><strong>{index + 1}. {item.name}</strong><span>Sample: {item.video_count} videos · Confidence: {item.evidence.confidence}</span><small>{item.evidence.limitations[0]}</small></div>
           <div className="competitor-video-stats"><strong>{fmt(item.evidence.provisional_score)}</strong><span>provisional signal / 100</span><strong>{fmt(item.evidence.components.median_public_views_per_day)}</strong><span>median views/day</span></div>
-          {item.videos.slice(0, 3).map((video) => <div className="competitor-video-main" key={video.video_id}><a href={video.url} target="_blank" rel="noreferrer">{video.title}</a><span>{video.channel_title} · {fmt(video.views)} views · {fmt(video.views_per_day)} views/day</span></div>)}
+          {item.videos.slice(0, 3).map((video) => <div className="competitor-video-main" key={video.video_id}><a href={video.url} target="_blank" rel="noreferrer">{video.title}</a><span>{video.channel_title} · {fmt(video.views)} views · {fmt(video.views_per_day)} views/day · {video.duration_seconds == null ? "duration n/a" : Math.floor(video.duration_seconds / 60) + "m " + (video.duration_seconds % 60) + "s"}</span></div>)}
           <div className="studio-actions"><button className="studio-voice" disabled={busy || deepBusy !== null} onClick={() => void runDeepDive(item.id)}>{deepBusy === item.id ? "Running five query variants..." : "Deep-dive this niche"}</button></div>
         </article>)}</div>
       {deepDive && <div className="studio-editorial-card">
