@@ -211,6 +211,10 @@ The Content Calendar stores planned release dates for existing Publishing Queue 
 The Media Library scans the application's local project-media directory and indexes generated PNG/JPEG/WebP images, MP3/WAV audio, and MP4 videos. It supports filtering by project and media type, shows file size and modification date, and previews supported media in the desktop UI. Files are addressed through opaque SHA-256 identifiers; the API does not accept arbitrary filesystem paths. Resolved files must remain inside the configured projects directory, and unsupported file types are not served. The library is a local index, not cloud storage or a backup service.
 
 
+## Editorial quality gate
+
+- `POST /api/editorial/audit` checks narration length, sentence pacing, title structure, HTTPS source records, and explicit claim-to-source ID links before production. It is a deterministic structure/traceability check only, not fact-checking, plagiarism detection, or publication approval. The UI includes a draft and source-ledger panel.
+
 ## Niche Intelligence API
 
 - `POST /api/intelligence/niches/discover?max_results=5` runs the first-pass scan across ten broad English-language niche hypotheses. It requires the read-only YouTube connection.
