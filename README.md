@@ -32,19 +32,22 @@ The former fixed "100 Days" story format is not part of the approved channel str
 - YouTube: Data API and Analytics API
 - Background work: persistent jobs with retry, pause, cancellation, and resume support
 
-## Strategy and engine specifications
+## Specifications and implementation notes
 
 - [Channel strategy](docs/CHANNEL_STRATEGY.md)
 - [Minimal Stickman video engine](docs/STICKMAN_VIDEO_ENGINE.md)
-- [First Stickman foundation](docs/STICKMAN_FOUNDATION.md)
+- [Character and motion foundation](docs/STICKMAN_FOUNDATION.md)
+- [Scene and timeline engine](docs/SCENE_TIMELINE.md)
 
 ## Current status
 
-**Implemented and locally tested:** dependency-free Python Stickman foundation under `engine/stickman/`: named-joint poses, validation, deterministic interpolation, keyframe motion sampling, four reusable motion clips (idle, point, wave, walk), and single-frame SVG output. Nine standard-library unit tests pass, and the demo generates `stickman-demo.svg`.
+**Implemented:** dependency-free Python Stickman foundation with named-joint poses, validation, deterministic interpolation, reusable idle/point/wave/walk clips, and SVG rendering. The scene timeline supports multiple independently timed actors, looping clips, simple vector props (rectangle/circle/line/text), camera position/zoom keyframes, and timestamp-based SVG frame sampling.
 
-**Not yet implemented:** full inverse kinematics, scene timeline and frame sampling, props and expressions, camera movement, FFmpeg video encoding, audio mixing, desktop integration, YouTube connection, analytics ingestion, and publishing. Do not treat UI controls or planned integrations as implemented unless their backend behaviour and tests exist.
+**Automated tests:** standard-library unittest suites cover the character core and timeline. A GitHub Actions workflow runs the complete test suite on pushes and pull requests.
 
-## Run the foundation
+**Not yet implemented:** full inverse kinematics, illustrated prop catalogue, scene transitions, per-layer parallax, audio/subtitle timeline, preview playback, FFmpeg video encoding, desktop integration, YouTube connection, analytics ingestion, and publishing. Do not treat UI controls or planned integrations as implemented unless their backend behaviour and tests exist.
+
+## Run tests and demo
 
 ```bash
 python -m unittest discover -s tests -v
