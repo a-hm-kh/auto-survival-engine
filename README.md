@@ -217,6 +217,8 @@ The old 100-day story generator remains in the repository temporarily for migrat
 
 Second-stage reports now include a descriptive length-bucket comparison (under 60 seconds, 61–180 seconds, and over 180 seconds), median views/day by bucket, and sample median/P75/P90 views/day. These are **duration proxies**, not verified Shorts-versus-long-form classifications: YouTube Shorts can be up to three minutes, and API duration alone does not establish whether a video was distributed as a Short. Unknown durations are reported separately.
 
+Second-stage reports also derive exploratory sub-niche leads from terms repeated across multiple sampled video titles. Each lead reports sample coverage, distinct channels, median views/day, and example titles. This is a way to identify topics worth researching further, not keyword-volume data or proof that a sub-niche is profitable.
+
 These figures describe the returned, search-ranked sample only. They are not platform-wide benchmarks and must not be used as predicted performance for a new channel.
 ## Second-stage niche deep dives
 
