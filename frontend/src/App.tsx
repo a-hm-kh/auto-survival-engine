@@ -11,7 +11,7 @@ import {
 type NavItem = { label: string; icon: typeof LayoutDashboard; group: string };
 const navItems: NavItem[] = [
   { label: "Overview", icon: LayoutDashboard, group: "WORKSPACE" },
-  { label: "Content Studio", icon: WandSparkles, group: "WORKSPACE" },
+  { label: "Content Production", icon: WandSparkles, group: "WORKSPACE" },
   { label: "Content Calendar", icon: CalendarDays, group: "WORKSPACE" },
   { label: "Niche Intelligence", icon: Target, group: "INTELLIGENCE" },
   { label: "Competitor Research", icon: Compass, group: "INTELLIGENCE" },
@@ -32,8 +32,8 @@ const metrics = [
 const chartValues = [22, 29, 25, 37, 32, 44, 40, 51, 47, 58, 53, 66, 61, 73, 68, 82, 75, 89, 84, 96, 90, 100, 94, 108];
 const tasks = [
   { title: "Connect your YouTube channel", detail: "Authorize read and publishing access", state: "ACTION REQUIRED", icon: Youtube, color: "red" },
-  { title: "Create your first story project", detail: "Set up the 100-day survival story bible", state: "NOT STARTED", icon: BookOpen, color: "violet" },
-  { title: "Configure production providers", detail: "Choose local or cloud generation tools", state: "NOT STARTED", icon: Sparkles, color: "orange" },
+  { title: "Run niche discovery", detail: "Compare global English-language content opportunities", state: "NEXT STEP", icon: Target, color: "violet" },
+  { title: "Review and approve a niche", detail: "Validate demand, competition and production feasibility", state: "AFTER RESEARCH", icon: Sparkles, color: "orange" },
 ];
 const jobs = [
   { name: "Local API", detail: "Backend service", status: "Not connected", dot: "muted" },
@@ -439,6 +439,17 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
 
 type CompetitorVideo = { video_id: string; title: string; channel_title: string; published_at: string; views: number; likes: number | null; comments: number | null; duration_seconds: number; views_per_day: number | null; engagement_rate: number | null; url: string; matched_queries: string[] };
 type CompetitorResult = { id: string; queries: string[]; created_at: string; videos: CompetitorVideo[]; summary: { video_count: number; channel_count: number; median_views: number; top_keywords: Array<{ word: string; count: number }>; note: string } };
+
+function ProductionWorkspace() {
+  return <section className="studio-panel">
+    <div className="studio-panel-heading"><div><h2>Content production</h2><p>The production pipeline is being redesigned around the selected channel niche.</p></div><span className="system-badge"><span /> NICHE-LED WORKFLOW</span></div>
+    <div className="studio-editorial-card">
+      <strong>Production is intentionally waiting for niche validation.</strong>
+      <p className="studio-muted">The previous 100-day survival-story workflow is retired from the active interface. Once the research phase identifies and validates a channel niche, this workspace will generate both Shorts and long-form concepts, scripts, visuals, voiceovers and edits tailored to that audience.</p>
+      <p className="studio-muted">No old story batches will be generated from this workspace.</p>
+    </div>
+  </section>;
+}
 
 type NicheCandidate = {
   id: string; name: string; query: string; video_count: number;
@@ -956,7 +967,7 @@ function App() {
   const selectNav = (label: string) => {
     setActive(label);
     setSidebarOpen(false);
-    if (!["Overview", "Content Studio", "Competitor Research", "Analytics & Learning", "Settings"].includes(label)) setNotice(label + " workspace is being built. The overview is the current preview.");
+    if (!["Overview", "Content Production", "Niche Intelligence", "Competitor Research", "Analytics & Learning", "Settings"].includes(label)) setNotice(label + " workspace is being built. The overview is the current preview.");
     else setNotice("");
   };
 
@@ -1000,10 +1011,10 @@ function App() {
 
         <div className="page-content">
           {notice && <div className="notice"><AlertCircle size={16} /><span>{notice}</span><button onClick={() => setNotice("")}>Dismiss</button></div>}
-          {active === "Niche Intelligence" ? <NicheIntelligence apiConnected={apiConnected} onNotice={setNotice} /> : active === "Competitor Research" ? <CompetitorResearch apiConnected={apiConnected} onNotice={setNotice} /> : active === "Analytics & Learning" ? <AnalyticsLearning apiConnected={apiConnected} onNotice={setNotice} /> : active === "Settings" ? <YouTubeSettings apiConnected={apiConnected} onNotice={setNotice} /> : active === "Media Library" ? <MediaLibrary apiConnected={apiConnected} onNotice={setNotice} /> : active === "Publishing Queue" ? <PublishingQueue apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Calendar" ? <ContentCalendar apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Studio" ? <ContentStudio apiConnected={apiConnected} workerReady={Boolean(workerState?.registered_handlers.includes("script"))} voiceoverReady={Boolean(workerState?.registered_handlers.includes("voiceover"))} soundEffectsReady={Boolean(workerState?.registered_handlers.includes("sound_effects"))} imageGenerationReady={Boolean(workerState?.registered_handlers.includes("images"))} videoReady={Boolean(workerState?.registered_handlers.includes("video"))} editorialReady={Boolean(workerState?.registered_handlers.includes("short_script") && workerState?.registered_handlers.includes("long_script"))} videoAssemblyReady={Boolean(workerState?.registered_handlers.includes("editorial_video"))} onNotice={setNotice} /> : <>
+          {active === "Niche Intelligence" ? <NicheIntelligence apiConnected={apiConnected} onNotice={setNotice} /> : active === "Competitor Research" ? <CompetitorResearch apiConnected={apiConnected} onNotice={setNotice} /> : active === "Analytics & Learning" ? <AnalyticsLearning apiConnected={apiConnected} onNotice={setNotice} /> : active === "Settings" ? <YouTubeSettings apiConnected={apiConnected} onNotice={setNotice} /> : active === "Media Library" ? <MediaLibrary apiConnected={apiConnected} onNotice={setNotice} /> : active === "Publishing Queue" ? <PublishingQueue apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Calendar" ? <ContentCalendar apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Production" ? <ProductionWorkspace /> : <>
           <section className="welcome-row">
             <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR CHANNEL COMMAND CENTER</div><h1>Good to see you<span className="accent">.</span></h1><p className="welcome-sub">Everything happening with Auto Survival, in one place.</p></div>
-            <div className="welcome-actions"><button className={`secondary-button ${paused ? "paused" : ""}`} onClick={() => void toggleAutomation()}>{paused ? <Play size={15} /> : <Pause size={15} />}{paused ? "Resume automation" : "Pause automation"}</button><button className="primary-button" onClick={() => selectNav("Content Studio")}><Plus size={17} /> Create content</button></div>
+            <div className="welcome-actions"><button className={`secondary-button ${paused ? "paused" : ""}`} onClick={() => void toggleAutomation()}>{paused ? <Play size={15} /> : <Pause size={15} />}{paused ? "Resume automation" : "Pause automation"}</button><button className="primary-button" onClick={() => selectNav("Niche Intelligence")}><Plus size={17} /> Create content</button></div>
           </section>
 
           <section className="status-banner">
