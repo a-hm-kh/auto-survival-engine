@@ -198,6 +198,24 @@ def home(): return (STATIC/"index.html").read_text(encoding="utf-8")
 @app.get("/api/health")
 def health(): return {"status":"ok","ffmpeg":shutil.which("ffmpeg") is not None}
 
+
+@app.get("/api/projects")
+def list_projects():
+    projects = []
+    for folder in sorted((p for p in WORKSPACE.iterdir() if p.is_dir()),
+                         key=lambda p: p.stat().st_mtime, reverse=True):
+        blueprint = folder / "blueprint.json"
+        if not blueprint.exists():
+            continue
+        try:
+            data = json.loads(blueprint.read_text(encoding="utf-8"))
+            projects.append({"project_id": folder.name, "title": data.get("title", "Untitled"),
+                             "format": data.get("format", ""),
+                             "video_ready": (folder / "final.mp4").exists()})
+        except (OSError, json.JSONDecodeError):
+            continue
+    return {"projects": projects[:100]}
+
 @app.post("/api/projects")
 def create_project(payload:BlueprintRequest):
     project_id=uuid.uuid4().hex; project=WORKSPACE/project_id
