@@ -1,5 +1,5 @@
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -326,3 +326,39 @@ def test_commercial_intent_signals_return_unknown_percentages_for_empty_sample()
     result = niche_intelligence.commercial_intent_signals([])
     assert result["sample_size"] == 0
     assert result["disclosure_marker_share_percent"]["sponsorship"] is None
+
+
+def test_production_feasibility_reports_recent_supply_and_channel_concentration():
+    now = datetime.now(timezone.utc)
+    videos = [
+        {
+            "published_at": (now - timedelta(days=days)).isoformat(),
+            "channel_id": channel,
+            "description": "Useful description",
+            "duration_seconds": 120,
+        }
+        for days, channel in [(5, "a"), (20, "a"), (45, "b"), (100, "c"), (160, "d"), (250, "e")]
+    ]
+    result = niche_intelligence.production_feasibility_signals(videos)
+    assert result["sample_size"] == 6
+    assert result["dated_video_count"] == 6
+    assert result["videos_published_last_90_days"] == 3
+    assert result["videos_published_last_180_days"] == 5
+    assert result["active_publication_months_last_180_days"] >= 1
+    assert result["distinct_channels"] == 5
+    assert result["top_three_channel_sample_share_percent"] == 66.7
+    assert result["description_coverage_percent"] == 100
+    assert "cannot establish total topic supply" in result["interpretation"]
+
+
+def test_production_feasibility_handles_empty_and_undated_samples():
+    result = niche_intelligence.production_feasibility_signals([
+        {"published_at": "not-a-date", "channel_id": "one"}
+    ])
+    assert result["dated_video_count"] == 0
+    assert result["date_coverage_percent"] == 0
+    assert result["videos_published_last_90_days"] == 0
+    assert result["top_three_channel_sample_share_percent"] == 100
+    empty = niche_intelligence.production_feasibility_signals([])
+    assert empty["date_coverage_percent"] is None
+    assert empty["top_three_channel_sample_share_percent"] is None
