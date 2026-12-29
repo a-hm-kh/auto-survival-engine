@@ -457,7 +457,7 @@ type NicheCandidate = {
   videos: Array<{ video_id: string; title: string; channel_title: string; views: number; views_per_day: number | null; duration_seconds?: number | null; url: string }>;
 };
 type IndependentTrend = {
-  source: string; metric: string; period_start: string; period_end: string;
+  id?: string; source: string; metric: string; period_start: string; period_end: string;
   topics: Array<{ id: string; name: string; status: string; latest_three_months_vs_previous_three_percent: number | null; latest_three_months_year_over_year_percent: number | null; monthly_pageviews: Array<{ month: string; views: number | null }> }>;
   methodology: { interpretation: string; limitations: string[] };
 };
@@ -478,6 +478,7 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
   const [subNicheBusy, setSubNicheBusy] = useState<string | null>(null);
   const [trends, setTrends] = useState<IndependentTrend | null>(null);
   const [trendBusy, setTrendBusy] = useState(false);
+  const [trendHistory, setTrendHistory] = useState<Array<{ id: string; created_at: string; result: IndependentTrend }>>([]);
 
   const loadHistory = async () => {
     if (!apiConnected) return;
@@ -500,7 +501,17 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
       }
     } catch { onNotice("Could not load niche research history."); }
   };
-  useEffect(() => { void loadHistory(); }, [apiConnected]);
+  const loadTrendHistory = async () => {
+    if (!apiConnected) return;
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/intelligence/trends/history?limit=20");
+      if (!response.ok) throw new Error("Could not load independent trend history");
+      const data = await response.json() as { items: typeof trendHistory };
+      setTrendHistory(data.items);
+      if (!trends && data.items.length) setTrends({ ...data.items[0].result, id: data.items[0].id });
+    } catch { onNotice("Could not load independent trend history."); }
+  };
+  useEffect(() => { void loadHistory(); void loadTrendHistory(); }, [apiConnected]);
 
   const runScan = async () => {
     setBusy(true);
@@ -522,7 +533,8 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
       const data = await response.json() as IndependentTrend & { detail?: string };
       if (!response.ok) throw new Error(data.detail || "Independent trend collection failed");
       setTrends(data);
-      onNotice("Independent attention-proxy data loaded. It is not a YouTube demand or revenue measurement.");
+      await loadTrendHistory();
+      onNotice("Independent attention-proxy data loaded and saved. It is not a YouTube demand or revenue measurement.");
     } catch (error) { onNotice(error instanceof Error ? error.message : "Independent trend collection failed."); }
     finally { setTrendBusy(false); }
   };
@@ -571,6 +583,7 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
         </div>)}</div>
         <small>{trends.methodology.limitations.join(" ")}</small>
       </div>}
+      {trendHistory.length > 0 && <div className="competitor-history"><strong>Saved independent trend scans</strong>{trendHistory.map((item) => <button key={item.id} onClick={() => setTrends({ ...item.result, id: item.id })}>Wikipedia attention proxy · {new Date(item.created_at).toLocaleString()} <span>{item.result.period_start} – {item.result.period_end}</span></button>)}</div>}
       {history.length > 0 && <div className="competitor-history"><strong>Saved scans</strong>{history.map((item) => <button key={item.id} onClick={() => item.result.scan_type === "deep-dive" ? setDeepDive({ ...item.result, id: item.id, created_at: item.created_at }) : item.result.scan_type === "sub-niche" ? setSubNiche({ ...item.result, id: item.id, created_at: item.created_at }) : setScan({ ...item.result, id: item.id, created_at: item.created_at })}>{item.result.scan_type === "deep-dive" ? "Deep dive · " + (item.result.niche_name || "Niche") : "First-pass scan"} · {new Date(item.created_at).toLocaleString()} <span>{item.result.scan_type === "deep-dive" ? "5 query variants" : (item.result.candidate_count || 0) + " candidates"}</span></button>)}</div>}
       {scan && <>
         <div className="competitor-summary-grid">
