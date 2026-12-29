@@ -28,6 +28,7 @@ from app.niche_intelligence import discover_niches, deep_dive_niche, research_su
 from app.trend_sources import collect_independent_trends
 from app.market_outlook import build_market_outlook
 from app.decision_brief import build_decision_brief
+from app.pilot_blueprint import build_pilot_blueprint
 
 from app.database import (
     cancel_job, create_job, create_project, fetch_jobs, fetch_projects, get_setting,
@@ -859,6 +860,26 @@ async def get_niche_decision_brief() -> dict:
         niche_scans=fetch_niche_scans(limit=50),
         trend_scans=fetch_trend_scans(limit=50),
     )
+
+
+@app.get("/api/intelligence/pilot-blueprint", tags=["intelligence"])
+async def get_pilot_blueprint(
+    niche_id: str = Query(min_length=1, max_length=80),
+    phrase: str = Query(min_length=3, max_length=60),
+) -> dict:
+    """Build a creator-side validation pilot from an exact saved sub-niche scan."""
+    normalized = " ".join(phrase.split()).casefold()
+    scans = fetch_niche_scans(limit=50)
+    for item in scans:
+        result = item.get("result", {})
+        if (result.get("scan_type") == "sub-niche"
+                and result.get("niche_id") == niche_id
+                and " ".join(str(result.get("sub_niche_phrase", "")).split()).casefold() == normalized):
+            try:
+                return build_pilot_blueprint({**result, "id": item.get("id")})
+            except ValueError as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
+    raise HTTPException(status_code=404, detail="No matching saved sub-niche scan. Run and save that sub-niche research first.")
 
 
 @app.get("/api/intelligence/trends/history", tags=["intelligence"])
