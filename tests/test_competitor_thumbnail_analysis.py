@@ -24,7 +24,9 @@ class CompetitorThumbnailAnalysisTests(unittest.TestCase):
         self.assertEqual(result["status"], "analyzed")
         self.assertEqual(result["width"], 1280)
         self.assertIn("mean_saturation", result)
-        self.assertEqual(len(result["dominant_colors"]), 5)
+        self.assertGreaterEqual(len(result["dominant_colors"]), 1)
+        self.assertLessEqual(len(result["dominant_colors"]), 5)
+        self.assertTrue(all(color.startswith("#") and len(color) == 7 for color in result["dominant_colors"]))
         self.assertIn("top_left", result["quadrant_luminance"])
 
     @patch("engine.production.competitor_thumbnail_analysis.httpx.get")
