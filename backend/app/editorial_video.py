@@ -85,6 +85,49 @@ def _source_signature(paths: list[Path], narration: str, script_type: str) -> st
     return digest.hexdigest()
 
 
+def _scene_narration_groups(narration: str, count: int) -> list[str]:
+    sentences = [part.strip() for part in re.split(r"(?<=[.!?])\\s+", narration.strip()) if part.strip()]
+    if not sentences:
+        raise EditorialVideoError("Narration is empty; cannot align scenes.")
+    count = max(1, min(count, len(sentences)))
+    groups: list[list[str]] = [[] for _ in range(count)]
+    total_words = sum(max(1, len(sentence.split())) for sentence in sentences)
+    target_words = total_words / count
+    group_index = 0
+    words_in_group = 0
+    for index, sentence in enumerate(sentences):
+        remaining_groups = count - group_index
+        remaining_sentences = len(sentences) - index
+        if group_index < count - 1 and groups[group_index] and words_in_group >= target_words and remaining_sentences >= remaining_groups:
+            group_index += 1
+            words_in_group = 0
+        groups[group_index].append(sentence)
+        words_in_group += max(1, len(sentence.split()))
+    return [" ".join(group) for group in groups if group]
+
+
+def _scene_durations(narration: str, count: int, duration: float) -> tuple[list[str], list[float]]:
+    groups = _scene_narration_groups(narration, count)
+    weights = [max(1, len(group.split())) for group in groups]
+    total = sum(weights)
+    durations = [duration * weight / total for weight in weights]
+    if durations:
+        durations[-1] = max(0.1, duration - sum(durations[:-1]))
+    return groups, durations
+
+
+def _write_scene_aligned_srt(path: Path, groups: list[str], durations: list[float]) -> None:
+    if len(groups) != len(durations) or not groups:
+        raise EditorialVideoError("Scene captions and scene durations do not match.")
+    blocks = []
+    cursor = 0.0
+    for index, (caption, seconds) in enumerate(zip(groups, durations), start=1):
+        end = cursor + seconds
+        blocks.append(f"{index}\\n{_srt_timestamp(cursor)} --> {_srt_timestamp(end)}\\n{caption}")
+        cursor = end
+    path.write_text("\\n\\n".join(blocks) + "\\n", encoding="utf-8-sig")
+
+
 def _render_slideshow(images: list[Path], audio: Path, output: Path, subtitles: Path,
                       narration: str, width: int, height: int) -> dict[str, Any]:
     ffmpeg = shutil.which("ffmpeg")
@@ -93,21 +136,27 @@ def _render_slideshow(images: list[Path], audio: Path, output: Path, subtitles: 
     duration = _probe_duration(audio)
     if not images:
         raise EditorialVideoError("No generated scene images are available for this film.")
-    clip_duration = duration / len(images)
+    scene_groups, scene_durations = _scene_durations(narration, len(images), duration)
     command = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error"]
-    for image_path in images:
-        command += ["-loop", "1", "-framerate", "30", "-t", f"{clip_duration:.4f}", "-i", str(image_path)]
+    for image_path, seconds in zip(images, scene_durations):
+        command += ["-loop", "1", "-framerate", "30", "-t", f"{seconds:.4f}", "-i", str(image_path)]
     audio_index = len(images)
     command += ["-i", str(audio)]
     filters = []
     labels = []
-    for index in range(len(images)):
+    for index, seconds in enumerate(scene_durations):
         label = f"v{index}"
+        frames = max(1, round(seconds * 30))
+        if index % 2 == 0:
+            motion = f"x='(iw-iw/zoom)*min(on/{frames},1)':y='ih/2-(ih/zoom/2)'"
+            motion_name = "slow-left-to-right-push"
+        else:
+            motion = f"x='(iw-iw/zoom)*(1-min(on/{frames},1))':y='ih/2-(ih/zoom/2)'"
+            motion_name = "slow-right-to-left-pull"
         filters.append(
             f"[{index}:v]scale={width}:{height}:force_original_aspect_ratio=increase,"
-            f"crop={width}:{height},setsar=1,zoompan=z='min(zoom+0.00035,1.05)':"
-            f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={width}x{height}:fps=30,"
-            f"format=yuv420p[{label}]"
+            f"crop={width}:{height},setsar=1,zoompan=z='min(zoom+0.00055,1.06)':"
+            f"{motion}:d=1:s={width}x{height}:fps=30,format=yuv420p[{label}]"
         )
         labels.append(f"[{label}]")
     filters.append("".join(labels) + f"concat=n={len(images)}:v=1:a=0[vout]")
@@ -123,11 +172,19 @@ def _render_slideshow(images: list[Path], audio: Path, output: Path, subtitles: 
     except subprocess.CalledProcessError as error:
         detail = (error.stderr or error.stdout or "Unknown FFmpeg error")[-1800:]
         raise EditorialVideoError(f"Editorial video rendering failed: {detail}") from error
-    _write_editorial_srt(subtitles, narration, duration, min(len(images), 18 if width > height else 8))
+    _write_scene_aligned_srt(subtitles, scene_groups, scene_durations)
     return {
         "video_file": output.name, "subtitle_file": subtitles.name,
         "duration_seconds": round(duration, 2), "resolution": f"{width}x{height}",
         "fps": 30, "image_count": len(images), "audio_file": audio.name,
+        "scene_timing": [
+            {"scene_index": index + 1, "duration_seconds": round(seconds, 3),
+             "caption": group, "camera_motion": (
+                 "slow-left-to-right-push" if index % 2 == 0 else "slow-right-to-left-pull"
+             )}
+            for index, (group, seconds) in enumerate(zip(scene_groups, scene_durations))
+        ],
+        "timing_method": "narration sentence groups weighted by word count; approximate, not speech-recognition alignment",
     }
 
 
