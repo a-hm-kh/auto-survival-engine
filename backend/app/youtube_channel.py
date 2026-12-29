@@ -148,6 +148,10 @@ def complete_oauth(code: str, state: str) -> dict[str, Any]:
     token = response.json()
     if not token.get("refresh_token"):
         raise RuntimeError("Google did not return a refresh token. Revoke app access and reconnect with consent.")
+    granted = set(token.get("scope", "").split())
+    missing = set(SCOPES) - granted
+    if missing:
+        raise RuntimeError("Google did not grant every requested YouTube scope: " + ", ".join(sorted(missing)))
     token["expires_at"] = (datetime.now(timezone.utc) +
                            timedelta(seconds=int(token.get("expires_in", 3600)))).timestamp()
     keyring.set_password(SERVICE, "oauth_token", json.dumps(token))
@@ -165,7 +169,7 @@ def disconnect() -> dict[str, bool]:
                        data={"token": token["refresh_token"]}, timeout=15)
         except httpx.HTTPError:
             pass
-    for name in ("oauth_token", "auto_publish"):
+    for name in ("oauth_token", "auto_publish", "auto_upload_after_render", "posting_recommendations", "learning_timezone"):
         try:
             keyring.delete_password(SERVICE, name)
         except keyring.errors.PasswordDeleteError:
@@ -180,12 +184,20 @@ def _access_token() -> str:
     refresh = token.get("refresh_token")
     if not refresh:
         raise RuntimeError("YouTube OAuth refresh token is missing; reconnect the channel.")
-    response = httpx.post(TOKEN_URL, data={
-        "client_id": keyring.get_password(SERVICE, "client_id"),
-        "client_secret": keyring.get_password(SERVICE, "client_secret"),
-        "refresh_token": refresh, "grant_type": "refresh_token",
-    }, timeout=30)
-    response.raise_for_status()
+    try:
+        response = httpx.post(TOKEN_URL, data={
+            "client_id": keyring.get_password(SERVICE, "client_id"),
+            "client_secret": keyring.get_password(SERVICE, "client_secret"),
+            "refresh_token": refresh, "grant_type": "refresh_token",
+        }, timeout=30)
+        response.raise_for_status()
+    except httpx.HTTPError as exc:
+        for name in ("oauth_token", "auto_publish", "auto_upload_after_render"):
+            try:
+                keyring.delete_password(SERVICE, name)
+            except keyring.errors.PasswordDeleteError:
+                pass
+        raise RuntimeError("YouTube authorization expired or was revoked. Reconnect the channel in Channel & Publishing.") from exc
     refreshed = response.json()
     token.update(refreshed)
     token["refresh_token"] = refresh
