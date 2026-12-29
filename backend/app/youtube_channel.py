@@ -63,6 +63,14 @@ def save_oauth_client(client_id: str, client_secret: str) -> None:
     client_id, client_secret = client_id.strip(), client_secret.strip()
     if not client_id or len(client_id) > 512 or not client_secret or len(client_secret) > 512:
         raise ValueError("Enter a valid Google OAuth client ID and client secret.")
+    previous_id = keyring.get_password(SERVICE, "client_id")
+    previous_secret = keyring.get_password(SERVICE, "client_secret")
+    if previous_id and (previous_id != client_id or previous_secret != client_secret):
+        for name in ("oauth_token", "auto_publish"):
+            try:
+                keyring.delete_password(SERVICE, name)
+            except keyring.errors.PasswordDeleteError:
+                pass
     keyring.set_password(SERVICE, "client_id", client_id)
     keyring.set_password(SERVICE, "client_secret", client_secret)
 
