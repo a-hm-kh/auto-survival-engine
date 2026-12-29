@@ -362,3 +362,29 @@ def test_production_feasibility_handles_empty_and_undated_samples():
     empty = niche_intelligence.production_feasibility_signals([])
     assert empty["date_coverage_percent"] is None
     assert empty["top_three_channel_sample_share_percent"] is None
+
+
+def test_competitor_and_gap_signals_rank_channels_and_flag_only_limited_high_performance_topics():
+    videos = [
+        {"channel_id": "a", "channel_title": "Alpha", "title": "Budget planner basics", "views": 5000, "views_per_day": 500},
+        {"channel_id": "a", "channel_title": "Alpha", "title": "Budget planner tips", "views": 4000, "views_per_day": 400},
+        {"channel_id": "b", "channel_title": "Beta", "title": "Budget planner guide", "views": 3000, "views_per_day": 300},
+        {"channel_id": "c", "channel_title": "Gamma", "title": "Saving money", "views": 100, "views_per_day": 10},
+        {"channel_id": "d", "channel_title": "Delta", "title": "Saving money tips", "views": 120, "views_per_day": 12},
+    ]
+    clusters = [
+        {"term": "budget planner", "pattern_type": "phrase", "video_count": 3, "distinct_channels": 2, "median_views_per_day": 400},
+        {"term": "saving money", "pattern_type": "phrase", "video_count": 2, "distinct_channels": 2, "median_views_per_day": 11},
+    ]
+    result = niche_intelligence.competitor_and_gap_signals(videos, clusters)
+    assert result["competitors"][0]["channel_title"] == "Alpha"
+    assert result["competitor_channel_count"] == 4
+    assert [item["term"] for item in result["observed_content_opportunities"]] == ["budget planner"]
+    assert "not proof of an unmet market need" in result["warning"]
+
+
+def test_competitor_and_gap_signals_do_not_invent_opportunities_for_empty_sample():
+    result = niche_intelligence.competitor_and_gap_signals([], [])
+    assert result["competitors"] == []
+    assert result["observed_content_opportunities"] == []
+    assert result["sample_median_views_per_day"] is None
