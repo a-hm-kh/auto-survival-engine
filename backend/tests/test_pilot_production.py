@@ -79,6 +79,9 @@ async def test_production_builds_images_voice_mix_and_video(monkeypatch, tmp_pat
     manifest = json.loads((tmp_path / "production-manifest.json").read_text(encoding="utf-8"))
     assert manifest["status"] == "rendered-needs-review"
     assert manifest["scene_count"] == 5
+    assert manifest["visual_direction"]["scene_count"] == 5
+    assert (tmp_path / "visual-direction.json").is_file()
+    assert manifest["visual_direction"]["scenes"][0]["prompt"]
     assert manifest["audio_mix"]["ducking"] is True
     assert (tmp_path / "pilot-short.mp4").is_file()
     assert progress[-1] == 95
