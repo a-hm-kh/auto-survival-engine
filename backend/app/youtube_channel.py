@@ -5,6 +5,7 @@ import json
 import logging
 import secrets
 import sqlite3
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from statistics import mean
@@ -25,6 +26,7 @@ SCOPES = [
     "https://www.googleapis.com/auth/yt-analytics.readonly",
 ]
 REDIRECT_URI = "http://127.0.0.1:8765/api/youtube/oauth/callback"
+UPLOAD_CHUNK_SIZE = 8 * 1024 * 1024
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 DATA_API = "https://www.googleapis.com/youtube/v3"
@@ -229,6 +231,92 @@ def _parse_utc(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
 
 
+
+def _upload_resumable(upload_url: str, video_path: Path) -> dict[str, Any]:
+    """Upload 8 MiB chunks and recover the server-acknowledged byte range."""
+    size = video_path.stat().st_size
+    offset = 0
+    attempts = 0
+
+    def send(method: str, headers: dict[str, str], content: bytes) -> httpx.Response:
+        token = _access_token()
+        request_headers = {"Authorization": "Bearer " + token, **headers}
+        response = httpx.request(method, upload_url, headers=request_headers,
+                                 content=content, timeout=httpx.Timeout(600, connect=30))
+        if response.status_code == 401:
+            stored = _load_token()
+            stored["expires_at"] = 0
+            keyring.set_password(SERVICE, "oauth_token", json.dumps(stored))
+            request_headers["Authorization"] = "Bearer " + _access_token()
+            response = httpx.request(method, upload_url, headers=request_headers,
+                                     content=content, timeout=httpx.Timeout(600, connect=30))
+        return response
+
+    def acknowledged_offset(response: httpx.Response) -> int:
+        value = response.headers.get("Range", "")
+        if not value:
+            return 0
+        try:
+            return int(value.rsplit("-", 1)[1]) + 1
+        except (ValueError, IndexError):
+            raise RuntimeError("YouTube returned an invalid resumable upload range.")
+
+    with video_path.open("rb") as handle:
+        while offset < size:
+            handle.seek(offset)
+            chunk = handle.read(min(UPLOAD_CHUNK_SIZE, size - offset))
+            end = offset + len(chunk) - 1
+            headers = {
+                "Content-Type": "video/mp4",
+                "Content-Length": str(len(chunk)),
+                "Content-Range": f"bytes {offset}-{end}/{size}",
+            }
+            try:
+                response = send("PUT", headers, chunk)
+            except httpx.HTTPError:
+                attempts += 1
+                if attempts > 3:
+                    raise
+                time.sleep(min(2 ** attempts, 8))
+                status = send("PUT", {"Content-Length": "0",
+                                      "Content-Range": f"bytes */{size}"}, b"")
+                if status.status_code in (200, 201):
+                    return status.json()
+                if status.status_code != 308:
+                    status.raise_for_status()
+                    raise RuntimeError("Unexpected YouTube upload-status response.")
+                offset = acknowledged_offset(status)
+                continue
+            if response.status_code in (200, 201):
+                return response.json()
+            if response.status_code == 308:
+                next_offset = acknowledged_offset(response)
+                if next_offset <= offset and not response.headers.get("Range"):
+                    attempts += 1
+                    if attempts > 3:
+                        raise RuntimeError("YouTube has not acknowledged uploaded bytes; retry limit reached.")
+                    time.sleep(min(2 ** attempts, 8))
+                else:
+                    attempts = 0
+                offset = next_offset
+                continue
+            if response.status_code >= 500 or response.status_code == 429:
+                attempts += 1
+                if attempts > 3:
+                    response.raise_for_status()
+                time.sleep(min(2 ** attempts, 8))
+                status = send("PUT", {"Content-Length": "0",
+                                      "Content-Range": f"bytes */{size}"}, b"")
+                if status.status_code in (200, 201):
+                    return status.json()
+                if status.status_code != 308:
+                    status.raise_for_status()
+                offset = acknowledged_offset(status)
+                continue
+            response.raise_for_status()
+    raise RuntimeError("YouTube upload ended without a completed video response.")
+
+
 def upload_scheduled_video(video_path: Path, title: str, description: str,
                             tags: list[str], scheduled_at: str,
                             category_id: str = "27") -> dict[str, Any]:
@@ -261,19 +349,7 @@ def upload_scheduled_video(video_path: Path, title: str, description: str,
     upload_url = init.headers.get("Location")
     if not upload_url:
         raise RuntimeError("YouTube did not return a resumable upload URL.")
-    def chunks(handle):
-        while True:
-            chunk = handle.read(8 * 1024 * 1024)
-            if not chunk:
-                break
-            yield chunk
-    with video_path.open("rb") as handle:
-        response = _authorized_request(
-            "PUT", upload_url, headers={"Content-Type": "video/mp4",
-                                        "Content-Length": str(size)},
-            content=chunks(handle),
-        )
-    item = response.json()
+    item = _upload_resumable(upload_url, video_path)
     return {"video_id": item.get("id"), "title": title,
             "scheduled_at": metadata["status"]["publishAt"],
             "privacy_status": item.get("status", {}).get("privacyStatus", "private"),
