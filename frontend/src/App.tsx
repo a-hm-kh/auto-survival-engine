@@ -769,7 +769,7 @@ function ContentCalendar({ apiConnected, onNotice }: { apiConnected: boolean; on
         <p className="publishing-warning"><ShieldCheck size={15} /> Times use your computer timezone. This is a reminder only, not a YouTube scheduled upload.</p>
       </div>
       <div className="calendar-agenda">
-        <div className="panel-heading"><div><h2>Upcoming releases</h2><p>{scheduled.length} planned item{scheduled.length === 1 ? "" : "s"}</p></div></div>
+        <div className="panel-heading"><div><h2>Planned releases</h2><p>{scheduled.length} planned item{scheduled.length === 1 ? "" : "s"}</p></div></div>
         {scheduled.length === 0 ? <div className="empty-inline"><CalendarDays size={18} /><span>No release times planned yet. Add a draft above to start your calendar.</span></div> : scheduled.map((draft) => <article className="calendar-entry" key={draft.id}>
           <div className="calendar-date"><strong>{new Date(draft.scheduled_at!).toLocaleDateString(undefined, { day: "2-digit", month: "short" })}</strong><span>{new Date(draft.scheduled_at!).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</span></div>
           <div className="calendar-entry-copy"><strong>{draft.title}</strong><span>{draft.content_type === "short" ? "Batch " + draft.batch_number + " Short" : "Long-form film"} · {draft.status.replace(/_/g, " ")}</span><small>Timezone: {draft.schedule_timezone || "UTC"}</small></div>
