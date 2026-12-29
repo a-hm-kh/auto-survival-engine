@@ -491,6 +491,14 @@ type NicheDecisionBrief = {
   }>;
   methodology: { rule: string; limitations: string[] };
 };
+type EditorialAudit = {
+  status: string; title: string; content_format: string; word_count: number;
+  sentence_count: number; average_sentence_words: number;
+  checks: Array<{id:string;status:string;detail:string}>;
+  source_errors: string[]; claim_errors: string[];
+  repeated_terms: Array<{word:string;count:number}>;
+  source_count: number; claim_count: number; limitations: string[];
+};
 type PilotBlueprint = {
   status: string; niche_name: string; sub_niche_phrase: string;
   sample: { video_count: number; distinct_channels: number; median_views_per_day: number | null; evidence_confidence: string;
@@ -522,6 +530,13 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
   const [decisionBrief, setDecisionBrief] = useState<NicheDecisionBrief | null>(null);
   const [decisionBusy, setDecisionBusy] = useState(false);
   const [pilotBlueprint, setPilotBlueprint] = useState<PilotBlueprint | null>(null);
+  const [auditTitle, setAuditTitle] = useState("");
+  const [auditNarration, setAuditNarration] = useState("");
+  const [auditFormat, setAuditFormat] = useState<"short" | "long">("long");
+  const [auditSources, setAuditSources] = useState('[{"id":"s1","title":"Source title","url":"https://example.com"}]');
+  const [auditClaims, setAuditClaims] = useState('[{"statement":"Claim to verify","source_ids":["s1"]}]');
+  const [editorialAudit, setEditorialAudit] = useState<EditorialAudit | null>(null);
+  const [auditBusy, setAuditBusy] = useState(false);
   const [pilotBusy, setPilotBusy] = useState(false);
 
   const loadHistory = async () => {
@@ -607,6 +622,22 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
     finally { setDecisionBusy(false); }
   };
 
+  const runEditorialAudit = async () => {
+    setAuditBusy(true);
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/editorial/audit", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: auditTitle, narration: auditNarration, content_format: auditFormat,
+          sources: JSON.parse(auditSources), claims: JSON.parse(auditClaims) })
+      });
+      const data = await response.json() as EditorialAudit & { detail?: string };
+      if (!response.ok) throw new Error(data.detail || "Editorial audit failed");
+      setEditorialAudit(data);
+      onNotice("Editorial structure and source traceability audit completed. Human fact-checking is still required.");
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Check the source and claim JSON."); }
+    finally { setAuditBusy(false); }
+  };
+
   const loadPilotBlueprint = async (nicheId: string, phrase: string) => {
     setPilotBusy(true);
     try {
@@ -670,6 +701,22 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
       <div className="studio-actions"><button className="studio-generate" disabled={decisionBusy} onClick={() => void loadDecisionBrief()}>{decisionBusy ? "Building evidence-based research queue..." : "Build niche decision brief"}</button></div>
       <p className="studio-muted">Ranks the next research action from saved scans only. It does not choose a niche, estimate revenue, or consume YouTube quota.</p>
       {subNiche?.scan_type === "sub-niche" && subNiche?.niche_id && subNiche?.sub_niche_phrase && <div className="studio-actions"><button className="studio-generate" disabled={pilotBusy} onClick={() => void loadPilotBlueprint(subNiche.niche_id, subNiche.sub_niche_phrase)}>{pilotBusy ? "Building pilot blueprint..." : "Build 14-day creator pilot from latest sub-niche test"}</button></div>}
+      <div className="studio-editorial-card">
+        <strong>Editorial pre-production quality gate</strong>
+        <p className="studio-muted">Paste a draft and attach source records to check structure and claim-to-source traceability before voiceover or editing.</p>
+        <label>Working title</label><input value={auditTitle} onChange={(event) => setAuditTitle(event.target.value)} placeholder="Video title" />
+        <label>Format</label><select value={auditFormat} onChange={(event) => setAuditFormat(event.target.value as "short" | "long")}><option value="short">Short</option><option value="long">Long-form</option></select>
+        <label>English narration</label><textarea value={auditNarration} onChange={(event) => setAuditNarration(event.target.value)} rows={7} placeholder="Paste the narration draft here..." />
+        <label>Sources JSON (HTTPS URLs)</label><textarea value={auditSources} onChange={(event) => setAuditSources(event.target.value)} rows={3} />
+        <label>Claims JSON (each claim references source IDs)</label><textarea value={auditClaims} onChange={(event) => setAuditClaims(event.target.value)} rows={3} />
+        <div className="studio-actions"><button className="studio-generate" disabled={auditBusy || !auditTitle.trim() || !auditNarration.trim()} onClick={() => void runEditorialAudit()}>{auditBusy ? "Auditing..." : "Run editorial quality gate"}</button></div>
+        {editorialAudit && <div><strong>Audit result: {editorialAudit.status}</strong><p>{editorialAudit.word_count} words · {editorialAudit.sentence_count} sentences · average {editorialAudit.average_sentence_words} words per sentence</p>
+          {editorialAudit.checks.map((check) => <p key={check.id}><b>{check.status.toUpperCase()} · {check.id.replaceAll("_"," ")}</b> — {check.detail}</p>)}
+          {editorialAudit.source_errors.map((item, index) => <p key={"s"+index}>{item}</p>)}
+          {editorialAudit.claim_errors.map((item, index) => <p key={"c"+index}>{item}</p>)}
+          <small>{editorialAudit.limitations.join(" ")}</small>
+        </div>}
+      </div>
       {pilotBlueprint && <div className="studio-editorial-card">
         <strong>Creator-side pilot blueprint · {pilotBlueprint.niche_name} / {pilotBlueprint.sub_niche_phrase}</strong>
         <p className="studio-muted">{pilotBlueprint.status} · {pilotBlueprint.sample.video_count} sampled videos · {pilotBlueprint.sample.distinct_channels} channels · median {fmt(pilotBlueprint.sample.median_views_per_day)} views/day · {pilotBlueprint.sample.evidence_confidence} evidence</p>
