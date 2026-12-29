@@ -43,6 +43,33 @@ class AudioTimingTests(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"), "FFmpeg/FFprobe not installed")
 class Mp4IntegrationTests(unittest.TestCase):
+    def test_produces_mp4_with_music_and_generated_effects_mix(self):
+        from engine.production.sound_design import generate_effects_track
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp)
+            voice=root/"voice.wav"
+            music=root/"music.wav"
+            for target,frequency in ((voice,440),(music,220)):
+                generated=subprocess.run([
+                    "ffmpeg","-y","-f","lavfi","-i",f"sine=frequency={frequency}:duration=1.2",
+                    "-ar","44100",str(target)
+                ],capture_output=True,text=True)
+                self.assertEqual(generated.returncode,0,generated.stderr[-1000:])
+            blueprint={"format":"short","scenes":[{
+                "scene_id":"scene-001","duration_seconds":1.2,
+                "narration":"A test story moves forward.","visual_type":"map",
+                "visual_intent":"A route across the ocean","on_screen_text":"Audio mix test",
+                "sound_cues":["soft_whoosh"]
+            }]}
+            effects=root/"effects.wav"
+            generate_effects_track(blueprint,effects)
+            result=assemble_video(blueprint,voice,root/"mixed.mp4",
+                                  music_audio=music,effects_audio=effects,fps=24)
+            self.assertTrue((root/"mixed.mp4").is_file())
+            self.assertGreater((root/"mixed.mp4").stat().st_size,1000)
+            self.assertTrue(result["audio_tracks"]["music"])
+            self.assertTrue(result["audio_tracks"]["effects"])
+
     def test_produces_playable_mp4_and_srt(self):
         with tempfile.TemporaryDirectory() as temp:
             root=Path(temp)
