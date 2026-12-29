@@ -81,8 +81,9 @@ def build_audio_filter(*, has_music: bool, has_effects: bool, duration: float,
     # because it is used as the sidechain for each bed and again in the final mix.
     voice_consumers = int(has_music) + int(has_effects) + 1
     if voice_consumers > 1:
-        voice_labels = ["voice_music", "voice_effects", "voice_mix"]
-        used_labels = voice_labels[:voice_consumers]
+        used_labels = (["voice_music"] if has_music else [])
+        used_labels += (["voice_effects"] if has_effects else [])
+        used_labels += ["voice_mix"]
         chains.append("[voice]asplit=" + str(voice_consumers) +
                       "".join(f"[{name}]" for name in used_labels))
         voice_for_music = "[voice_music]" if has_music else None
