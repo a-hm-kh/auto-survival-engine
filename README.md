@@ -211,6 +211,12 @@ The Content Calendar stores planned release dates for existing Publishing Queue 
 The Media Library scans the application's local project-media directory and indexes generated PNG/JPEG/WebP images, MP3/WAV audio, and MP4 videos. It supports filtering by project and media type, shows file size and modification date, and previews supported media in the desktop UI. Files are addressed through opaque SHA-256 identifiers; the API does not accept arbitrary filesystem paths. Resolved files must remain inside the configured projects directory, and unsupported file types are not served. The library is a local index, not cloud storage or a backup service.
 
 
+## Niche pilot script generation
+
+- `POST /api/editorial/pilot-script` queues a generic niche-led English script draft using the configured LLM provider. It does not depend on the legacy 100-day story days.
+- `GET /api/projects/{project_id}/pilot-script` retrieves the saved draft. Output includes narration, visual beats, claims, source IDs, description, hashtags, and mandatory human-review warnings.
+- Claims cannot reference unknown supplied source IDs. Claims without sources are marked `needs-verification`; this is not fact-checking.
+
 ## Editorial quality gate
 
 - `POST /api/editorial/audit` checks narration length, sentence pacing, title structure, HTTPS source records, and explicit claim-to-source ID links before production. It is a deterministic structure/traceability check only, not fact-checking, plagiarism detection, or publication approval. The UI includes a draft and source-ledger panel.
