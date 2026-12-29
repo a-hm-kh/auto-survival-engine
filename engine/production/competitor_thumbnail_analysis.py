@@ -46,7 +46,7 @@ def analyze_public_thumbnail(url: str) -> dict:
                 quadrants[name] = round(ImageStat.Stat(gray.crop(bounds)).mean[0] / 255.0, 3)
             palette = small.quantize(colors=5).convert("RGB")
             dominant = []
-            for color, count in palette.getcolors(maxcolors=160 * 90) or []:
+            for count, color in palette.getcolors(maxcolors=160 * 90) or []:
                 dominant.append((count, color))
             dominant_colors = [
                 "#{:02X}{:02X}{:02X}".format(*rgb)
