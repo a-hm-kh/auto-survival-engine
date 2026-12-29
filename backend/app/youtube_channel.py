@@ -42,6 +42,12 @@ logger = logging.getLogger(__name__)
 
 def _db() -> sqlite3.Connection:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    legacy_db = WORKSPACE / "channel_learning.sqlite3"
+    if legacy_db.exists():
+        if not DB_PATH.exists():
+            legacy_db.replace(DB_PATH)
+        else:
+            legacy_db.unlink()
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     conn.execute("""
