@@ -136,5 +136,27 @@ class ResearchWorkflowTests(unittest.TestCase):
         self.assertNotIn("Private draft", prompt)
         self.assertIn("posting_recommendations", prompt)
 
+
+    @patch("backend.app.research.gemini_text", return_value="Personalized ideas")
+    @patch("backend.app.youtube_channel.sync_channel_learning")
+    @patch("backend.app.youtube_channel.oauth_status", return_value={"connected": True})
+    @patch("backend.app.research.topic_demand")
+    def test_topic_discovery_uses_first_party_channel_learning_when_connected(
+            self, demand, _status, sync, gemini):
+        demand.side_effect = lambda query, max_videos, include_ideas: {
+            "query": query, "median_views": 10, "total_views": 50,
+            "sample_size": 5, "videos": []
+        }
+        sync.return_value = {
+            "channel": {"title": "My own channel"},
+            "posting_recommendations": [{"weekday": "Friday", "hour": 18, "sample_size": 3}],
+            "videos": [{"privacy_status": "public", "title": "My breakout bridge video",
+                        "views": 5000, "views_per_day": 100, "average_view_percentage": 60}],
+        }
+        result = research.discover_topic_demand(5)
+        self.assertEqual(result["own_channel_learning"]["status"], "connected")
+        self.assertIn("My breakout bridge video", gemini.call_args.args[0])
+        self.assertEqual(result["topic_opportunities"], "Personalized ideas")
+
 if __name__ == "__main__":
     unittest.main()
