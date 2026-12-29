@@ -96,6 +96,53 @@ def _format_sample_summary(videos: list[dict[str, Any]]) -> dict[str, Any]:
     summary["warning"] = "Duration buckets are not authoritative Shorts/long-form labels; treat them as length proxies only."
     return summary
 
+
+
+def commercial_intent_signals(videos: list[dict[str, Any]]) -> dict[str, Any]:
+    """Count observable commercial language without estimating revenue or buyer intent."""
+    disclosure_patterns = {
+        "sponsorship": r"\\b(sponsor|sponsored|paid partnership)\\b",
+        "affiliate": r"\\b(affiliate|commission)\\b",
+        "discount_code": r"\\b(discount code|coupon|promo code|use code)\\b",
+        "advertisement": r"(#ad\\b|\\bpaid promotion\\b|\\badvertisement\\b)",
+    }
+    offer_patterns = {
+        "pricing_or_cost": r"\\b(price|pricing|cost|cheap|budget)\\b",
+        "review_or_comparison": r"\\b(review|reviews|comparison|versus|\\bvs\\b)\\b",
+        "product_or_service": r"\\b(product|service|software|tool|app|course|template|subscription)\\b",
+        "purchase_action": r"\\b(buy|purchase|order|download|sign up|subscribe)\\b",
+    }
+    disclosure_counts = {key: 0 for key in disclosure_patterns}
+    offer_counts = {key: 0 for key in offer_patterns}
+    for video in videos:
+        text_blob = f"{video.get('title', '')} {video.get('description', '')}".lower()
+        for key, pattern in disclosure_patterns.items():
+            if re.search(pattern, text_blob, flags=re.IGNORECASE):
+                disclosure_counts[key] += 1
+        for key, pattern in offer_patterns.items():
+            if re.search(pattern, text_blob, flags=re.IGNORECASE):
+                offer_counts[key] += 1
+    total = len(videos)
+    return {
+        "sample_size": total,
+        "videos_with_description": sum(bool(video.get("description")) for video in videos),
+        "disclosure_marker_video_counts": disclosure_counts,
+        "commercial_language_video_counts": offer_counts,
+        "disclosure_marker_share_percent": {
+            key: round(count / total * 100, 1) if total else None
+            for key, count in disclosure_counts.items()
+        },
+        "commercial_language_share_percent": {
+            key: round(count / total * 100, 1) if total else None
+            for key, count in offer_counts.items()
+        },
+        "warning": (
+            "These are keyword matches in sampled public titles/descriptions, not verified sponsorships, "
+            "affiliate income, purchase intent, advertiser demand, RPM, or revenue. Absence of a marker "
+            "does not mean a video or niche is not monetized."
+        ),
+    }
+
 def score_evidence(videos: list[dict[str, Any]]) -> dict[str, Any]:
     """Produce a transparent first-pass score from public YouTube observations.
 
@@ -216,6 +263,7 @@ def discover_niches(max_results: int = 5) -> dict[str, Any]:
                 videos.append({
                     **base,
                     "title": item.get("snippet", {}).get("title", base.get("title", "")),
+                    "description": (item.get("snippet", {}).get("description", "") or "")[:4000],
                     "published_at": published,
                     "views": views,
                     "views_per_day": round(views / age_days, 1) if age_days else None,
@@ -229,6 +277,7 @@ def discover_niches(max_results: int = 5) -> dict[str, Any]:
             "video_count": len(videos),
             "videos": sorted(videos, key=lambda v: v["views"], reverse=True),
             "evidence": evidence,
+            "commercial_signals": commercial_intent_signals(videos),
         })
 
     candidates.sort(
@@ -450,6 +499,7 @@ def research_subniche(niche_id: str, phrase: str, max_results: int = 10) -> dict
             views = int(stats.get("viewCount", 0))
             videos.append({
                 **base, "title": item.get("snippet", {}).get("title", base.get("title", "")),
+                "description": (item.get("snippet", {}).get("description", "") or "")[:4000],
                 "published_at": published, "views": views,
                 "views_per_day": round(views / age_days, 1) if age_days else None,
                 "duration_seconds": _parse_duration(item.get("contentDetails", {}).get("duration", "")),
@@ -462,6 +512,7 @@ def research_subniche(niche_id: str, phrase: str, max_results: int = 10) -> dict
         "query_count": len(queries), "unique_video_count": len(videos),
         "videos": sorted(videos, key=lambda video: video["views"], reverse=True),
         "evidence": score_evidence(videos), "format_sample_summary": _format_sample_summary(videos),
+        "commercial_signals": commercial_intent_signals(videos),
         "query_results": query_results,
         "methodology": {
             "version": "sub-niche-1", "source": "YouTube Data API public search and video statistics",
@@ -560,6 +611,7 @@ def deep_dive_niche(niche_id: str, max_results: int = 10) -> dict[str, Any]:
         "videos": sorted(videos, key=lambda video: video["views"], reverse=True),
         "evidence": score_evidence(videos),
         "format_sample_summary": _format_sample_summary(videos),
+        "commercial_signals": commercial_intent_signals(videos),
         "query_results": query_results,
         "topic_signals": [{"term": term, "occurrences": count} for term, count in title_terms.most_common(20)],
         "topic_clusters": topic_clusters,
