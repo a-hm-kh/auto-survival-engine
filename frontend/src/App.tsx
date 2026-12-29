@@ -13,6 +13,7 @@ const navItems: NavItem[] = [
   { label: "Overview", icon: LayoutDashboard, group: "WORKSPACE" },
   { label: "Content Studio", icon: WandSparkles, group: "WORKSPACE" },
   { label: "Content Calendar", icon: CalendarDays, group: "WORKSPACE" },
+  { label: "Niche Intelligence", icon: Target, group: "INTELLIGENCE" },
   { label: "Competitor Research", icon: Compass, group: "INTELLIGENCE" },
   { label: "Analytics & Learning", icon: TrendingUp, group: "INTELLIGENCE" },
   { label: "Publishing Queue", icon: UploadCloud, group: "CHANNEL" },
@@ -438,6 +439,74 @@ function ContentStudio({ apiConnected, workerReady, voiceoverReady, soundEffects
 
 type CompetitorVideo = { video_id: string; title: string; channel_title: string; published_at: string; views: number; likes: number | null; comments: number | null; duration_seconds: number; views_per_day: number | null; engagement_rate: number | null; url: string; matched_queries: string[] };
 type CompetitorResult = { id: string; queries: string[]; created_at: string; videos: CompetitorVideo[]; summary: { video_count: number; channel_count: number; median_views: number; top_keywords: Array<{ word: string; count: number }>; note: string } };
+
+type NicheCandidate = {
+  id: string; name: string; query: string; video_count: number;
+  evidence: { provisional_score: number | null; confidence: string; components: Record<string, number | null>; limitations: string[] };
+  videos: Array<{ video_id: string; title: string; channel_title: string; views: number; views_per_day: number | null; url: string }>;
+};
+type NicheScan = {
+  id: string; created_at: string; market: string; language: string; formats: string[];
+  candidate_count: number; video_count: number; candidates: NicheCandidate[];
+  methodology: { quota_warning: string; status: string };
+  next_research_needed: string[];
+};
+
+function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; onNotice: (message: string) => void }) {
+  const [scan, setScan] = useState<NicheScan | null>(null);
+  const [history, setHistory] = useState<Array<{ id: string; created_at: string; result: NicheScan }>>([]);
+  const [busy, setBusy] = useState(false);
+
+  const loadHistory = async () => {
+    if (!apiConnected) return;
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/intelligence/niches/history?limit=10");
+      if (!response.ok) throw new Error("Could not load niche research history");
+      const data = await response.json() as { items: typeof history };
+      setHistory(data.items);
+      if (!scan && data.items.length) setScan({ ...data.items[0].result, id: data.items[0].id, created_at: data.items[0].created_at });
+    } catch { onNotice("Could not load niche research history."); }
+  };
+  useEffect(() => { void loadHistory(); }, [apiConnected]);
+
+  const runScan = async () => {
+    setBusy(true);
+    try {
+      const response = await fetch("http://127.0.0.1:8765/api/intelligence/niches/discover?max_results=5", { method: "POST" });
+      const data = await response.json() as NicheScan & { detail?: string };
+      if (!response.ok) throw new Error(data.detail || "Niche discovery failed");
+      setScan(data);
+      await loadHistory();
+      onNotice("First-pass niche scan completed and saved. These are exploratory signals, not a final niche decision.");
+    } catch (error) { onNotice(error instanceof Error ? error.message : "Niche discovery failed."); }
+    finally { setBusy(false); }
+  };
+
+  const fmt = (value: number | null | undefined) => value === null || value === undefined ? "—" : value.toLocaleString(undefined, { maximumFractionDigits: 1 });
+  return <section className="studio-panel competitor-workspace">
+    <div className="studio-panel-heading"><div><h2>Niche intelligence</h2><p>Explore global English-language opportunities for Shorts and long-form video.</p></div><span className="system-badge"><span /> {apiConnected ? "LOCAL API READY" : "API OFFLINE"}</span></div>
+    <p className="studio-muted">The first pass compares ten broad niche hypotheses using public YouTube search and video statistics. It does not lock the channel into a niche. Results are view-ranked and therefore biased; no competitor revenue, RPM, retention or CTR is inferred.</p>
+    {!apiConnected ? <p className="studio-muted">Start the local API and connect YouTube in Settings before running discovery.</p> : <>
+      <div className="studio-actions"><button className="studio-generate" disabled={busy} onClick={() => void runScan()}><Target size={15} /> {busy ? "Scanning 10 niche hypotheses..." : "Run first-pass niche scan"}</button><button className="studio-voice" disabled={busy} onClick={() => void loadHistory()}>Refresh history</button></div>
+      <p className="studio-muted">Quota note: this first pass makes up to 10 YouTube search requests (typically 1,000 quota units), plus video-stat enrichment. Do not run repeatedly without a reason.</p>
+      {history.length > 0 && <div className="competitor-history"><strong>Saved scans</strong>{history.map((item) => <button key={item.id} onClick={() => setScan({ ...item.result, id: item.id, created_at: item.created_at })}>Scan · {new Date(item.created_at).toLocaleString()} <span>{item.result.candidate_count} candidates</span></button>)}</div>}
+      {scan && <>
+        <div className="competitor-summary-grid">
+          <article className="studio-editorial-card"><small>Niche hypotheses</small><h3>{scan.candidate_count}</h3></article>
+          <article className="studio-editorial-card"><small>Public videos sampled</small><h3>{scan.video_count}</h3></article>
+          <article className="studio-editorial-card"><small>Market / language</small><h3>Global · EN</h3></article>
+        </div>
+        <div className="competitor-results-heading"><h3>Exploratory ranking</h3><span>Not a final selection</span></div>
+        <div className="competitor-video-list">{scan.candidates.map((item, index) => <article className="competitor-video" key={item.id}>
+          <div className="competitor-video-main"><strong>{index + 1}. {item.name}</strong><span>Sample: {item.video_count} videos · Confidence: {item.evidence.confidence}</span><small>{item.evidence.limitations[0]}</small></div>
+          <div className="competitor-video-stats"><strong>{fmt(item.evidence.provisional_score)}</strong><span>provisional signal / 100</span><strong>{fmt(item.evidence.components.median_public_views_per_day)}</strong><span>median views/day</span></div>
+          {item.videos.slice(0, 3).map((video) => <div className="competitor-video-main" key={video.video_id}><a href={video.url} target="_blank" rel="noreferrer">{video.title}</a><span>{video.channel_title} · {fmt(video.views)} views · {fmt(video.views_per_day)} views/day</span></div>)}
+        </article>)}</div>
+        <div className="studio-editorial-card"><strong>What this scan cannot decide yet</strong><ul>{scan.next_research_needed.map((item) => <li key={item}>{item}</li>)}</ul><p className="studio-muted">{scan.methodology.quota_warning} {scan.methodology.status}.</p></div>
+      </>}
+    </>}
+  </section>;
+}
 
 function CompetitorResearch({ apiConnected, onNotice }: { apiConnected: boolean; onNotice: (message: string) => void }) {
   const [queryText, setQueryText] = useState("post apocalyptic survival story\n100 days survival challenge\nwilderness survival story");
@@ -931,7 +1000,7 @@ function App() {
 
         <div className="page-content">
           {notice && <div className="notice"><AlertCircle size={16} /><span>{notice}</span><button onClick={() => setNotice("")}>Dismiss</button></div>}
-          {active === "Competitor Research" ? <CompetitorResearch apiConnected={apiConnected} onNotice={setNotice} /> : active === "Analytics & Learning" ? <AnalyticsLearning apiConnected={apiConnected} onNotice={setNotice} /> : active === "Settings" ? <YouTubeSettings apiConnected={apiConnected} onNotice={setNotice} /> : active === "Media Library" ? <MediaLibrary apiConnected={apiConnected} onNotice={setNotice} /> : active === "Publishing Queue" ? <PublishingQueue apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Calendar" ? <ContentCalendar apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Studio" ? <ContentStudio apiConnected={apiConnected} workerReady={Boolean(workerState?.registered_handlers.includes("script"))} voiceoverReady={Boolean(workerState?.registered_handlers.includes("voiceover"))} soundEffectsReady={Boolean(workerState?.registered_handlers.includes("sound_effects"))} imageGenerationReady={Boolean(workerState?.registered_handlers.includes("images"))} videoReady={Boolean(workerState?.registered_handlers.includes("video"))} editorialReady={Boolean(workerState?.registered_handlers.includes("short_script") && workerState?.registered_handlers.includes("long_script"))} videoAssemblyReady={Boolean(workerState?.registered_handlers.includes("editorial_video"))} onNotice={setNotice} /> : <>
+          {active === "Niche Intelligence" ? <NicheIntelligence apiConnected={apiConnected} onNotice={setNotice} /> : active === "Competitor Research" ? <CompetitorResearch apiConnected={apiConnected} onNotice={setNotice} /> : active === "Analytics & Learning" ? <AnalyticsLearning apiConnected={apiConnected} onNotice={setNotice} /> : active === "Settings" ? <YouTubeSettings apiConnected={apiConnected} onNotice={setNotice} /> : active === "Media Library" ? <MediaLibrary apiConnected={apiConnected} onNotice={setNotice} /> : active === "Publishing Queue" ? <PublishingQueue apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Calendar" ? <ContentCalendar apiConnected={apiConnected} onNotice={setNotice} /> : active === "Content Studio" ? <ContentStudio apiConnected={apiConnected} workerReady={Boolean(workerState?.registered_handlers.includes("script"))} voiceoverReady={Boolean(workerState?.registered_handlers.includes("voiceover"))} soundEffectsReady={Boolean(workerState?.registered_handlers.includes("sound_effects"))} imageGenerationReady={Boolean(workerState?.registered_handlers.includes("images"))} videoReady={Boolean(workerState?.registered_handlers.includes("video"))} editorialReady={Boolean(workerState?.registered_handlers.includes("short_script") && workerState?.registered_handlers.includes("long_script"))} videoAssemblyReady={Boolean(workerState?.registered_handlers.includes("editorial_video"))} onNotice={setNotice} /> : <>
           <section className="welcome-row">
             <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR CHANNEL COMMAND CENTER</div><h1>Good to see you<span className="accent">.</span></h1><p className="welcome-sub">Everything happening with Auto Survival, in one place.</p></div>
             <div className="welcome-actions"><button className={`secondary-button ${paused ? "paused" : ""}`} onClick={() => void toggleAutomation()}>{paused ? <Play size={15} /> : <Pause size={15} />}{paused ? "Resume automation" : "Pause automation"}</button><button className="primary-button" onClick={() => selectNav("Content Studio")}><Plus size={17} /> Create content</button></div>
