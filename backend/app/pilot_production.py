@@ -167,7 +167,7 @@ async def generate_pilot_production(job: dict[str, Any], report_progress, cancel
         "audio_mix": mix, "video_file": video_path.name, "subtitle_file": subtitle_path.name,
         "render": render, "human_review_required": True,
         "warnings": [
-            "The soundscape is procedurally generated ambience, not a bespoke recorded sound effect.",
+            "Sound textures change by scene but are procedural ambience, not bespoke recorded Foley or verified real-world sound effects.",
             "Visuals are AI-generated and require rights, accuracy and continuity review.",
             "Subtitles are sentence-timed estimates, not word-level speech recognition.",
             "Rendered output has not been uploaded or scheduled to YouTube."
