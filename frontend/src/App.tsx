@@ -542,8 +542,8 @@ function NicheIntelligence({ apiConnected, onNotice }: { apiConnected: boolean; 
         <p className="studio-muted">{deepDive.methodology?.quota_warning}</p>
         <strong>Shorts / long-form length comparison</strong>
         <p className="studio-muted">{deepDive.format_sample_summary?.videos_with_duration ?? 0} videos have readable duration; {deepDive.format_sample_summary?.duration_unknown ?? 0} have unknown duration.</p>
-        <div className="studio-kpi-grid">
-          {Object.entries(deepDive.format_sample_summary?.duration_buckets || {}).map(([key, value]: [string, any]) => <div className="studio-kpi" key={key}><span>{key === "short_under_60s" ? "Under 60 seconds" : key === "short_61_to_180s" ? "61 to 180 seconds" : "Over 180 seconds"}</span><strong>{value.video_count} videos</strong><small>{value.share_percent == null ? "No duration sample" : value.share_percent + "% of duration-known sample"} · median {value.median_views_per_day == null ? "n/a" : fmt(value.median_views_per_day) + " views/day"}</small></div>)}
+        <div className="competitor-summary-grid">
+          {Object.entries(deepDive.format_sample_summary?.duration_buckets || {}).map(([key, value]: [string, any]) => <div className="studio-editorial-card" key={key}><span>{key === "short_under_60s" ? "Under 60 seconds" : key === "short_61_to_180s" ? "61 to 180 seconds" : "Over 180 seconds"}</span><strong>{value.video_count} videos</strong><small>{value.share_percent == null ? "No duration sample" : value.share_percent + "% of duration-known sample"} · median {value.median_views_per_day == null ? "n/a" : fmt(value.median_views_per_day) + " views/day"}</small></div>)}
         </div>
         <p className="studio-muted">{deepDive.format_sample_summary?.warning || "Duration is a rough length proxy only."}</p>
         <strong>Sample distribution</strong>
