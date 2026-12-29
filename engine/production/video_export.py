@@ -1,0 +1,119 @@
+"""Assemble a scene blueprint, narration and optional music/effects into MP4.
+
+Requires Pillow and an FFmpeg build with libx264/AAC. The caller supplies narration
+audio; this module does not claim to synthesize a voice.
+"""
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from .raster_renderer import render_scene_png
+
+
+def _seconds(value: float) -> str:
+    return f"{max(0.0, float(value)):.3f}"
+
+
+def build_audio_filter(*, has_music: bool, has_effects: bool, duration: float,
+                       voice_gain: float = 1.0, music_gain: float = 0.16,
+                       effects_gain: float = 0.12) -> tuple[str, str]:
+    """Return FFmpeg filter_complex and final audio label."""
+    chains=[f"[1:a]apad,atrim=duration={_seconds(duration)},volume={voice_gain:.3f}[voice]"]
+    mix_inputs=["[voice]"]
+    next_input=2
+    if has_music:
+        chains.append(
+            f"[{next_input}:a]atrim=duration={_seconds(duration)},volume={music_gain:.3f}[music];"
+            "[music][voice]sidechaincompress=threshold=0.025:ratio=8:attack=20:release=350[ducked_music]"
+        )
+        mix_inputs.append("[ducked_music]")
+        next_input+=1
+    if has_effects:
+        chains.append(
+            f"[{next_input}:a]atrim=duration={_seconds(duration)},volume={effects_gain:.3f}[effects];"
+            "[effects][voice]sidechaincompress=threshold=0.02:ratio=5:attack=10:release=220[ducked_effects]"
+        )
+        mix_inputs.append("[ducked_effects]")
+    chains.append("".join(mix_inputs)+f"amix=inputs={len(mix_inputs)}:duration=first:dropout_transition=2,alimiter=limit=0.95[aout]")
+    return ";".join(chains), "[aout]"
+
+
+def assemble_video(
+    blueprint: dict[str, Any],
+    narration_audio: str | Path,
+    output_mp4: str | Path,
+    *,
+    music_audio: str | Path | None = None,
+    effects_audio: str | Path | None = None,
+    video_format: str | None = None,
+    fps: int = 30,
+    voice_gain: float = 1.0,
+    music_gain: float = 0.16,
+    effects_gain: float = 0.12,
+    ffmpeg: str = "ffmpeg",
+) -> dict[str, Any]:
+    scenes=blueprint.get("scenes",[])
+    if not scenes:
+        raise ValueError("Blueprint has no scenes")
+    narration=Path(narration_audio).resolve()
+    if not narration.is_file():
+        raise FileNotFoundError(f"Narration audio not found: {narration}")
+    music=Path(music_audio).resolve() if music_audio else None
+    effects=Path(effects_audio).resolve() if effects_audio else None
+    if music and not music.is_file():
+        raise FileNotFoundError(f"Music audio not found: {music}")
+    if effects and not effects.is_file():
+        raise FileNotFoundError(f"Effects audio not found: {effects}")
+    if shutil.which(ffmpeg) is None:
+        raise FileNotFoundError("FFmpeg was not found on PATH")
+    fmt=video_format or blueprint.get("format","short")
+    if fmt not in {"short","long"}:
+        raise ValueError("video format must be short or long")
+    width,height=(1080,1920) if fmt=="short" else (1920,1080)
+    duration=sum(float(s["duration_seconds"]) for s in scenes)
+    if duration<=0 or fps<1 or fps>60:
+        raise ValueError("Invalid timeline duration or fps")
+    out=Path(output_mp4).resolve()
+    out.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="auto-survival-") as temp:
+        work=Path(temp)
+        concat=work/"scenes.txt"
+        entries=[]
+        for index,scene in enumerate(scenes):
+            frame=work/f"scene-{index:04d}.png"
+            render_scene_png(scene,frame,width=width,height=height)
+            escaped=str(frame).replace("\\","/").replace("'","'\\''")
+            entries.append(f"file '{escaped}'\nduration {_seconds(scene['duration_seconds'])}\n")
+        # Concat demuxer uses the final image once more to honor the last duration.
+        entries.append(entries[-1].split("\nduration",1)[0]+"\n")
+        concat.write_text("".join(entries),encoding="utf-8")
+        command=[ffmpeg,"-y","-f","concat","-safe","0","-i",str(concat),"-i",str(narration)]
+        if music:
+            command += ["-stream_loop","-1","-i",str(music)]
+        if effects:
+            command += ["-stream_loop","-1","-i",str(effects)]
+        graph,label=build_audio_filter(
+            has_music=bool(music),has_effects=bool(effects),duration=duration,
+            voice_gain=voice_gain,music_gain=music_gain,effects_gain=effects_gain,
+        )
+        command += [
+            "-filter_complex",graph,"-map","0:v:0","-map",label,
+            "-t",_seconds(duration),"-r",str(fps),"-vf","fps="+str(fps),
+            "-c:v","libx264","-preset","veryfast","-crf","23","-pix_fmt","yuv420p",
+            "-c:a","aac","-b:a","192k","-movflags","+faststart",str(out),
+        ]
+        completed=subprocess.run(command,capture_output=True,text=True,check=False)
+        if completed.returncode:
+            raise RuntimeError("FFmpeg export failed: "+completed.stderr[-2500:])
+    if not out.is_file() or out.stat().st_size==0:
+        raise RuntimeError("FFmpeg did not create a valid output file")
+    return {
+        "output":str(out),"duration_seconds":round(duration,3),
+        "resolution":f"{width}x{height}","fps":fps,"size_bytes":out.stat().st_size,
+        "audio_tracks":{"narration":True,"music":bool(music),"effects":bool(effects)},
+    }
