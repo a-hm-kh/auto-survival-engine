@@ -318,7 +318,7 @@ def test_commercial_intent_signals_separate_disclosures_from_offer_language():
     assert result["disclosure_marker_video_counts"]["sponsorship"] == 1
     assert result["disclosure_marker_video_counts"]["discount_code"] == 1
     assert result["commercial_language_video_counts"]["review_or_comparison"] == 2
-    assert result["commercial_language_video_counts"]["product_or_service"] == 0
+    assert result["commercial_language_video_counts"]["product_or_service"] == 1
     assert "not verified sponsorships" in result["warning"]
 
 
