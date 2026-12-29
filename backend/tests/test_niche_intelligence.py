@@ -151,6 +151,64 @@ def test_deep_dive_uses_multiple_queries_and_deduplicates(monkeypatch, tmp_path)
     assert database.fetch_niche_scans()[0]["result"]["scan_type"] == "deep-dive"
 
 
+
+def test_sub_niche_research_runs_five_variants_and_saves_result(monkeypatch, tmp_path):
+    class Endpoint:
+        def __init__(self, response):
+            self.response = response
+
+        def list(self, **kwargs):
+            return self
+
+        def execute(self):
+            return self.response
+
+    class FakeYoutube:
+        def __init__(self):
+            self.search_calls = 0
+
+        def search(self):
+            self.search_calls += 1
+            return Endpoint({"items": [{
+                "id": {"videoId": "sub-video"},
+                "snippet": {
+                    "title": "Budget planner tips for beginners",
+                    "channelId": "channel-a",
+                    "channelTitle": "Budget Channel",
+                    "publishedAt": datetime.now(timezone.utc).isoformat(),
+                },
+            }]})
+
+        def videos(self):
+            return Endpoint({"items": [{
+                "id": "sub-video",
+                "snippet": {"title": "Budget planner tips for beginners", "publishedAt": datetime.now(timezone.utc).isoformat()},
+                "statistics": {"viewCount": "1800"},
+                "contentDetails": {"duration": "PT4M"},
+            }]})
+
+    fake = FakeYoutube()
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "sub-niche.sqlite3")
+    database.initialize_database()
+    monkeypatch.setattr(niche_intelligence.youtube_integration, "_credentials", lambda: object())
+    monkeypatch.setattr(niche_intelligence, "build", lambda *args, **kwargs: fake)
+
+    result = niche_intelligence.research_subniche("personal-finance", "  budget   planner ")
+    assert fake.search_calls == 5
+    assert result["sub_niche_phrase"] == "budget planner"
+    assert result["unique_video_count"] == 1
+    assert len(result["query_results"]) == 5
+    assert len(result["videos"][0]["matched_queries"]) == 5
+    assert database.fetch_niche_scans()[0]["result"]["scan_type"] == "sub-niche"
+
+
+@pytest.mark.parametrize("phrase", ["", "ab", "x" * 61, "one two three four five six seven eight nine"])
+def test_sub_niche_research_rejects_invalid_phrase(phrase):
+    with pytest.raises(ValueError, match="phrase"):
+        niche_intelligence.research_subniche("personal-finance", phrase)
+
+
+
 def test_deep_dive_requires_youtube_connection(monkeypatch):
     monkeypatch.setattr(niche_intelligence.youtube_integration, "_credentials", lambda: None)
     with pytest.raises(RuntimeError, match="Connect your YouTube account"):
