@@ -83,9 +83,36 @@ def competitor_analysis(query: str, max_videos: int = 25) -> dict[str, Any]:
         if not channel["top_video"] or row["views"] > channel.get("top_views", -1):
             channel["top_video"] = row["title"]
             channel["top_views"] = row["views"]
+    channel_ids = [channel_id for channel_id in channels if channel_id]
+    if channel_ids:
+        details = _youtube_get("channels", {"part": "snippet,statistics", "id": ",".join(channel_ids)})
+        for item in details.get("items", []):
+            channel = channels.get(item["id"])
+            if not channel:
+                continue
+            stats = item.get("statistics", {})
+            channel["subscribers"] = int(stats.get("subscriberCount", 0))
+            channel["total_channel_views"] = int(stats.get("viewCount", 0))
+            channel["published_video_count"] = int(stats.get("videoCount", 0))
+            channel["description"] = item.get("snippet", {}).get("description", "")[:500]
     ranked = sorted(channels.values(), key=lambda c: c["sampled_views"], reverse=True)
-    return {"query": query, "sample_size": len(videos), "videos": sorted(videos, key=lambda x: x["views"], reverse=True),
-            "channels": ranked}
+    ranked_videos = sorted(videos, key=lambda x: x["views"], reverse=True)
+    insights = "Connect Google Gemini to generate a narrative competitor breakdown."
+    try:
+        prompt = (
+            "Analyze this public YouTube search sample for a creator planning an original English "
+            "educational/storytelling channel. Return: content patterns, recurring hooks, title/angle "
+            "patterns, apparent audience interests, gaps and 5 differentiated video opportunities. "
+            "Use only the supplied sample; distinguish observed facts from hypotheses; never infer "
+            "retention, revenue or audience demographics. Cite video titles as evidence.\\n\\n"
+            + json.dumps({"channels": ranked[:15], "videos": ranked_videos[:20]}, ensure_ascii=False)
+        )
+        insights = gemini_text(prompt)
+    except RuntimeError:
+        pass
+    return {"query": query, "sample_size": len(videos), "videos": ranked_videos,
+            "channels": ranked, "insights": insights,
+            "limitations": "Search sample only; not full-channel analytics, retention, revenue or demographics."}
 
 
 def topic_demand(query: str, max_videos: int = 25) -> dict[str, Any]:
