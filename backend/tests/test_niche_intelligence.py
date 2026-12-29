@@ -92,3 +92,65 @@ def test_score_evidence_accepts_naive_publication_timestamps():
         "published_at": "2026-12-01T12:00:00",
     }])
     assert result["components"]["recent_upload_share_90d"] == 100
+
+
+
+def test_deep_dive_rejects_unknown_niche():
+    with pytest.raises(ValueError, match="Unknown niche"):
+        niche_intelligence.deep_dive_niche("not-a-real-niche")
+
+
+def test_deep_dive_uses_multiple_queries_and_deduplicates(monkeypatch, tmp_path):
+    class Endpoint:
+        def __init__(self, response):
+            self.response = response
+
+        def list(self, **kwargs):
+            self.kwargs = kwargs
+            return self
+
+        def execute(self):
+            return self.response
+
+    class FakeYoutube:
+        def __init__(self):
+            self.search_calls = 0
+
+        def search(self):
+            self.search_calls += 1
+            query = niche_intelligence.DEEP_DIVE_QUERIES["ai-tools"][self.search_calls - 1]
+            return Endpoint({"items": [{
+                "id": {"videoId": "shared-video"},
+                "snippet": {
+                    "title": "AI automation tools for creators",
+                    "channelId": "channel-1",
+                    "channelTitle": "Example channel",
+                    "publishedAt": datetime.now(timezone.utc).isoformat(),
+                },
+            }]})
+
+        def videos(self):
+            return Endpoint({"items": [{
+                "id": "shared-video",
+                "snippet": {"title": "AI automation tools for creators", "publishedAt": datetime.now(timezone.utc).isoformat()},
+                "statistics": {"viewCount": "2500"},
+            }]})
+
+    fake = FakeYoutube()
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "deep-dive.sqlite3")
+    database.initialize_database()
+    monkeypatch.setattr(niche_intelligence.youtube_integration, "_credentials", lambda: object())
+    monkeypatch.setattr(niche_intelligence, "build", lambda *args, **kwargs: fake)
+
+    result = niche_intelligence.deep_dive_niche("ai-tools", max_results=5)
+    assert fake.search_calls == 5
+    assert result["query_count"] == 5
+    assert result["unique_video_count"] == 1
+    assert len(result["videos"][0]["matched_queries"]) == 5
+    assert database.fetch_niche_scans()[0]["result"]["scan_type"] == "deep-dive"
+
+
+def test_deep_dive_requires_youtube_connection(monkeypatch):
+    monkeypatch.setattr(niche_intelligence.youtube_integration, "_credentials", lambda: None)
+    with pytest.raises(RuntimeError, match="Connect your YouTube account"):
+        niche_intelligence.deep_dive_niche("ai-tools")
