@@ -212,7 +212,8 @@ def _render_slideshow(images: list[Path], audio: Path, output: Path, subtitles: 
     return {
         "video_file": output.name, "subtitle_file": subtitles.name,
         "duration_seconds": round(duration, 2), "resolution": f"{width}x{height}",
-        "fps": 30, "image_count": len(images), "audio_file": audio.name,\n        "technical_check": technical_check,
+        "fps": 30, "image_count": len(images), "audio_file": audio.name,
+        "technical_check": technical_check,
         "scene_timing": [
             {"scene_index": index + 1, "duration_seconds": round(seconds, 3),
              "caption": group, "camera_motion": (
