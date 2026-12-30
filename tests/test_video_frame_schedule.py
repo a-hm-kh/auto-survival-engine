@@ -8,7 +8,7 @@ class SceneFrameScheduleTests(unittest.TestCase):
         schedule = scene_frame_schedule(1.05, 30)
         self.assertAlmostEqual(sum(duration for _, duration in schedule), 1.05, places=8)
         self.assertEqual(len(schedule), 32)
-        self.assertAlmostEqual(schedule[-1][1], 1 / 30 - 0.0166666667, places=7)
+        self.assertAlmostEqual(schedule[-1][1], 0.5 / 30, places=7)
 
     def test_schedule_uses_monotonic_frame_timestamps(self):
         schedule = scene_frame_schedule(0.5, 24)
