@@ -41,16 +41,22 @@ def _rounded(draw: ImageDraw.ImageDraw, box, fill, outline=INK, width=5, radius=
 
 
 def _character(draw: ImageDraw.ImageDraw, cx: int, floor: int, scale: float,
-               name: str, index: int, mood: str = "neutral", gesture: str = "talk", phase: float = 0.0):
+               name: str, index: int, mood: str = "neutral", gesture: str = "talk",
+               phase: float = 0.0, motion: str = ""):
     """Draw a complete, reusable cartoon person with separated visual parts."""
     s = scale
     line = max(3, int(6*s))
     head_r = int(43*s)
-    head_y = floor - int(245*s)
+    motion_text = motion.lower()
+    nodding = any(word in motion_text for word in ("nod", "nodding", "agree", "yes"))
+    breathing = any(word in motion_text for word in ("breathe", "breathing", "inhale", "exhale"))
+    head_nod = int(math.sin(phase * math.tau * 1.15) * 5*s) if nodding else 0
+    breath_offset = int((math.sin(phase * math.tau * 0.55) + 1) * 1.5*s) if breathing else 0
+    head_y = floor - int(245*s) + head_nod
     shirt = _stable_color(name or str(index))
     skin = "#f0bd98" if index % 2 == 0 else "#d99b76"
     leg_top = floor - int(145*s)
-    shoulder_y = floor - int(205*s)
+    shoulder_y = floor - int(205*s) - breath_offset
     hip_y = floor - int(115*s)
 
     # Legs and shoes, drawn behind the torso.
@@ -258,7 +264,7 @@ def render_cartoon_scene(scene: dict[str, Any], output: str | Path, *,
             gesture = "talk"
         phase = max(0.0, float(time_seconds))
         _character(draw, cx, floor, scale, name, i, mood if i == 0 else "neutral",
-                   gesture, phase)
+                   gesture, phase, motion)
 
     # Speech bubble for explicit on-screen text only; narration is never copied into art.
     bubble = str(scene.get("on_screen_text", "")).strip()[:70]
