@@ -1,0 +1,77 @@
+"""Generate a small visual acceptance pack for the local cartoon renderer.
+
+Run with: python scripts/render_cartoon_showcase.py --output-dir cartoon-showcase
+"""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from engine.production.cartoon_renderer import render_cartoon_scene
+
+
+SCENES = {
+    "01_single_character_park": {
+        "visual_type": "illustration",
+        "setting": "A sunny park with rolling green hills.",
+        "visual_intent": "A young traveler greets the viewer on a park path.",
+        "action": "The traveler waves hello with a cheerful expression.",
+        "motion": "The traveler raises one hand and waves to a passing friend.",
+        "characters": ["Alex"],
+        "camera": "medium",
+        "composition": "character centered",
+    },
+    "02_two_characters_room": {
+        "visual_type": "illustration",
+        "setting": "A warm living room with a large window.",
+        "visual_intent": "Two friends discuss a surprising discovery beside a table.",
+        "action": "Mira points to the open book and explains the discovery.",
+        "motion": "Mira leans toward the book and gestures while Noah listens.",
+        "characters": ["Mira", "Noah"],
+        "props": ["table", "book"],
+        "camera": "medium",
+        "composition": "two characters facing each other",
+        "on_screen_text": "A surprising discovery",
+    },
+    "03_close_up_reaction": {
+        "visual_type": "illustration",
+        "setting": "A quiet office with a window.",
+        "visual_intent": "A close view of a worker reacting to unexpected news.",
+        "action": "The worker looks surprised after reading a message.",
+        "motion": "The worker raises their eyebrows and opens their mouth in shock.",
+        "characters": ["Jordan"],
+        "props": ["phone"],
+        "camera": "close_up",
+        "composition": "character on the right",
+    },
+    "04_city_environment": {
+        "visual_type": "environment",
+        "setting": "A modern city street with tall buildings.",
+        "visual_intent": "A clean establishing view of a city street in daylight.",
+        "action": "A pedestrian walks along the street.",
+        "motion": "The pedestrian moves forward along the pavement.",
+        "characters": ["Pedestrian"],
+        "camera": "wide",
+        "composition": "character on the left",
+    },
+}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output-dir", default="cartoon-showcase")
+    parser.add_argument("--width", type=int, default=540)
+    parser.add_argument("--height", type=int, default=960)
+    args = parser.parse_args()
+    output_dir = Path(args.output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    for name, scene in SCENES.items():
+        path = render_cartoon_scene(
+            scene, output_dir / f"{name}.png",
+            width=args.width, height=args.height,
+        )
+        print(path)
+
+
+if __name__ == "__main__":
+    main()
