@@ -255,6 +255,10 @@ SCENES = {
         "visual_type":"environment","setting":"A quiet office at night.",
         "characters":[],"camera":"wide","props":["table","book","lamp","bottle","cup"],
     },
+    "47_proportion_full_body": {
+        "setting":"A bright studio room.","characters":["Ava"],"camera":"medium",
+        "action":"Ava stands calmly.","composition":"character centered",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

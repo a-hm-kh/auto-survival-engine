@@ -16,6 +16,7 @@ import tempfile
 from PIL import Image, ImageDraw, ImageFont
 
 from .cartoon_sets import draw_background, sky_palette
+from .cartoon_anatomy import anatomical_y, body_profile
 
 INK = "#26313b"
 PALETTE = ["#3f7898", "#bd624e", "#63866d", "#8b719e", "#c18a3d", "#477f7b"]
@@ -189,13 +190,19 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     outerwear=ident["outerwear"]
     sw = max(1, round(2.6*s))
     top = floor - 390*s
+    profile=body_profile(name)
+    part="body"
     motion = str(motion).lower()
     nod = math.sin(phase*math.tau*1.15)*4 if "nod" in motion or "agree" in motion else 0
     breath = (math.sin(phase*math.tau*.55)+1)*2 if any(
         x in motion for x in ("breath", "inhale", "exhale")) else 0
 
     def p(x,y):
-        return (round(cx+facing*x*s), round(top+y*s))
+        # Hair and facial coordinates shrink together, not independently.
+        if part=="head":
+            x*=profile["head_width"]
+        return (round(cx+facing*x*s),
+                round(top+anatomical_y(y,profile["head_ratio"],profile["hip"])*s))
     def box(x0,y0,x1,y1):
         a,b=p(x0,y0),p(x1,y1)
         return (min(a[0],b[0]),min(a[1],b[1]),max(a[0],b[0]),max(a[1],b[1]))
@@ -246,6 +253,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         ellipse(-71,379,71,398,"#6e7466")
     # A back hair mass is placed behind the body so long hair has a true
     # silhouette rather than a decoration attached over the face.
+    part="head"
     if ident["hair_length"]==1:
         path([((0,2+nod),(-55,-7+nod),(-66,35),(-62,84)),
               ((-62,84),(-64,125),(-72,143),(-64,169)),
@@ -261,6 +269,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
               ((-28,114),(0,102),(28,106),(52,118)),
               ((52,118),(60,101),(64,62),(57,37)),
               ((57,37),(50,6),(26,-5+nod),(0,4+nod))],hair)
+    part="body"
     # Legs start at the pelvis, not inside the head or shoulders.
     pants = ident["pants"]
     stepping=_walking_pose(phase) if gesture=="walk" else [(-1,-35,0),(1,35,0)]
@@ -411,6 +420,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         poly([(-35,204),(-12,204),(-12,225),(-24,230),(-35,225)],shirt_light,None)
 
     # Face contour: distinct widths and jaw shapes, hair on top of the scalp.
+    part="head"
     def hp(x,y): return (x,y+nod)
     def hpath(segments,color,outline=INK,width=sw):
         path([tuple(hp(*v) for v in seg) for seg in segments],color,outline,width)
@@ -557,6 +567,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
               ((11,my+3),(4,my+6),(-4,my+6),(-11,my+3))],"#743e3c",INK,max(1,sw//2))
     else:
         line([(-12,my),(0,my+3),(12,my)],INK,2.4)
+    part="body"
     if held_phone:
         # The phone is held at chest height, never floating across the face.
         draw.rounded_rectangle(box(77,139,105,185),radius=max(1,round(5*s)),
@@ -601,6 +612,8 @@ def _stage_rows(width,height,ranges,poses,facings,active_index,camera,bubble):
     front_width_scale=fit(front,height*.60)
     rear_scale=min(fit(rear,min(rear_floor-top,height*(.43 if camera=="wide" else .48))),
                    front_width_scale*.84)
+    # Conservatively reserve the previous, larger head envelope so that
+    # legacy group compositions continue to protect all faces.
     rear_face_bottom=rear_floor-266*rear_scale
     front_scale=fit(front,min(height*.60,front_floor-rear_face_bottom-height*.025))
     # Do not fake depth when there is too little separation for readable faces.

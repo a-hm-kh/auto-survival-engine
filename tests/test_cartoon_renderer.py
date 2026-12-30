@@ -621,6 +621,17 @@ class CartoonRendererTests(unittest.TestCase):
         self.assertLess(bounds[1],actors[0]["floor"])
         self.assertLessEqual(bounds[3],960)
 
+    def test_anatomical_remap_has_adult_stylised_proportions(self):
+        from engine.production.cartoon_anatomy import anatomical_y,body_profile
+        for name in ("Alex","Ava","Jordan","Mira","Noah","Sam"):
+            p=body_profile(name)
+            f=lambda y: anatomical_y(y,p["head_ratio"],p["hip"])
+            self.assertEqual(f(390),390)
+            self.assertGreater(390/f(124),4.7)
+            self.assertGreater((390-f(252))/390,.43)
+            self.assertTrue(all(f(y)<f(y+1) for y in range(-20,410)))
+            self.assertLess(f(124),f(150))
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
