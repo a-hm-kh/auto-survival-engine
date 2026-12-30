@@ -755,6 +755,20 @@ class CartoonRendererTests(unittest.TestCase):
                 self.assertLess(d["neck"],d["joint"]*.45)
                 self.assertLess(2*body_x(d["shoulder"],151,"torso",p),100)
 
+    def test_a2_arm_sockets_and_bone_lengths_are_shared(self):
+        import math
+        from engine.production.cartoon_anatomy import arm_pose,body_profile,torso_dimensions,body_x,rig_y
+        for name in ("Alex","Mira","Ava","Sam","Noah","Jordan"):
+            p=body_profile(name)
+            for pose in ("rest","wave","point","talk","walk","think"):
+                for phase in (0,.2,.4,.7):
+                    arms=arm_pose(p,1,pose,phase)
+                    for sign,(a,e,w) in zip((-1,1),arms):
+                        self.assertAlmostEqual(a[0],sign*body_x(torso_dimensions(p,1)["joint"],158,"torso",p))
+                        self.assertAlmostEqual(a[1],rig_y(158,p))
+                        self.assertAlmostEqual(math.dist(a,e),62)
+                        self.assertAlmostEqual(math.dist(e,w),56)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

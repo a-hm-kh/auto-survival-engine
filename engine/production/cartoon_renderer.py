@@ -16,7 +16,7 @@ import tempfile
 from PIL import Image, ImageDraw, ImageFont
 
 from .cartoon_sets import draw_background, sky_palette
-from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions
+from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose
 from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
                               light_background, draw_cast_shadow, add_foreground_layer)
 
@@ -202,7 +202,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         # Hair and facial coordinates shrink together, not independently.
         from_x=body_x(x,y,part,profile)
         return (round(cx+facing*from_x*s),
-                round(top+anatomical_y(y,profile["head_ratio"],profile["hip"])*s))
+                round(top+(y if part=="rig" else anatomical_y(y,profile["head_ratio"],profile["hip"]))*s))
     def box(x0,y0,x1,y1):
         a,b=p(x0,y0),p(x1,y1)
         return (min(a[0],b[0]),min(a[1],b[1]),max(a[0],b[0]),max(a[1],b[1]))
@@ -304,30 +304,11 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
             line([(end+d-3,375-lift),(end+d+2,377-lift)],"#a4afb2",1.2)
         line([(end-18,381-lift),(end-11,379-lift)],"#697780",1.2)
 
-    shoulder=147-breath
-    left=[(-dims["joint"],shoulder+11),(-65,208),(-61,278)]
-    right=[(dims["joint"],shoulder+11),(65,208),(61,278)]
-    if held_phone:
-        right=[(dims["joint"],shoulder+11),(76,210),(85,178)]
-    elif gesture=="wave":
-        swing=math.sin(phase*math.tau*1.15)*12
-        right=[(dims["joint"],shoulder+11),(79,139),(94+swing,79)]
-    elif gesture=="point":
-        right=([(dims["joint"],shoulder+11),(79,195),(113,215)] if point_down else
-               [(dims["joint"],shoulder+11),(82,156),(121,141)])
-    elif gesture=="talk":
-        beat=math.sin(phase*math.tau*1.35)
-        left=[(-dims["joint"],shoulder+11),(-77,193),(-91,174+11*beat)]
-        right=[(dims["joint"],shoulder+11),(77,190),(93,170-14*beat)]
-    elif gesture=="walk":
-        beat=math.cos(phase*math.tau*1.25)
-        left=[(-dims["joint"],shoulder+11),(-59,196+8*beat),(-57-14*beat,242+13*beat)]
-        right=[(dims["joint"],shoulder+11),(59,196-8*beat),(57-14*beat,242-13*beat)]
-    elif gesture=="think":
-        left=[(-dims["joint"],shoulder+11),(-57,214),(-22,223)]
-        right=[(dims["joint"],shoulder+11),(70,184),(29,120)]
+    # The shoulder socket is shared with the torso and limb lengths are solved
+    # in the same physical coordinates, after the anatomical y remapping.
+    part="rig"
+    left,right=arm_pose(profile,build,gesture,phase,held_phone,point_down,breath)
     for points in (left,right):
-        points[0]=(points[0][0]*profile["shoulder"],points[0][1])
         limb(points,skin,19)
         # Separate sleeve, cuff and forearm; use the actual shoulder-to-elbow axis.
         a,e=points[:2]
@@ -362,6 +343,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         line([(x+5,y-3),(x+22,tip)],skin,4)
 
     # Neck overlaps the shoulder seam and sits behind the jaw.
+    part="body"
     neck=dims["neck"]
     path([((-neck,108+nod),(-neck,123),(-neck,134),(-neck-4,142)),
           ((-neck-4,142),(-10,154),(10,154),(neck+4,142)),
@@ -670,7 +652,7 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
     # The active hand extends to one side only. Reserve its complete swept
     # silhouette without wasting the same amount of space on the other side.
     extents={"point":(-86,150),"wave":(-86,125),"talk":(-110,110),
-             "rest":(-86,86),"walk":(-100,100),"think":(-86,90)}
+             "rest":(-86,86),"walk":(-100,100),"think":(-100,110)}
     poses=["rest"]*count
     poses[active_index]=gesture
     if held:

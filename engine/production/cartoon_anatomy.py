@@ -58,3 +58,66 @@ def torso_dimensions(profile,build):
     # swollen shoulder around them.
     return {"neck":13.5,"joint":38*build,"shoulder":44*build,
             "chest":42*build,"waist":35*build,"hem":38*build}
+
+
+def rig_y(y,profile):
+    return anatomical_y(y,profile["head_ratio"],profile["hip"])
+
+
+def _unit(a,b):
+    import math
+    dx,dy=b[0]-a[0],b[1]-a[1]
+    n=math.hypot(dx,dy)
+    return (dx/n,dy/n) if n>1e-8 else (0.,1.)
+
+
+def two_bone(root,target,upper,lower,hint):
+    """Analytic 2D IK; lengths fixed; select elbow on the hinted side.
+
+    Clamp unreachable goals and excessive folding rather than distorting limbs.
+    """
+    import math
+    ux,uy=_unit(root,target)
+    distance=math.dist(root,target)
+    d=max(math.sqrt(upper*upper+lower*lower+2*upper*lower*math.cos(math.radians(145))),
+          min(distance,(upper+lower)*.994))
+    end=(root[0]+ux*d,root[1]+uy*d)
+    along=(upper*upper-lower*lower+d*d)/(2*d)
+    perpendicular=math.sqrt(max(0,upper*upper-along*along))
+    center=(root[0]+ux*along,root[1]+uy*along)
+    choices=[(center[0]-uy*perpendicular,center[1]+ux*perpendicular),
+             (center[0]+uy*perpendicular,center[1]-ux*perpendicular)]
+    elbow=min(choices,key=lambda p:math.dist(p,hint))
+    return root,elbow,end
+
+
+def arm_pose(profile,build,gesture,phase=0,held=False,point_down=False,breath=0):
+    import math
+    d=torso_dimensions(profile,build)
+    joint=body_x(d["joint"],158-breath,"torso",profile)
+    shoulder_y=rig_y(158-breath,profile)
+    # About 31% of total body height, with the wrist near the upper thigh.
+    upper=62; lower=56
+    targets=[(-48,shoulder_y+113),(48,shoulder_y+113)]
+    hints=[(-49,shoulder_y+61),(49,shoulder_y+61)]
+    beat=math.sin(phase*math.tau*1.35)
+    if held:
+        targets[1]=(85,rig_y(178,profile)); hints[1]=(75,shoulder_y+50)
+    elif gesture=="wave":
+        targets[1]=(77+7*math.sin(phase*math.tau*1.15),shoulder_y-45)
+        hints[1]=(90,shoulder_y+20)
+    elif gesture=="point":
+        targets[1]=(108,shoulder_y+54) if point_down else (123,shoulder_y+4)
+        hints[1]=(76,shoulder_y+52) if point_down else (90,shoulder_y+40)
+    elif gesture=="talk":
+        targets=[(-79,shoulder_y+27+8*beat),(79,shoulder_y+22-8*beat)]
+        hints=[(-81,shoulder_y+59),(81,shoulder_y+59)]
+    elif gesture=="walk":
+        step=math.cos(phase*math.tau*1.25)
+        targets=[(-48-9*step,shoulder_y+109+7*step),(48-9*step,shoulder_y+109-7*step)]
+        hints=[(-49,shoulder_y+60),(49,shoulder_y+60)]
+    elif gesture=="think":
+        targets=[(-16,shoulder_y+71),(27,rig_y(120,profile))]
+        hints=[(-73,shoulder_y+55),(90,shoulder_y+14)]
+    return [two_bone((sign*joint,shoulder_y),target,upper,lower,hint)
+            for sign,target,hint in zip((-1,1),targets,hints)]
