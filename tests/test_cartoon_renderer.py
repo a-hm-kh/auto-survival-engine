@@ -106,5 +106,21 @@ class CartoonRendererTests(unittest.TestCase):
                 self.assertIsNotNone(ImageChops.difference(a, b).getbbox())
 
 
+    def test_motion_hint_changes_expression_or_pose(self):
+        base = {
+            "visual_type": "illustration",
+            "setting": "A sunny park.",
+            "action": "A person stands beside a path.",
+            "characters": ["Alex"],
+        }
+        moving = {**base, "motion": "Alex raises a hand and waves to a passing friend."}
+        still = {**base, "motion": "Alex remains still and watches the path."}
+        with tempfile.TemporaryDirectory() as temp:
+            moving_path = render_cartoon_scene(moving, Path(temp) / "moving.png", width=360, height=640)
+            still_path = render_cartoon_scene(still, Path(temp) / "still.png", width=360, height=640)
+            with Image.open(moving_path) as a, Image.open(still_path) as b:
+                self.assertIsNotNone(ImageChops.difference(a, b).getbbox())
+
+
 if __name__ == "__main__":
     unittest.main()
