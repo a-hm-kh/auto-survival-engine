@@ -107,7 +107,9 @@ def _background(image, setting, visual_type):
         draw.rounded_rectangle((wx-8,wy-8,wx+ww+8,wy+wh+8), radius=12,
                                fill="#fff5e8", outline=INK, width=max(3,w//240))
         draw.rectangle((wx,wy,wx+ww,wy+wh), fill="#a9d2df")
-        draw.ellipse((wx+int(ww*.58),wy+int(wh*.12),wx+int(ww*.83),wy+int(wh*.42)),fill="#f6d58a")
+        sr=int(min(ww,wh)*.13)
+        sx,sy=wx+int(ww*.72),wy+int(wh*.25)
+        draw.ellipse((sx-sr,sy-sr,sx+sr,sy+sr),fill="#f6d58a")
         draw.polygon([(wx,wy+int(wh*.78)),(wx+int(ww*.35),wy+int(wh*.42)),
                       (wx+int(ww*.62),wy+int(wh*.76)),(wx+ww,wy+int(wh*.48)),
                       (wx+ww,wy+wh),(wx,wy+wh)],fill="#8cae91")
@@ -119,7 +121,7 @@ def _background(image, setting, visual_type):
                                fill="#f5eee2",outline=INK,width=max(3,w//300))
         draw.rectangle((px+int(w*.012),py+int(h*.012),px+int(w*.138),py+int(h*.145)),fill="#b7c9b0")
         draw.ellipse((px+int(w*.04),py+int(h*.05),px+int(w*.11),py+int(h*.12)),fill="#e8c47d")
-        tx, ty = int(w*.88), int(h*.59)
+        tx, ty = int(w*.88), floor_y-int(h*.08)
         draw.polygon([(tx-int(w*.045),ty),(tx+int(w*.045),ty),(tx+int(w*.03),ty+int(h*.08)),
                       (tx-int(w*.03),ty+int(h*.08))],fill="#b96f52",outline=INK)
         for dx, dy in ((-1,0),(0,-1),(1,0)):
@@ -133,13 +135,27 @@ def _background(image, setting, visual_type):
         # Distant skyline with muted atmospheric contrast.
         horizon = int(h*.72)
         buildings = [
-            (.00,.29,.26,"#8da6b2"),(.18,.22,.38,"#9cafb8"),(.38,.25,.30,"#839ba8"),
-            (.61,.20,.43,"#91a7b0"),(.80,.23,.32,"#9aadb3")
+            (.00,.29,.38,"#8da6b2"),(.18,.22,.54,"#9cafb8"),(.38,.25,.43,"#839ba8"),
+            (.61,.20,.60,"#91a7b0"),(.80,.23,.46,"#9aadb3")
         ]
-        for x,bw,bh,color in buildings:
+        for index,(x,bw,bh,color) in enumerate(buildings):
             left,right=int(w*x),int(w*(x+bw))
             top=int(horizon*(1-bh))
             draw.rectangle((left,top,right,horizon),fill=color)
+            # Facade edges and rooftop fixtures follow the building geometry,
+            # rather than independent screen coordinates.
+            draw.rectangle((left,top,min(right,left+int(w*.014)),horizon),
+                           fill=_shade(color,"#596e79",.22))
+            draw.line((left,top,right,top),fill=_shade(color,"#eef1e8",.35),
+                      width=max(1,w//300))
+            if index in (1,3):
+                xx=(left+right)//2
+                antenna_top=top-int(h*.055)
+                draw.line((xx,antenna_top,xx,top+max(2,w//200)),
+                          fill="#718992",width=max(1,w//300))
+                cross_y=antenna_top+int(h*.012)
+                draw.line((xx-int(w*.025),cross_y,xx+int(w*.025),cross_y),
+                          fill="#718992",width=max(1,w//350))
             for yy in range(top+int(h*.035),horizon-int(h*.02),int(h*.065)):
                 for xx in range(left+int(w*.025),right-int(w*.02),int(w*.055)):
                     draw.rectangle((xx,yy,xx+int(w*.025),yy+int(w*.03)),fill="#e8d9ad")
@@ -153,12 +169,6 @@ def _background(image, setting, visual_type):
             y=int(horizon+(h-horizon)*t)
             draw.line((int(w*.535),y,int(w*.535),y+int(h*.035*(1+t))),
                       fill="#e8dcb9",width=max(1,int(w*.006*t)))
-        # Restrained roof details break the repeated rectangular skyline.
-        for x,y in ((.27,.39),(.70,.34)):
-            xx,yy=int(w*x),int(h*y)
-            draw.line((xx,yy,xx,yy-int(h*.05)),fill="#718992",width=max(1,w//300))
-            draw.line((xx-int(w*.025),yy-int(h*.04),xx+int(w*.025),yy-int(h*.04)),
-                      fill="#718992",width=max(1,w//350))
         rr=int(min(w,h)*.055)
         sx,sy=int(w*.84),int(h*.075)
         draw.ellipse((sx-rr,sy-rr,sx+rr,sy+rr),fill="#f4d18a")

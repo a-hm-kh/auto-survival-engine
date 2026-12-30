@@ -246,6 +246,21 @@ class CartoonRendererTests(unittest.TestCase):
             self.assertGreater(bounds[1],left["floor"]-200*s)
             self.assertLessEqual(bounds[3],height)
 
+    def test_city_antennae_attach_to_actual_rooftops(self):
+        from engine.production.cartoon_renderer import _background
+        for width,height in ((540,960),(960,540)):
+            image=Image.new("RGB",(width,height))
+            _background(image,"A city street.","environment")
+            horizon=int(height*.72)
+            for x,bw,bh in ((.18,.22,.54),(.61,.20,.60)):
+                xx=(int(width*x)+int(width*(x+bw)))//2
+                roof=int(horizon*(1-bh))
+                antenna=(113,137,146)
+                # The vertical mast must touch and extend into the roof.
+                self.assertEqual(image.getpixel((xx,roof-1)),antenna)
+                self.assertEqual(image.getpixel((xx,roof+1)),antenna)
+                self.assertNotEqual(image.getpixel((xx,roof+int(height*.02))),antenna)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
