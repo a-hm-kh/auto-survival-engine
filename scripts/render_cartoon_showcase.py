@@ -153,6 +153,10 @@ SCENES = {
         "characters":["Noah"],"action":"Noah walks along the right pavement.",
         "camera":"wide","composition":"character on the right","sample_time":.4,
     },
+    "24_face_detail": {
+        "setting":"A bright studio room.","characters":["Ava"],"camera":"close_up",
+        "action":"Ava smiles with delight.","composition":"character centered",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

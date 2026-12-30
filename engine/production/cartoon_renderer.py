@@ -57,6 +57,9 @@ def _identity(name: str):
         "glasses": digest[13] % 7 == 0,
         "outerwear": digest[14] % 4,
         "freckles": digest[15] % 5 == 0,
+        "eye_shape": digest[16] % 3,
+        "jaw_shape": digest[17] % 3,
+        "mouth_width": (12,15,17)[digest[18] % 3],
     }
 
 
@@ -379,13 +382,24 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         ellipse(x-10,52+nod,x+10,79+nod,skin,INK)
         ellipse(x-4,59+nod,x+4,73+nod,skin_shadow)
         line([(x-2,63+nod),(x+1,61+nod),(x+3,66+nod)],skin_light,1.5)
-    jaw=face*(.65 if ident["face"]==0 else .84)
+    jaw=face*(.60,.76,.91)[ident["jaw_shape"]]
+    chin=face*(.12,.22,.34)[ident["jaw_shape"]]
     hpath([((0,5),(-face,2),(-face-3,26),(-face,60)),
-           ((-face,60),(-face,90),(-jaw,116),(0,124)),
-           ((0,124),(jaw,116),(face,90),(face,60)),
+           ((-face,60),(-face,84),(-jaw,110),(-chin,120)),
+           ((-chin,120),(-chin*.5,124),(chin*.5,124),(chin,120)),
+           ((chin,120),(jaw,110),(face,84),(face,60)),
            ((face,60),(face+3,26),(face,2),(0,5))],skin)
-    hpath([((face-3,51),(face-4,85),(jaw,112),(0,122)),
-           ((0,122),(22,112),(34,88),(face-3,51))],skin_shadow,None)
+    # Soft cel-shading shapes follow the cheek and brow planes.
+    hpath([((face-3,45),(face-2,78),(jaw,106),(chin,119)),
+           ((chin,119),(20,112),(face*.65,86),(face*.70,64)),
+           ((face*.70,64),(face*.76,56),(face*.92,47),(face-3,45))],
+          _shade(skin,skin_shadow,.66),None)
+    hpath([((-face*.76,44),(-face*.89,65),(-face*.65,90),(-face*.42,94)),
+           ((-face*.42,94),(-face*.57,76),(-face*.46,53),(-face*.76,44))],
+          _shade(skin,highlight,.15),None)
+    hpath([((-face*.39,107),(-face*.21,114),(face*.10,116),(face*.29,111)),
+           ((face*.29,111),(face*.10,119),(-face*.25,119),(-face*.39,107))],
+          _shade(skin,skin_shadow,.31),None)
     style=ident["hair_style"]
     hpath([((-face,54),(-face-10,27),(-face-4,-3),(0,0)),
            ((0,0),(face+10,-6),(face+9,27),(face,54)),
@@ -429,16 +443,22 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         if blink:
             line([(x-10,eyes),(x+10,eyes)],INK,2.5)
         else:
-            eh=11 if mood=="surprised" else 5.5 if mood=="angry" else 8
-            path([((x-12,eyes),(x-6,eyes-eh-3),(x+6,eyes-eh-3),(x+12,eyes)),
-                  ((x+12,eyes),(x+7,eyes+eh),(x-7,eyes+eh),(x-12,eyes))],
-                 pale,INK,max(1,sw//2))
+            eh=11 if mood=="surprised" else 5.5 if mood=="angry" else (7,8,9)[ident["eye_shape"]]
+            ew=(11,12,12.5)[ident["eye_shape"]]
+            # Slightly asymmetric eyelids add character without changing the pose envelope.
+            path([((x-ew,eyes),(x-ew*.48,eyes-eh-3),(x+ew*.56,eyes-eh-2),(x+ew,eyes)),
+                  ((x+ew,eyes),(x+ew*.50,eyes+eh),(x-ew*.55,eyes+eh),(x-ew,eyes))],
+                 "#f5f2eb" if lighting!="night" else "#d2dbe4",INK,max(1,sw//2))
             gaze=2.5 if turn else 0
-            ellipse(x-5+gaze,eyes-5,x+5+gaze,eyes+6,ident["iris"],INK,max(1,sw//3))
-            ellipse(x-2+gaze,eyes-3,x+3+gaze,eyes+4,INK)
+            iris_r=min(5.0,eh*.63)
+            ellipse(x-iris_r+gaze,eyes-iris_r,x+iris_r+gaze,eyes+iris_r,ident["iris"],INK,max(1,sw//3))
+            ellipse(x-2.5+gaze,eyes-2.5,x+2.5+gaze,eyes+3,INK)
             ellipse(x-3+gaze,eyes-4,x+0+gaze,eyes-1,"#ffffff")
-            pts=_bezier(p(x-12,eyes),p(x-6,eyes-eh-3),p(x+6,eyes-eh-3),p(x+12,eyes))
-            _line(draw,pts,hair,max(1,round(1.5*s)))
+            ellipse(x+1+gaze,eyes+2,x+2.2+gaze,eyes+3.2,_shade(ident["iris"],highlight,.54))
+            pts=_bezier(p(x-ew,eyes),p(x-ew*.48,eyes-eh-3),p(x+ew*.56,eyes-eh-2),p(x+ew,eyes))
+            _line(draw,pts,hair,max(1,round(1.9*s)))
+            line([(x-ew*.64,eyes-eh-5),(x,eyes-eh-7),(x+ew*.50,eyes-eh-5)],
+                 _shade(skin,skin_shadow,.47),1.1)
         ellipse(x-8,eyes+15,x+8,eyes+20,_shade(skin,"#b65350",.16))
         if ident["freckles"]:
             for j in range(3):
@@ -458,11 +478,14 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         line([(-36+turn,eyes-3),(-face,eyes-7)],frame,2)
         line([(36+turn,eyes-3),(face,eyes-7)],frame,2)
     my=99+nod
+    mouth=ident["mouth_width"]
     if mood=="happy":
-        hpath([((-17,99),(-8,106),(8,106),(17,99)),
-               ((17,99),(9,119),(-9,119),(-17,99))],"#733e3c")
-        line([(-12,my+4),(0,my+7),(12,my+4)],pale,3)
-        ellipse(-6,my+11,6,my+14,"#d18a84")
+        hpath([((-mouth,99),(-8,103),(8,103),(mouth,99)),
+               ((mouth,99),(9,117),(-9,117),(-mouth,99))],"#733e3c")
+        line([(-mouth*.72,my+3),(0,my+5),(mouth*.72,my+3)],pale,3)
+        ellipse(-5,my+9,5,my+12,"#d18a84")
+        for side in (-1,1):
+            line([(side*(mouth+1),my),(side*(mouth+3),my-2)],skin_shadow,1.3)
     elif mood=="surprised" or (gesture=="talk" and math.sin(phase*math.tau*2)>0):
         path([((-8,my),(-6,my-7),(7,my-7),(9,my)),
               ((9,my),(11,my+11),(-8,my+17),(-8,my))],"#743e3c",INK,max(1,sw//2))

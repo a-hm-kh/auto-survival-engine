@@ -470,6 +470,13 @@ class CartoonRendererTests(unittest.TestCase):
         x=round(a["cx"]); y=round(a["floor"]+5*a["scale"])
         self.assertNotEqual(im.getpixel((x,y)),background.getpixel((x,y)))
 
+    def test_face_identity_has_distinct_anatomical_variants(self):
+        from engine.production.cartoon_renderer import _identity
+        identities=[_identity(n) for n in ("Alex","Ava","Mira","Noah","Sam","Taylor","Jordan","Kim")]
+        for key in ("eye_shape","jaw_shape","mouth_width"):
+            self.assertGreater(len({i[key] for i in identities}),1)
+        self.assertEqual(_identity("Alex"),identities[0])
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
