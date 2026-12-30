@@ -10,9 +10,9 @@ STUDIO = Path(__file__).resolve().parents[1] / "backend" / "app" / "static" / "i
 
 
 class StudioUiTests(unittest.TestCase):
-    def test_new_research_and_integration_views_are_present(self):
+    def test_scriptwriter_and_integrations_views_are_present_without_fact_check_tab(self):
         html = STUDIO.read_text(encoding="utf-8")
-        for marker in ('id="competitorsView"', 'id="researchView"', 'id="scriptView"',
+        for marker in ('id="competitorsView"', 'id="scriptView"',
                        'id="demandView"', 'id="nicheView"', 'id="integrationsView"', 'id="channelView"', 'id="productionView"'):
             self.assertIn(marker, html)
 
@@ -25,7 +25,6 @@ class StudioUiTests(unittest.TestCase):
             "/api/integrations/{provider}",
             "/api/integrations/{provider}/test",
             "/api/research/competitors",
-            "/api/research/topic",
             "/api/research/script",
             "/api/research/discover",
             "/api/research/demand",
@@ -50,6 +49,11 @@ class StudioUiTests(unittest.TestCase):
             "/api/youtube/thumbnails/strategy",
         }
         self.assertTrue(expected.issubset(paths), expected - paths)
+        self.assertNotIn("/api/research/topic", paths)
+        html = STUDIO.read_text(encoding="utf-8")
+        self.assertNotIn('id="researchView"', html)
+        self.assertNotIn("researchRun", html)
+        self.assertIn("Generate script with Gemini", html)
 
     def test_inline_javascript_parses_when_node_is_available(self):
         node = shutil.which("node")
