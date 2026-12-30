@@ -29,7 +29,7 @@ def render_scene_png(scene: dict[str, Any], output: str | Path, *, width: int, h
     if width < 320 or height < 240:
         raise ValueError("Canvas is too small")
     kind = scene.get("visual_type", "illustration")
-    if kind in {"illustration", "stickman", "environment"}:
+    if kind in {"illustration", "stickman"}:
         return render_cartoon_scene(scene, output, width=width, height=height,
                                     time_seconds=time_seconds)
     title = str(scene.get("on_screen_text", ""))[:70]
