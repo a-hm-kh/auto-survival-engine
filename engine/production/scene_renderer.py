@@ -86,7 +86,7 @@ def render_storyboard(blueprint: dict[str, Any], output_dir: str | Path, *, widt
     directory.mkdir(parents=True, exist_ok=True)
     outputs = []
     for scene in scenes:
-        extension = "png" if scene.get("visual_type", "illustration") in {"illustration", "stickman"} else "svg"
+        extension = "png" if scene.get("visual_type", "illustration") in {"illustration", "stickman", "environment"} else "svg"
         path = directory / f"{scene['scene_id']}.{extension}"
         if extension == "png":
             render_cartoon_scene(scene, path, width=width, height=height)
