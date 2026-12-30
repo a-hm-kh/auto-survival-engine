@@ -16,7 +16,7 @@ import tempfile
 from PIL import Image, ImageDraw, ImageFont
 
 from .cartoon_sets import draw_background, sky_palette
-from .cartoon_anatomy import anatomical_y, body_profile, body_x
+from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors
 
 INK = "#26313b"
 PALETTE = ["#3f7898", "#bd624e", "#63866d", "#8b719e", "#c18a3d", "#477f7b"]
@@ -596,9 +596,10 @@ def _prop_kinds(props):
         term in words or term+"s" in words for term in terms)]
 
 
-def _stage_rows(width,height,ranges,poses,facings,active_index,camera,bubble):
+def _stage_rows(width,height,ranges,poses,facings,active_index,camera,bubble,statures=None):
     """Portrait ensemble: foreground and rear ranks with protected faces."""
     count=len(ranges)
+    statures=statures or [1.0]*count
     remaining=[i for i in range(count) if i!=active_index]
     rear=remaining[:(count+1)//2]
     front=sorted([active_index]+remaining[(count+1)//2:])
@@ -609,8 +610,9 @@ def _stage_rows(width,height,ranges,poses,facings,active_index,camera,bubble):
     rear_floor=height*.70
     top=height*(.24 if bubble else .095)
     def fit(indices,max_height):
-        spans=sum(ranges[i][1]-ranges[i][0] for i in indices)
-        return min((width-2*margin-gap*(len(indices)-1))/spans,max_height/ACTOR_TOP)
+        spans=sum((ranges[i][1]-ranges[i][0])*statures[i] for i in indices)
+        return min((width-2*margin-gap*(len(indices)-1))/spans,
+                   max_height/(ACTOR_TOP*max(statures[i] for i in indices)))
     # Reserve the foreground width budget first so a crowded lead rank
     # never forces the rear rank to appear larger or collapse the layout.
     front_width_scale=fit(front,height*.60)
@@ -618,7 +620,7 @@ def _stage_rows(width,height,ranges,poses,facings,active_index,camera,bubble):
                    front_width_scale*.84)
     # Conservatively reserve the previous, larger head envelope so that
     # legacy group compositions continue to protect all faces.
-    rear_face_bottom=rear_floor-266*rear_scale
+    rear_face_bottom=rear_floor-266*rear_scale*min(statures[i] for i in rear)
     front_scale=fit(front,min(height*.60,front_floor-rear_face_bottom-height*.025))
     # Do not fake depth when there is too little separation for readable faces.
     if front_scale<rear_scale*.92:
@@ -626,16 +628,17 @@ def _stage_rows(width,height,ranges,poses,facings,active_index,camera,bubble):
     result=[None]*count
     for indices,scale,floor,depth in ((rear,rear_scale,rear_floor,0),
                                       (front,front_scale,front_floor,1)):
-        occupied=sum((ranges[i][1]-ranges[i][0])*scale for i in indices)+gap*(len(indices)-1)
+        occupied=sum((ranges[i][1]-ranges[i][0])*scale*statures[i] for i in indices)+gap*(len(indices)-1)
         spare=max(0,width-2*margin-occupied)
         start=margin+spare*(.38 if depth==0 else .62)
         for i in indices:
             lo,hi=ranges[i]
-            span=(hi-lo)*scale
-            cx=start-lo*scale
-            result[i]={"cx":cx,"floor":floor,"scale":scale,"gesture":poses[i],
+            actor_scale=scale*statures[i]
+            span=(hi-lo)*actor_scale
+            cx=start-lo*actor_scale
+            result[i]={"cx":cx,"floor":floor,"scale":actor_scale,"gesture":poses[i],
                        "facing":facings[i],"held_phone":False,"point_down":False,
-                       "depth":depth,"bounds":(start,floor-ACTOR_TOP*scale,start+span,floor+ACTOR_BOTTOM*scale)}
+                       "depth":depth,"stature":statures[i],"bounds":(start,floor-ACTOR_TOP*actor_scale,start+span,floor+ACTOR_BOTTOM*actor_scale)}
             start+=span+gap
     return result
 
@@ -652,6 +655,8 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
         return [],(width*.12,height*.67,width*.88,height*.96) if props else None
     held=(count==1 and (camera=="close_up" or hold_phone) and props==["phone"])
     furniture=bool(props) and not held
+    # Furniture interaction remains at a common conservative staging scale.
+    statures=[1.0]*count if furniture or count==1 else stature_factors(names)
     interactive=(interaction and count==2 and camera=="medium" and
                  gesture=="point" and "table" in props and len(props)<=3)
     group_table=(interaction and 2<=count<=4 and not interactive and camera=="medium" and
@@ -680,15 +685,15 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
         lo,hi=(-86,115) if held else extents[pose]
         ranges.append((lo,hi) if facing==1 else (-hi,-lo))
     if width<height and 4<=count<=6 and not furniture and camera in ("medium","wide"):
-        staged=_stage_rows(width,height,ranges,poses,facings,active_index,camera,bubble)
+        staged=_stage_rows(width,height,ranges,poses,facings,active_index,camera,bubble,statures)
         if staged is not None:
             return staged,None
-    spans=[hi-lo for lo,hi in ranges]
+    spans=[(hi-lo)*factor for (lo,hi),factor in zip(ranges,statures)]
     close=(camera=="close_up" and count==1 and not furniture)
     target_height=(bottom-top)*(.73 if camera=="wide" else .87 if camera in ("high_angle","overhead") else 1)
     if close:
         target_height=height*1.18
-    scale=min((width-2*margin-gap*(count-1))/sum(spans),target_height/ACTOR_TOP)
+    scale=min((width-2*margin-gap*(count-1))/sum(spans),target_height/(ACTOR_TOP*max(statures)))
     group=sum(spans)*scale+gap*(count-1)
     spare=width-2*margin-group
     start=margin+max(0,spare)*align
@@ -698,11 +703,12 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
         floor=min(floor,height*.40+390*scale)
     result=[]
     for i,((lo,hi),span) in enumerate(zip(ranges,spans)):
-        cx=start-lo*scale
-        result.append({"cx":cx,"floor":floor,"scale":scale,"gesture":poses[i],
+        actor_scale=scale*statures[i]
+        cx=start-lo*actor_scale
+        result.append({"cx":cx,"floor":floor,"scale":actor_scale,"gesture":poses[i],
                        "facing":facings[i],"held_phone":held,
                        "point_down":(interactive or group_table) and i==active_index,
-                       "depth":0,"bounds":(start,floor-ACTOR_TOP*scale,start+span*scale,floor+ACTOR_BOTTOM*scale)})
+                       "depth":0,"stature":statures[i],"bounds":(start,floor-ACTOR_TOP*actor_scale,start+span*scale,floor+ACTOR_BOTTOM*actor_scale)})
         start+=span*scale+gap
     prop_bounds=(width*.10,height*.76,width*.90,height*.97) if furniture else None
     if interactive:

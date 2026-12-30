@@ -25,7 +25,12 @@ def body_profile(name):
             "waist":(.82,.94,1.0)[d[22]%3],
             "shoulder":(.89,.95,1.0)[d[23]%3],
             "leg_width":(.83,.94,1.0)[d[24]%3],
-            "stance":(.88,.95,1.0)[d[25]%3]}
+            "stance":(.88,.95,1.0)[d[25]%3],
+            "height":(.89,.95,1.0,1.045,1.09)[d[26]%5]}
+
+
+def stature_factors(names):
+    return [body_profile(n)["height"] for n in names]
 
 
 def body_x(x,y,part,profile):

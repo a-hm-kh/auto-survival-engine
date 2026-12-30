@@ -642,6 +642,21 @@ class CartoonRendererTests(unittest.TestCase):
                 for y in (150,200,252):
                     self.assertLessEqual(abs(body_x(x,y,"torso",p)),abs(x))
 
+    def test_same_ground_cast_has_stable_distinct_stature(self):
+        from engine.production.cartoon_anatomy import stature_factors
+        from engine.production.cartoon_renderer import _scene_layout
+        names=["Alex","Ava","Mira"]
+        factors=stature_factors(names)
+        self.assertGreater(len(set(factors)),1)
+        for w,h in ((360,640),(960,540)):
+            actors,_=_scene_layout(w,h,names,"medium","center","rest",[])
+            self.assertEqual(len({a["floor"] for a in actors}),1)
+            base=actors[0]["scale"]/factors[0]
+            for a,factor in zip(actors,factors):
+                self.assertAlmostEqual(a["scale"]/factor,base)
+            for a,b in zip(actors,actors[1:]):
+                self.assertLessEqual(a["bounds"][2],b["bounds"][0]+.001)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

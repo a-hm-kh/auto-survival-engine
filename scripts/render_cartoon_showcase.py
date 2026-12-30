@@ -263,6 +263,10 @@ SCENES = {
         "setting":"A bright studio room.","characters":["Alex","Mira","Jordan"],
         "camera":"medium","action":"Alex stands beside Mira and Jordan.",
     },
+    "49_stature_comparison": {
+        "setting":"A quiet office.","characters":["Alex","Ava","Mira"],
+        "camera":"medium","action":"Ava talks to Alex and Mira.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",
