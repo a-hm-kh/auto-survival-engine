@@ -47,3 +47,12 @@ The local Pillow renderer now consumes storyboard camera and composition hints:
 - The same renderer remains shared by storyboard previews and final raster frames.
 
 This is still a deterministic illustrated-frame renderer, not a full character-animation system. Scene motion is not yet animated between frames, and visual acceptance against the supplied reference reel remains pending a rendered sample review. No paid image/video provider is used.
+
+## Visual acceptance pack
+
+A reproducible four-scene showcase is available through `python scripts/render_cartoon_showcase.py`.
+It covers a single character outdoors, two characters with props indoors, a close-up reaction,
+and a wide city environment. The GitHub Actions workflow now renders these images after the
+unit tests and uploads them as the `cartoon-visual-acceptance-pack` artifact. The workflow
+also supports manual dispatch. The artifact is intended for visual review; its existence alone
+does not establish that the artwork meets the supplied reference reel.
