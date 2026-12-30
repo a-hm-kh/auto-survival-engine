@@ -139,5 +139,23 @@ class CartoonRendererTests(unittest.TestCase):
 
 
 
+    def test_character_blinks_at_a_repeatable_time_interval(self):
+        scene = {
+            "visual_type": "illustration",
+            "setting": "A sunny park.",
+            "action": "Alex stands and smiles.",
+            "characters": ["Alex"],
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            open_path = render_cartoon_scene(
+                scene, Path(temp) / "open.png", width=360, height=640, time_seconds=2.0
+            )
+            blink_path = render_cartoon_scene(
+                scene, Path(temp) / "blink.png", width=360, height=640, time_seconds=2.9
+            )
+            with Image.open(open_path) as a, Image.open(blink_path) as b:
+                self.assertIsNotNone(ImageChops.difference(a, b).getbbox())
+
+
 if __name__ == "__main__":
     unittest.main()
