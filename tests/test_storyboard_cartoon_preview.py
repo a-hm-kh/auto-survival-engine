@@ -25,6 +25,24 @@ class StoryboardCartoonPreviewTests(unittest.TestCase):
             with Image.open(paths[0]) as image:
                 self.assertEqual(image.size, (360, 640))
 
+
+    def test_environment_storyboard_uses_cartoon_png(self):
+        blueprint = {
+            "scenes": [{
+                "scene_id": "scene-003",
+                "visual_type": "environment",
+                "visual_intent": "A character walks through a modern city street.",
+                "setting": "A city street with tall buildings.",
+                "action": "The character walks forward.",
+                "characters": ["Traveler"],
+            }]
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            paths = render_storyboard(blueprint, temp, width=360, height=640)
+            self.assertEqual(paths[0].suffix, ".png")
+            with Image.open(paths[0]) as image:
+                self.assertEqual(image.size, (360, 640))
+
     def test_diagram_storyboard_remains_svg(self):
         blueprint = {
             "scenes": [{
