@@ -176,7 +176,7 @@ def assemble_video(
         for index,scene in enumerate(scenes):
             scene_duration = float(scene["duration_seconds"])
             cues = (str(scene.get("action", "")) + " " + str(scene.get("motion", ""))).lower()
-            animated = any(word in cues for word in ("wave", "waving", "greet", "raise a hand"))
+            animated = any(word in cues for word in ("wave", "waving", "greet", "raise a hand", "nod", "nodding", "agree", "breath", "breathing", "inhale", "exhale"))
             for frame_index, (local_time, frame_duration) in enumerate(scene_frame_schedule(scene_duration, fps)):
                 frame = work / f"scene-{index:04d}-frame-{frame_index:05d}.png"
                 render_scene_png(scene, frame, width=width, height=height,
