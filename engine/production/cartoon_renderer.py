@@ -290,7 +290,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         ex=cx+sign*eye_dx
         draw.arc((ex-int(11*s),brow_y-int(5*s),ex+int(11*s),brow_y+int(13*s)),
                  190,345,fill=hair,width=max(2,int(4*s)))
-    blink=(phase%3.7) > 3.52 and (phase%3.7) < 3.66
+    blink=(phase%3.7) > 2.82 and (phase%3.7) < 2.98
     for ex in (cx-eye_dx,cx+eye_dx):
         if blink:
             _line(draw,[(ex-int(8*s),eye_y),(ex+int(8*s),eye_y)],ink,max(3,int(4*s)))
