@@ -219,10 +219,6 @@ def test_integration(provider: str) -> dict[str, Any]:
         answer = gemini_text("Reply with exactly: CONNECTION_OK")
         return {"provider": provider, "connected": "CONNECTION_OK" in answer,
                 "message": "Gemini Interactions API responded."}
-    if provider == "tavily":
-        results = web_search("historical engineering facts", max_results=1)
-        return {"provider": provider, "connected": True,
-                "message": f"Tavily Search responded with {len(results)} result(s)."}
     if provider == "youtube":
         data = _youtube_get("search", {"part": "snippet", "q": "history",
                                        "type": "video", "maxResults": 1})
