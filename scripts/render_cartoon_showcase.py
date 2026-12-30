@@ -314,6 +314,15 @@ SCENES = {
         "setting":"A warm living room in daylight.","characters":["Mira","Noah"],
         "action":"Mira talks to Noah.","camera":"medium","composition":"light from the left","sample_time":.2,
     },
+    "61_foreground_forest_framing": {
+        "setting":"A mountain forest at sunset.","characters":["Alex"],
+        "action":"Alex watches the mountains.","camera":"wide",
+        "composition":"foreground framing character centered",
+    },
+    "62_foreground_room_framing": {
+        "setting":"A quiet office at night.","characters":["Ava"],"action":"Ava waits calmly.",
+        "camera":"wide","composition":"foreground framing character centered",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

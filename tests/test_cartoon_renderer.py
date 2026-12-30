@@ -735,6 +735,15 @@ class CartoonRendererTests(unittest.TestCase):
         self.assertGreater(left[0],right[0])
         self.assertLessEqual(left[1],500)
 
+    def test_foreground_framing_never_covers_protected_actor_region(self):
+        from engine.production.cartoon_cinema import add_foreground_layer
+        im=Image.new("RGB",(360,640),"#c8d5be")
+        a=[{"bounds":(95,70,270,575)}]
+        out=add_foreground_layer(im,"sunny park","day","wide",a,None,"foreground framing")
+        self.assertIsNotNone(ImageChops.difference(im,out).getbbox())
+        self.assertIsNone(ImageChops.difference(im.crop((95,70,270,575)),out.crop((95,70,270,575))).getbbox())
+        self.assertIsNone(ImageChops.difference(im,add_foreground_layer(im,"sunny park","day","wide",a,None,"center")).getbbox())
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

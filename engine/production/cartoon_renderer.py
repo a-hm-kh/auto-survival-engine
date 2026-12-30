@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 from .cartoon_sets import draw_background, sky_palette
 from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait
 from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
-                              light_background, draw_cast_shadow)
+                              light_background, draw_cast_shadow, add_foreground_layer)
 
 INK = "#26313b"
 PALETTE = ["#3f7898", "#bd624e", "#63866d", "#8b719e", "#c18a3d", "#477f7b"]
@@ -1022,8 +1022,9 @@ def _render_native(scene, output, width, height, time_seconds):
                         facing,actor["held_phone"],actor["point_down"],lighting,
                         look_to=(i!=active and len(actors)>1))
     _scene_props(draw,props,prop_bounds,interactive=any(a["point_down"] for a in actors),lighting=lighting)
+    image=add_foreground_layer(image,setting,lighting,camera,actors,prop_bounds,composition)
     if bubble:
-        _draw_caption(draw,width,height,bubble)
+        _draw_caption(ImageDraw.Draw(image,"RGBA"),width,height,bubble)
     path=Path(output)
     path.parent.mkdir(parents=True,exist_ok=True)
     image.save(path,format="PNG",optimize=True)

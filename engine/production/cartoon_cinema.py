@@ -161,3 +161,60 @@ def draw_cast_shadow(draw,actor,w,h,setting,lighting,composition=""):
         draw.polygon([(x-half,floor-s*3),(x+half,floor-s*3),
                       (x+dx+end,floor+dy),(x+dx-end,floor+dy+s*6)],
                      fill=(34,43,57,alpha))
+
+
+def foreground_clearances(w,actors,prop_bounds=None):
+    protected=[a["bounds"] for a in actors]
+    if prop_bounds:
+        protected.append(prop_bounds)
+    if not protected:
+        return w*.13,w*.13
+    left=max(0,min(b[0] for b in protected)-w*.018)
+    right=max(0,w-max(b[2] for b in protected)-w*.018)
+    return min(w*.14,left),min(w*.14,right)
+
+
+def add_foreground_layer(image,setting,mode,camera,actors,prop_bounds,composition=""):
+    """Near-plane edge occluders frame the subject without covering it."""
+    from PIL import Image, ImageDraw, ImageFilter
+    from .cartoon_sets import setting_kind
+    if "foreground framing" not in composition and "cinematic framing" not in composition:
+        return image
+    w,h=image.size
+    left,right=foreground_clearances(w,actors,prop_bounds)
+    kind=setting_kind(str(setting))
+    layer=Image.new("RGBA",(w,h))
+    d=ImageDraw.Draw(layer)
+    for side,space in ((-1,left),(1,right)):
+        if space<w*.026:
+            continue
+        # The art occupies only a strict edge strip with room for blur.
+        width=space*.78
+        def x(f):
+            return width*f if side==-1 else w-width*f
+        if kind=="indoor":
+            col=(84,77,73,220) if mode!="night" else (53,62,80,228)
+            d.polygon([(x(0),0),(x(.63),0),(x(1),h*.72),(x(.80),h),(x(0),h)],fill=col)
+            d.line([(x(.46),0),(x(.78),h*.73),(x(.60),h)],fill=(156,140,115,190),width=max(1,round(width*.12)),joint="curve")
+        elif kind=="city":
+            col=(102,105,101,225) if mode=="day" else (60,69,87,225)
+            d.polygon([(x(0),0),(x(.8),h*.12),(x(.66),h*.80),(x(1),h),(x(0),h)],fill=col)
+            for t in (.18,.39,.61,.82):
+                d.line([(x(0),h*t),(x(.55),h*(t+.025))],fill=(164,160,145,155),width=max(1,round(width*.08)))
+        else:
+            trunk=(77,83,62,225) if mode=="day" else (61,68,72,225)
+            leaves=(83,112,76,222) if mode=="day" else (65,86,81,225)
+            d.polygon([(x(0),h),(x(.70),h),(x(.37),h*.46),(x(.56),h*.13),(x(0),h*.05)],fill=trunk)
+            for t,z in ((.08,.85),(.15,.95),(.24,.72),(.89,.55),(.96,.95)):
+                a,b=sorted((x(-.18),x(z)))
+                d.ellipse((a,h*(t-.055),b,h*(t+.045)),fill=leaves)
+    # Restrict blurred pixels to the same protected edge strips.
+    layer=layer.filter(ImageFilter.GaussianBlur(max(.7,min(w,h)*.004)))
+    result=image.convert("RGBA")
+    for side,space in ((-1,left),(1,right)):
+        limit=int(space)
+        if limit<=0:
+            continue
+        box=(0,0,limit,h) if side==-1 else (w-limit,0,w,h)
+        result.alpha_composite(layer.crop(box),(box[0],0))
+    return result.convert("RGB")
