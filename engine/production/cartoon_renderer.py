@@ -176,9 +176,14 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     sw = max(3, int(5*s))
     def P(x,y): return (int(cx+x*s),int(y*s))
     # Character proportions: full silhouette, tapered limbs and soft contact shadow.
-    head_top = floor - int(330*s)
+    motion_text = str(motion).lower()
+    head_shift = int(math.sin(phase*math.tau*1.15)*5*s) if any(
+        x in motion_text for x in ("nod", "nodding", "agree", "yes")) else 0
+    body_shift = int((math.sin(phase*math.tau*.55)+1)*1.5*s) if any(
+        x in motion_text for x in ("breathe", "breathing", "inhale", "exhale")) else 0
+    head_top = floor - int(330*s) + head_shift
     head_w, head_h = int(57*s), int(68*s)
-    shoulder = floor-int(238*s)
+    shoulder = floor-int(238*s)-body_shift
     hip = floor-int(118*s)
     draw.ellipse((cx-int(92*s),floor-int(12*s),cx+int(92*s),floor+int(12*s)),fill="#5d625b")
     # Shoes and legs, with separate trouser shapes and seam highlights.
