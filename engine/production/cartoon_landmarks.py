@@ -158,6 +158,14 @@ def bridge(draw,w,h,ground,mode):
     u=min(w,h); deck=ground-h*.16; base=ground
     stone="#b4a28c" if mode=="day" else "#95929a"
     shade=tint(stone,"#58616b",.42)
+    # Abutments at both banks connect the road deck to land.
+    for a,b in ((0,.13),(.87,1)):
+        l=w*a; r=w*b
+        draw.polygon([(l,deck-u*.008),(r,deck-u*.008),(r,base+h*.023),
+                      (l,base+h*.023)],fill=tint(stone,"#908576",.28))
+        for k in range(4):
+            yy=deck+(base-deck)*(k+1)/5
+            draw.line((l,yy,r,yy),fill=tint(stone,shade,.23),width=max(1,round(u*.003)))
     draw.polygon([(w*.04,deck),(w*.94,deck),(w*.98,deck+u*.04),(w*.08,deck+u*.04)],fill=tint(stone,"#e4d3b5",.35))
     draw.rectangle((w*.08,deck+u*.04,w*.98,deck+u*.065),fill=shade)
     for cx in (.25,.50,.75):
@@ -214,8 +222,21 @@ def ship(draw,w,h,ground,mode,words):
 
 
 def lighthouse(draw,w,h,ground,mode):
-    u=min(w,h); x=w*.22; base=ground-h*.06; ht=h*.23
+    u=min(w,h); x=w*.22; base=ground+h*.027; ht=h*.23
     light="#ded7c4" if mode=="day" else "#b5b7bd"; red="#b87862"
+    # A rocky outcrop crosses the actual shoreline and carries the foundation.
+    # The tower's feet end on solid ground rather than in open water.
+    rock="#a79b8a" if mode=="day" else "#7f8189"
+    draw.polygon([(x-u*.17,base+h*.025),(x-u*.15,base-h*.034),
+                  (x-u*.092,base-h*.063),(x+u*.025,base-h*.045),
+                  (x+u*.10,base-h*.020),(x+u*.17,base+h*.023)],
+                 fill=rock)
+    draw.polygon([(x-u*.16,base+h*.025),(x-u*.05,base-h*.012),
+                  (x+u*.17,base+h*.023),(x+u*.06,base+h*.039)],
+                 fill=tint(rock,"#5a626a",.23))
+    draw.polygon([(x-u*.083,base-u*.020),(x+u*.083,base-u*.020),
+                  (x+u*.102,base+u*.012),(x-u*.102,base+u*.012)],
+                 fill=tint(rock,light,.28))
     draw.polygon([(x-u*.063,base),(x-u*.040,base-ht),(x+u*.040,base-ht),(x+u*.063,base)],
                  fill=light)
     draw.polygon([(x+u*.02,base),(x+u*.018,base-ht),(x+u*.04,base-ht),(x+u*.063,base)],
@@ -230,6 +251,7 @@ def lighthouse(draw,w,h,ground,mode):
     draw.polygon([(x-u*.063,y-u*.084),(x,y-u*.125),(x+u*.063,y-u*.084)],fill=red)
     draw.rounded_rectangle((x-u*.015,base-u*.055,x+u*.015,base),
                            radius=max(1,round(u*.011)),fill="#6e6a62")
+    return x,base
 
 
 def draw_landmark(draw,w,h,ground,words,mode="day",kind="outdoor"):

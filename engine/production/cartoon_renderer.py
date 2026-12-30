@@ -637,7 +637,7 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
     furniture=bool(props) and not held
     interactive=(interaction and count==2 and camera=="medium" and
                  gesture=="point" and "table" in props and len(props)<=3)
-    group_table=(interaction and 3<=count<=4 and camera=="medium" and
+    group_table=(interaction and 2<=count<=4 and not interactive and camera=="medium" and
                  gesture=="point" and "table" in props)
     top=height*(.24 if bubble else .095)
     bottom=height*(.84 if group_table else .82 if interactive else .73 if furniture else
@@ -914,8 +914,10 @@ def _draw_caption(draw,width,height,caption):
         draw.text((bx+(bw-(b[2]-b[0]))/2-b[0],start+i*leading-b[1]),row,font=font,fill=INK)
 
 
-def _city_ground_mode(actors,width):
-    """Keep character foot envelopes on paving, not in a vehicle lane."""
+def _city_ground_mode(actors,width,setting=""):
+    """Keep feet and explicitly pedestrian spaces outside vehicle lanes."""
+    if any(word in str(setting).casefold() for word in ("plaza","town square","city square","pedestrian square")):
+        return "plaza"
     if not actors:
         return "road"
     if len(actors)>1:
@@ -958,7 +960,7 @@ def _render_native(scene, output, width, height, time_seconds):
     elif camera=="low_angle":
         ground_ratio=.81
     _background(image,setting,visual_type,ground_ratio,scene.get("visual_intent",""),
-                scene.get("suggested_assets") or (),_city_ground_mode(actors,width))
+                scene.get("suggested_assets") or (),_city_ground_mode(actors,width,setting))
     draw=ImageDraw.Draw(image,"RGBA")
     lighting=sky_palette((setting+" "+str(scene.get("visual_intent",""))).lower())[2]
     for i in sorted(range(len(actors)),key=lambda i:(actors[i]["depth"],actors[i]["floor"])):

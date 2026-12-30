@@ -598,6 +598,29 @@ class CartoonRendererTests(unittest.TestCase):
         self.assertEqual(a.tobytes(),b.tobytes())
         self.assertNotEqual(a.tobytes(),c.tobytes())
 
+    def test_explicit_plaza_and_lighthouse_have_grounded_geometry(self):
+        from engine.production.cartoon_renderer import _city_ground_mode
+        from engine.production.cartoon_landmarks import lighthouse
+        from PIL import ImageDraw
+        self.assertEqual(_city_ground_mode([],540,"historic town plaza"),"plaza")
+        self.assertEqual(_city_ground_mode([],540,"city street"),"road")
+        w,h=540,960; shore=h*.72
+        base=Image.new("RGB",(w,h),"#547f91")
+        ImageDraw.Draw(base).rectangle((0,shore,w,h),fill="#d9be98")
+        im=base.copy()
+        x,y=lighthouse(ImageDraw.Draw(im),w,h,shore,"day")
+        self.assertGreater(y,shore)
+        self.assertNotEqual(im.getpixel((round(x),round(y)-2)),base.getpixel((round(x),round(y)-2)))
+
+    def test_two_actor_workbench_with_many_props_stays_near_the_action(self):
+        from engine.production.cartoon_renderer import _scene_layout
+        actors,bounds=_scene_layout(540,960,["Jordan","Mira"],"medium","center","point",
+                                    ["table","book","box","laptop","cup"],interaction=True)
+        self.assertTrue(actors[0]["point_down"])
+        self.assertGreater(bounds[1],actors[0]["floor"]-170*actors[0]["scale"])
+        self.assertLess(bounds[1],actors[0]["floor"])
+        self.assertLessEqual(bounds[3],960)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
