@@ -6,21 +6,6 @@ from backend.app import research
 
 
 class ResearchWorkflowTests(unittest.TestCase):
-    @patch("backend.app.research.get_api_key", return_value="tvly-test-secret-key")
-    @patch("backend.app.research.httpx.post")
-    def test_tavily_uses_bearer_auth_and_returns_source_records(self, post, _key):
-        response = Mock()
-        response.json.return_value = {"results": [
-            {"title": "Primary source", "url": "https://example.org/source",
-             "content": "Evidence excerpt", "score": 0.9}
-        ]}
-        response.raise_for_status.return_value = None
-        post.return_value = response
-        result = research.web_search("test topic")
-        self.assertEqual(result[0]["url"], "https://example.org/source")
-        self.assertEqual(post.call_args.kwargs["headers"]["Authorization"], "Bearer tvly-test-secret-key")
-        self.assertNotIn("api_key", post.call_args.kwargs["json"])
-
     @patch("backend.app.research.get_api_key", return_value="gemini-test-secret-key")
     @patch("backend.app.research.httpx.post")
     def test_gemini_uses_api_key_header(self, post, _key):
@@ -114,13 +99,15 @@ class ResearchWorkflowTests(unittest.TestCase):
         self.assertEqual(result["topic_opportunities"], "Ranked topics")
         self.assertTrue(all(call.kwargs["include_ideas"] is False for call in demand.call_args_list))
 
-    @patch("backend.app.research.gemini_text", return_value="SCRIPT\nA clear opening.\nSOURCE NOTES")
-    def test_script_prompt_requires_evidence_markers(self, gemini):
-        result = research.write_script("A topic", {"sources": [{"url": "https://example.org"}]})
-        self.assertIn("SOURCE NOTES", result)
+    @patch("backend.app.research.gemini_text", return_value="SCRIPT\nA clear opening.\nFACT-CHECK NOTES")
+    def test_script_is_generated_directly_without_research_package(self, gemini):
+        result = research.write_script("A topic", "short", 1, "curious")
+        self.assertIn("FACT-CHECK NOTES", result)
         prompt = gemini.call_args.args[0]
-        self.assertIn("[Source: URL]", prompt)
-        self.assertIn("FACTS TO REVIEW", prompt)
+        self.assertIn("Topic or idea: A topic", prompt)
+        self.assertIn("[VERIFY]", prompt)
+        self.assertNotIn("RESEARCH PACKAGE", prompt)
+        self.assertNotIn("[Source: URL]", prompt)
 
 
 
