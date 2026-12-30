@@ -59,5 +59,36 @@ class CartoonRendererTests(unittest.TestCase):
                 self.assertIsNone(ImageChops.difference(a, b).getbbox())
 
 
+    def test_camera_and_composition_change_rendered_frame(self):
+        base = {
+            "visual_type": "illustration",
+            "setting": "A quiet park beside a path.",
+            "action": "A traveler explains the route.",
+            "characters": ["Traveler"],
+            "camera": "wide",
+            "composition": "character on the left",
+        }
+        close = {**base, "camera": "close_up", "composition": "character on the right"}
+        with tempfile.TemporaryDirectory() as temp:
+            first = render_cartoon_scene(base, Path(temp) / "wide.png", width=360, height=640)
+            second = render_cartoon_scene(close, Path(temp) / "close.png", width=360, height=640)
+            with Image.open(first) as a, Image.open(second) as b:
+                self.assertIsNotNone(ImageChops.difference(a, b).getbbox())
+
+    def test_explicit_props_change_rendered_frame(self):
+        base = {
+            "visual_type": "illustration",
+            "setting": "A person works in a small office.",
+            "action": "A person studies a plan.",
+            "characters": ["Mira"],
+        }
+        with_props = {**base, "props": ["desk", "laptop", "book", "phone"]}
+        with tempfile.TemporaryDirectory() as temp:
+            first = render_cartoon_scene(base, Path(temp) / "plain.png", width=360, height=640)
+            second = render_cartoon_scene(with_props, Path(temp) / "props.png", width=360, height=640)
+            with Image.open(first) as a, Image.open(second) as b:
+                self.assertIsNotNone(ImageChops.difference(a, b).getbbox())
+
+
 if __name__ == "__main__":
     unittest.main()
