@@ -55,12 +55,11 @@ class ApiKeyRequest(BaseModel):
 class CompetitorRequest(BaseModel):
     query: str = Field(min_length=2, max_length=200)
     max_videos: int = Field(default=25, ge=5, le=50)
-class TopicResearchRequest(BaseModel):
-    topic: str = Field(min_length=3, max_length=300)
 class DiscoveryRequest(BaseModel):
     max_videos: int = Field(default=15, ge=5, le=25)
     timezone: str = Field(default="UTC", max_length=80)
-class ScriptRequest(TopicResearchRequest):
+class ScriptRequest(BaseModel):
+    topic: str = Field(min_length=3, max_length=300)
     format: Literal["short", "long"] = "short"
     target_minutes: int = Field(default=6, ge=2, le=30)
     tone: str = Field(default="curious, cinematic, clear", max_length=120)
@@ -113,27 +112,16 @@ def research_competitors(payload: CompetitorRequest):
     except Exception as exc:
         raise HTTPException(502, f"YouTube competitor research failed: {exc}") from exc
 
-@app.post("/api/research/topic")
-def research_topic(payload: TopicResearchRequest):
-    try:
-        return research.research_topic(payload.topic)
-    except RuntimeError as exc:
-        raise HTTPException(400, str(exc)) from exc
-    except Exception as exc:
-        raise HTTPException(502, f"Research or source analysis failed: {exc}") from exc
-
 @app.post("/api/research/script")
-def generate_researched_script(payload: ScriptRequest):
+def generate_script(payload: ScriptRequest):
     try:
-        evidence = research.research_topic(payload.topic)
-        script = research.write_script(payload.topic, evidence, payload.format,
+        script = research.write_script(payload.topic, payload.format,
                                        payload.target_minutes, payload.tone)
-        return {"topic": payload.topic, "format": payload.format, "script": script,
-                "research": evidence}
+        return {"topic": payload.topic, "format": payload.format, "script": script}
     except RuntimeError as exc:
         raise HTTPException(400, str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(502, f"Research-backed script generation failed: {exc}") from exc
+        raise HTTPException(502, f"Gemini script generation failed: {exc}") from exc
 
 
 @app.post("/api/research/discover")
