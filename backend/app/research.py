@@ -14,6 +14,19 @@ TIMEOUT = 35.0
 GEMINI_MODEL = "gemini-3.8-flash"
 
 
+def _youtube_get(resource: str, params: dict[str, Any]) -> dict[str, Any]:
+    """Call the public YouTube Data API using the key in its request header."""
+    key = get_api_key("youtube")
+    response = httpx.get(
+        f"https://www.googleapis.com/youtube/v3/{resource}",
+        params=params,
+        headers={"x-goog-api-key": key},
+        timeout=httpx.Timeout(TIMEOUT, connect=10),
+    )
+    response.raise_for_status()
+    return response.json()
+
+
 def _gemini_post_with_retry(url: str, key: str, payload: dict[str, Any]) -> httpx.Response:
     """Retry transient Gemini failures briefly; never retry permanent 4xx errors."""
     last_error: Exception | None = None
