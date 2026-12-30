@@ -90,5 +90,21 @@ class CartoonRendererTests(unittest.TestCase):
                 self.assertIsNotNone(ImageChops.difference(a, b).getbbox())
 
 
+    def test_wave_and_point_actions_have_distinct_character_poses(self):
+        base = {
+            "visual_type": "illustration",
+            "setting": "A sunny park.",
+            "characters": ["Alex"],
+            "camera": "medium",
+        }
+        waving = {**base, "action": "Alex waves hello."}
+        pointing = {**base, "action": "Alex points toward a sign."}
+        with tempfile.TemporaryDirectory() as temp:
+            wave_path = render_cartoon_scene(waving, Path(temp) / "wave.png", width=360, height=640)
+            point_path = render_cartoon_scene(pointing, Path(temp) / "point.png", width=360, height=640)
+            with Image.open(wave_path) as a, Image.open(point_path) as b:
+                self.assertIsNotNone(ImageChops.difference(a, b).getbbox())
+
+
 if __name__ == "__main__":
     unittest.main()
