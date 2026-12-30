@@ -11,6 +11,39 @@ from backend.app import youtube_channel
 
 
 class YouTubeChannelTests(unittest.TestCase):
+    @patch("backend.app.youtube_channel.channel_profile", side_effect=RuntimeError("No YouTube channel was found for this Google account."))
+    @patch("backend.app.youtube_channel.keyring.delete_password")
+    @patch("backend.app.youtube_channel.keyring.get_password")
+    def test_refresh_status_clears_deleted_channel_and_cached_identity(self, get_password, delete_password, profile):
+        get_password.side_effect = lambda service, name: {
+            "oauth_token": '{"refresh_token":"refresh-token","channel":{"title":"Old channel"}}',
+            "client_id": "client-id", "client_secret": "client-secret",
+            "auto_publish": "true", "auto_upload_after_render": "true",
+        }.get(name)
+        status = youtube_channel.oauth_status(refresh=True)
+        self.assertFalse(status["connected"])
+        self.assertEqual(status["channel"], {})
+        self.assertIn("No YouTube channel was found", status["status_message"])
+        deleted = {call.args[1] for call in delete_password.call_args_list}
+        self.assertIn("oauth_token", deleted)
+        self.assertIn("auto_publish", deleted)
+        self.assertIn("auto_upload_after_render", deleted)
+        self.assertTrue(status["client_configured"])
+
+    @patch("backend.app.youtube_channel.channel_profile", return_value={"channel_id": "UC-new", "title": "New channel"})
+    @patch("backend.app.youtube_channel.keyring.set_password")
+    @patch("backend.app.youtube_channel.keyring.get_password")
+    def test_refresh_status_replaces_cached_channel_identity(self, get_password, set_password, profile):
+        get_password.side_effect = lambda service, name: {
+            "oauth_token": '{"refresh_token":"refresh-token","channel":{"title":"Old channel"}}',
+            "client_id": "client-id", "client_secret": "client-secret",
+        }.get(name)
+        status = youtube_channel.oauth_status(refresh=True)
+        self.assertTrue(status["connected"])
+        self.assertEqual(status["channel"]["title"], "New channel")
+        set_password.assert_called_once()
+        self.assertIn('"New channel"', set_password.call_args.args[2])
+
     @patch("backend.app.youtube_channel.keyring.get_password")
     def test_oauth_start_requests_upload_and_analytics_scopes_with_state(self, get_password):
         get_password.side_effect = lambda service, name: {
