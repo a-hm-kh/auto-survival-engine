@@ -144,6 +144,32 @@ def _outdoor(draw: ImageDraw.ImageDraw, w: int, h: int):
     draw.line((0,horizon,w,horizon), fill="#718e72", width=max(3,w//250))
 
 
+
+def _city(draw: ImageDraw.ImageDraw, w: int, h: int):
+    horizon = int(h*.67)
+    draw.rectangle((0, 0, w, horizon), fill="#dce8ee")
+    draw.ellipse((int(w*.78), int(h*.09), int(w*.88), int(h*.19)), fill="#f2c56e")
+    buildings = [
+        (.02, .22, .30, "#a9bac5"), (.23, .18, .43, "#c2cbd0"),
+        (.68, .15, .38, "#aebdc6"), (.82, .17, .27, "#c7c9c4"),
+    ]
+    for x, bw, bh, color in buildings:
+        left, right = int(w*x), int(w*(x+bw))
+        top = int(horizon*(1-bh))
+        _rounded(draw, (left, top, right, horizon+int(h*.035)), color,
+                 width=max(3,w//300), radius=max(4,w//100))
+        for row in range(3):
+            for col in range(2):
+                wx = left + int((right-left)*(0.25+col*.48))
+                wy = top + int((horizon-top)*(0.2+row*.23))
+                draw.rectangle((wx-int(w*.012),wy-int(w*.012),wx+int(w*.012),wy+int(w*.012)),
+                               fill="#e9d8a8", outline="#647681", width=max(1,w//500))
+    draw.rectangle((0, horizon, w, h), fill="#cfc8ba")
+    draw.polygon([(int(w*.38),horizon),(int(w*.62),horizon),(int(w*.95),h),(int(w*.05),h)],
+                 fill="#b9b5ad")
+    draw.line((int(w*.5),horizon,int(w*.5),h),fill="#f7efcf",width=max(3,w//220))
+
+
 def render_cartoon_scene(scene: dict[str, Any], output: str | Path, *,
                          width: int = 1080, height: int = 1920) -> Path:
     """Render a polished flat 2D cartoon scene, independent of external services."""
@@ -153,18 +179,25 @@ def render_cartoon_scene(scene: dict[str, Any], output: str | Path, *,
     draw = ImageDraw.Draw(image)
     text = " ".join(str(scene.get(k, "")) for k in ("setting", "visual_intent", "action")).lower()
     indoor = any(word in text for word in ("room", "house", "home", "office", "kitchen", "restaurant", "bedroom", "shop"))
-    (_room if indoor else _outdoor)(draw, width, height)
+    visual_type = str(scene.get("visual_type", "illustration")).lower()
+    if indoor:
+        _room(draw, width, height)
+    elif visual_type == "environment":
+        _city(draw, width, height)
+    else:
+        _outdoor(draw, width, height)
 
-    # A stable two-person composition, with optional third character.
-    raw_names = scene.get("characters") or ["Main character", "Second character"]
+    # Render only the characters explicitly planned for this scene.
+    raw_names = scene.get("characters") or ["Main character"]
     if isinstance(raw_names, str):
         raw_names = [raw_names]
     names = [str(x) for x in raw_names[:3]] or ["Main character"]
-    if len(names) == 1:
-        names.append("Second character")
     floors = [int(height*.86)] * len(names)
-    centers = ([int(width*.37), int(width*.68), int(width*.5)] if len(names) == 3
-               else [int(width*.36), int(width*.68)])
+    centers = {
+        1: [int(width*.5)],
+        2: [int(width*.36), int(width*.68)],
+        3: [int(width*.25), int(width*.5), int(width*.75)],
+    }[len(names)]
     scale = min(width/1080, height/1920) * (1.45 if height > width else 1.0)
     action = str(scene.get("action", "")).lower()
     mood = "surprised" if any(x in action for x in ("surpris", "shock", "discover")) else (
