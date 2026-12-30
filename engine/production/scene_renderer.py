@@ -5,6 +5,8 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
+from .cartoon_renderer import render_cartoon_scene
+
 
 def _stickman(cx: int, cy: int, scale: float = 1.0) -> str:
     s = scale
@@ -84,7 +86,11 @@ def render_storyboard(blueprint: dict[str, Any], output_dir: str | Path, *, widt
     directory.mkdir(parents=True, exist_ok=True)
     outputs = []
     for scene in scenes:
-        path = directory / f"{scene['scene_id']}.svg"
-        path.write_text(render_scene_svg(scene, width=width, height=height), encoding="utf-8")
+        extension = "png" if scene.get("visual_type", "illustration") in {"illustration", "stickman"} else "svg"
+        path = directory / f"{scene['scene_id']}.{extension}"
+        if extension == "png":
+            render_cartoon_scene(scene, path, width=width, height=height)
+        else:
+            path.write_text(render_scene_svg(scene, width=width, height=height), encoding="utf-8")
         outputs.append(path)
     return outputs
