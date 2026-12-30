@@ -218,6 +218,8 @@ def render_cartoon_scene(scene: dict[str, Any], output: str | Path, *,
         3: [int(width*.25), int(width*.5), int(width*.75)],
     }[len(names)]
     action = str(scene.get("action", "")).lower()
+    motion = str(scene.get("motion", "")).lower()
+    action_cues = action + " " + motion
     camera = str(scene.get("camera", "medium")).lower()
     composition = str(scene.get("composition", "")).lower()
     # Respect the storyboard camera: close-ups enlarge the character; wide shots
@@ -233,13 +235,13 @@ def render_cartoon_scene(scene: dict[str, Any], output: str | Path, *,
         centers[0] = int(width*.34)
     elif "right" in composition and len(centers) == 1:
         centers[0] = int(width*.66)
-    mood = "surprised" if any(x in action for x in ("surpris", "shock", "discover", "realiz")) else (
-        "happy" if any(x in action for x in ("smil", "laugh", "celebrat", "happy", "cheer")) else (
-        "sad" if any(x in action for x in ("sad", "cry", "regret", "lose")) else "neutral"))
+    mood = "surprised" if any(x in action_cues for x in ("surpris", "shock", "discover", "realiz")) else (
+        "happy" if any(x in action_cues for x in ("smil", "laugh", "celebrat", "happy", "cheer")) else (
+        "sad" if any(x in action_cues for x in ("sad", "cry", "regret", "lose")) else "neutral"))
     for i, (name, cx, floor) in enumerate(zip(names, centers, floors)):
-        if any(x in action for x in ("point", "show", "explain", "indicate", "present")):
+        if any(x in action_cues for x in ("point", "show", "explain", "indicate", "present", "reach toward")):
             gesture = "point"
-        elif any(x in action for x in ("wave", "greet", "hello")):
+        elif any(x in action_cues for x in ("wave", "greet", "hello", "raise a hand")):
             gesture = "wave"
         else:
             gesture = "talk"
