@@ -272,6 +272,11 @@ SCENES = {
         "action":"Alex walks on the pavement.","camera":"medium","composition":"character on the left",
         "sample_time":.18,
     },
+    "51_perspective_cast": {
+        "setting":"A historic town plaza in daylight.","characters":["Alex","Mira","Noah"],
+        "action":"Mira talks to Alex and Noah.","camera":"medium",
+        "composition":"foreground and background","sample_time":.22,
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

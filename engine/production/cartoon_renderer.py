@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .cartoon_sets import draw_background, sky_palette
 from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait
+from .cartoon_cinema import camera_name, camera_geometry, perspective_cast
 
 INK = "#26313b"
 PALETTE = ["#3f7898", "#bd624e", "#63866d", "#8b719e", "#c18a3d", "#477f7b"]
@@ -682,6 +683,11 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
     for pose,facing in zip(poses,facings):
         lo,hi=(-86,115) if held else extents[pose]
         ranges.append((lo,hi) if facing==1 else (-hi,-lo))
+    if not furniture and not held and count in (2,3) and any(
+            cue in composition for cue in ("foreground and background","depth staging","staggered","different distances")):
+        staged=perspective_cast(width,height,ranges,poses,facings,statures,active_index,camera,bubble)
+        if staged is not None:
+            return staged,None
     if width<height and 4<=count<=6 and not furniture and camera in ("medium","wide"):
         staged=_stage_rows(width,height,ranges,poses,facings,active_index,camera,bubble,statures)
         if staged is not None:
@@ -962,7 +968,7 @@ def _render_native(scene, output, width, height, time_seconds):
         names=[names]
     names=[str(x) for x in names[:8]]
     active,mood,gesture=_scene_performance(scene,names)
-    camera=str(scene.get("camera","medium")).lower()
+    camera=camera_name(scene.get("camera","medium"))
     composition=str(scene.get("composition","")).lower()
     bubble=str(scene.get("on_screen_text","")).strip()[:70]
     props=_prop_kinds(scene.get("props"))

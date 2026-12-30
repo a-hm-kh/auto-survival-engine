@@ -665,6 +665,24 @@ class CartoonRendererTests(unittest.TestCase):
             self.assertEqual(max(soles),390)
             self.assertTrue(all(360<y<=390 for y in soles))
 
+    def test_perspective_staging_separates_stature_from_depth_and_ground(self):
+        from engine.production.cartoon_renderer import _scene_layout
+        from engine.production.cartoon_cinema import camera_geometry
+        for w,h in ((540,960),(960,540)):
+            actors,_=_scene_layout(w,h,["Alex","Mira","Noah"],"medium",
+                                  "foreground and background","rest",[],active_index=1)
+            horizon=actors[0]["horizon"]
+            lead=actors[1]
+            for a in actors:
+                self.assertAlmostEqual((a["floor"]-horizon)/(a["scale"]/a["stature"]),
+                                       (lead["floor"]-horizon)/(lead["scale"]/lead["stature"]))
+                self.assertGreaterEqual(a["bounds"][1],0)
+                self.assertLessEqual(a["bounds"][2],w)
+            self.assertGreater(lead["floor"],actors[0]["floor"])
+            self.assertGreater(lead["scale"]/lead["stature"],actors[0]["scale"]/actors[0]["stature"])
+            g=camera_geometry(w,h,actors,"medium")
+            self.assertLess(g["base"],min(a["floor"] for a in actors))
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
