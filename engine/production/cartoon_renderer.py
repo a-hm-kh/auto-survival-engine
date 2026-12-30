@@ -537,7 +537,11 @@ def _stage_rows(width,height,ranges,poses,facings,active_index,camera,bubble):
     def fit(indices,max_height):
         spans=sum(ranges[i][1]-ranges[i][0] for i in indices)
         return min((width-2*margin-gap*(len(indices)-1))/spans,max_height/403)
-    rear_scale=fit(rear,min(rear_floor-top,height*(.43 if camera=="wide" else .48)))
+    # Reserve the foreground width budget first so a crowded lead rank
+    # never forces the rear rank to appear larger or collapse the layout.
+    front_width_scale=fit(front,height*.60)
+    rear_scale=min(fit(rear,min(rear_floor-top,height*(.43 if camera=="wide" else .48))),
+                   front_width_scale*.84)
     rear_face_bottom=rear_floor-266*rear_scale
     front_scale=fit(front,min(height*.60,front_floor-rear_face_bottom-height*.025))
     # Do not fake depth when there is too little separation for readable faces.
