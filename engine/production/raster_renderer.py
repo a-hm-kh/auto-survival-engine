@@ -8,6 +8,8 @@ import textwrap
 
 from PIL import Image, ImageDraw, ImageFont
 
+from .cartoon_renderer import render_cartoon_scene
+
 
 def _font(size: int, bold: bool = False):
     candidates = (
