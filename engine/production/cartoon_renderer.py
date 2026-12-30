@@ -15,6 +15,8 @@ import tempfile
 
 from PIL import Image, ImageDraw, ImageFont
 
+from .cartoon_sets import draw_background
+
 INK = "#26313b"
 PALETTE = ["#3f7898", "#bd624e", "#63866d", "#8b719e", "#c18a3d", "#477f7b"]
 SKINS = ["#f1c5a2", "#dca27f", "#bd8061", "#efb894", "#9b654d", "#e7b18d"]
@@ -88,126 +90,8 @@ def _gradient(image, top, bottom):
         draw.line((0, y, w, y), fill=color)
 
 
-def _background(image, setting, visual_type, ground_ratio=None):
-    draw = ImageDraw.Draw(image)
-    w, h = image.size
-    words = setting.lower()
-    indoor = any(x in words for x in ("room", "house", "home", "office", "kitchen",
-                                       "restaurant", "bedroom", "shop", "classroom"))
-    city = visual_type == "environment" or any(x in words for x in ("city", "street", "urban"))
-    if indoor:
-        _gradient(image, "#e9d8c6", "#f7e9d8")
-        draw = ImageDraw.Draw(image)
-        floor_y = int(h*(.70 if ground_ratio is None else ground_ratio))
-        draw.rectangle((0, floor_y, w, h), fill="#b98c6b")
-        # Warm wall panels, skirting and floorboard perspective.
-        draw.rectangle((0, int(h*.08), w, int(h*.11)), fill="#d7bda4")
-        for x in (int(w*.04), int(w*.96)):
-            draw.line((x, int(h*.12), x, floor_y), fill="#e1cbb5", width=max(2,w//300))
-        draw.rectangle((0, floor_y-int(h*.012), w, floor_y+int(h*.012)), fill="#8f6c55")
-        for i in range(1, 7):
-            y = floor_y + int(h*.045*i)
-            draw.line((0,y,w,y), fill="#a77c5e", width=max(1,w//700))
-        # Window with frame, sill and soft outdoor shapes.
-        wx, wy, ww, wh = int(w*.07), int(h*.16), int(w*.27), int(h*.27)
-        draw.rounded_rectangle((wx-8,wy-8,wx+ww+8,wy+wh+8), radius=12,
-                               fill="#fff5e8", outline=INK, width=max(3,w//240))
-        draw.rectangle((wx,wy,wx+ww,wy+wh), fill="#a9d2df")
-        sr=int(min(ww,wh)*.13)
-        sx,sy=wx+int(ww*.72),wy+int(wh*.25)
-        draw.ellipse((sx-sr,sy-sr,sx+sr,sy+sr),fill="#f6d58a")
-        draw.polygon([(wx,wy+int(wh*.78)),(wx+int(ww*.35),wy+int(wh*.42)),
-                      (wx+int(ww*.62),wy+int(wh*.76)),(wx+ww,wy+int(wh*.48)),
-                      (wx+ww,wy+wh),(wx,wy+wh)],fill="#8cae91")
-        draw.line((wx+ww//2,wy,wx+ww//2,wy+wh),fill="#fff5e8",width=max(5,w//180))
-        draw.line((wx,wy+wh//2,wx+ww,wy+wh//2),fill="#fff5e8",width=max(5,w//180))
-        # Wall picture and plant.
-        px, py = int(w*.76), int(h*.18)
-        draw.rounded_rectangle((px,py,px+int(w*.15),py+int(h*.16)),radius=8,
-                               fill="#f5eee2",outline=INK,width=max(3,w//300))
-        draw.rectangle((px+int(w*.012),py+int(h*.012),px+int(w*.138),py+int(h*.145)),fill="#b7c9b0")
-        draw.ellipse((px+int(w*.04),py+int(h*.05),px+int(w*.11),py+int(h*.12)),fill="#e8c47d")
-        tx, ty = int(w*.88), floor_y-int(h*.08)
-        draw.polygon([(tx-int(w*.045),ty),(tx+int(w*.045),ty),(tx+int(w*.03),ty+int(h*.08)),
-                      (tx-int(w*.03),ty+int(h*.08))],fill="#b96f52",outline=INK)
-        for dx, dy in ((-1,0),(0,-1),(1,0)):
-            draw.ellipse((tx+dx*int(w*.025)-int(w*.025),ty+dy*int(h*.05)-int(h*.035),
-                          tx+dx*int(w*.025)+int(w*.025),ty+dy*int(h*.05)+int(h*.035)),
-                         fill="#64866b",outline="#42624d",width=max(2,w//450))
-        return "indoor"
-    if city:
-        _gradient(image, "#a9c8d8", "#e7e6dc")
-        draw = ImageDraw.Draw(image)
-        # Distant skyline with muted atmospheric contrast.
-        horizon = int(h*(.72 if ground_ratio is None else ground_ratio))
-        buildings = [
-            (.00,.29,.38,"#8da6b2"),(.18,.22,.54,"#9cafb8"),(.38,.25,.43,"#839ba8"),
-            (.61,.20,.60,"#91a7b0"),(.80,.23,.46,"#9aadb3")
-        ]
-        for index,(x,bw,bh,color) in enumerate(buildings):
-            left,right=int(w*x),int(w*(x+bw))
-            top=int(horizon*(1-bh))
-            draw.rectangle((left,top,right,horizon),fill=color)
-            # Facade edges and rooftop fixtures follow the building geometry,
-            # rather than independent screen coordinates.
-            draw.rectangle((left,top,min(right,left+int(w*.014)),horizon),
-                           fill=_shade(color,"#596e79",.22))
-            draw.line((left,top,right,top),fill=_shade(color,"#eef1e8",.35),
-                      width=max(1,w//300))
-            if index in (1,3):
-                xx=(left+right)//2
-                antenna_top=top-int(h*.055)
-                draw.line((xx,antenna_top,xx,top+max(2,w//200)),
-                          fill="#718992",width=max(1,w//300))
-                cross_y=antenna_top+int(h*.012)
-                draw.line((xx-int(w*.025),cross_y,xx+int(w*.025),cross_y),
-                          fill="#718992",width=max(1,w//350))
-            for yy in range(top+int(h*.035),horizon-int(h*.02),int(h*.065)):
-                for xx in range(left+int(w*.025),right-int(w*.02),int(w*.055)):
-                    draw.rectangle((xx,yy,xx+int(w*.025),yy+int(w*.03)),fill="#e8d9ad")
-        draw.rectangle((0,horizon,w,h),fill="#aaa9a1")
-        # A separate pavement and narrower perspective road leave room for pedestrians.
-        draw.polygon([(int(w*.45),horizon),(int(w*.62),horizon),(int(w*.82),h),(int(w*.29),h)],
-                     fill="#656d73")
-        for a,b in ((.45,.29),(.62,.82)):
-            draw.line((int(w*a),horizon,int(w*b),h),fill="#e1d6b9",width=max(2,w//180))
-        for t in (.12,.34,.65):
-            y=int(horizon+(h-horizon)*t)
-            draw.line((int(w*.535),y,int(w*.535),y+int(h*.035*(1+t))),
-                      fill="#e8dcb9",width=max(1,int(w*.006*t)))
-        rr=int(min(w,h)*.055)
-        sx,sy=int(w*.84),int(h*.075)
-        draw.ellipse((sx-rr,sy-rr,sx+rr,sy+rr),fill="#f4d18a")
-        return "city"
-    _gradient(image, "#a8cfdf", "#e8e5d7")
-    draw = ImageDraw.Draw(image)
-    w,h=image.size
-    # Sun glow, layered hills and foreground grass.
-    rr=int(min(w,h)*.065)
-    sx,sy=int(w*.85),int(h*.055)
-    draw.ellipse((sx-rr,sy-rr,sx+rr,sy+rr),fill="#f5d58b")
-    draw.ellipse((-int(w*.18),int(h*.43),int(w*.53),int(h*.91)),fill="#9db99b")
-    draw.ellipse((int(w*.39),int(h*.45),int(w*1.14),int(h*.91)),fill="#7fa58b")
-    ground=.70 if ground_ratio is None else ground_ratio
-    draw.rectangle((0,int(h*ground),w,h),fill="#8fae7f")
-    draw.polygon([(0,int(h*.83)),(int(w*.18),int(h*.75)),(int(w*.45),int(h*.83)),
-                  (int(w*.7),int(h*.74)),(w,int(h*.82)),(w,h),(0,h)],fill="#789b70")
-    # The path widens toward the camera, grounding subjects in the park.
-    if any(x in words for x in ("park","path","trail","garden")):
-        path_points=[(int(w*.47),int(h*.72)),(int(w*.55),int(h*.72)),
-                     (int(w*.62),int(h*.84)),(int(w*.88),h),
-                     (int(w*.18),h),(int(w*.37),int(h*.84))]
-        draw.polygon(path_points,fill="#b9ac8b")
-        draw.line(path_points[:4],fill="#9d987b",width=max(1,w//280),joint="curve")
-    # Distant tree silhouettes add depth without competing with the subject.
-    for x,y,r in ((.10,.60,.075),(.88,.58,.09),(.96,.65,.06)):
-        cx,cy=int(w*x),int(h*y); rr=int(w*r)
-        draw.rectangle((cx-int(rr*.12),cy,cx+int(rr*.12),int(h*.20)+cy),fill="#795f4c")
-        for ox,oy,scale in ((0,0,1),(-.5,.25,.75),(.5,.2,.8)):
-            rad=int(rr*scale)
-            draw.ellipse((cx+int(ox*rr)-rad,cy+int(oy*rr)-rad,
-                          cx+int(ox*rr)+rad,cy+int(oy*rr)+rad),fill="#648b6c")
-    return "outdoor"
+def _background(image, setting, visual_type, ground_ratio=None, visual_intent="", suggested_assets=()):
+    return draw_background(image,setting,visual_type,ground_ratio,visual_intent,suggested_assets)
 
 
 def _shade(color, target, amount):
@@ -572,6 +456,8 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
     body silhouettes. All other props remain in their own foreground band.
     """
     count=len(names)
+    if count==0:
+        return [],(width*.12,height*.67,width*.88,height*.96) if props else None
     held=(count==1 and camera=="close_up" and props==["phone"])
     furniture=bool(props) and not held
     interactive=(interaction and count==2 and camera=="medium" and
@@ -695,10 +581,10 @@ def _render_native(scene, output, width, height, time_seconds):
     image=Image.new("RGB",(width,height),"#fffaf0")
     setting=str(scene.get("setting",""))
     visual_type=str(scene.get("visual_type","illustration")).lower()
-    names=scene.get("characters") or ["Main character"]
+    names=scene.get("characters") or ([] if visual_type=="environment" else ["Main character"])
     if isinstance(names,str):
         names=[names]
-    names=[str(x) for x in names[:8]] or ["Main character"]
+    names=[str(x) for x in names[:8]]
     active,mood,gesture=_scene_performance(scene,names)
     camera=str(scene.get("camera","medium")).lower()
     composition=str(scene.get("composition","")).lower()
@@ -715,7 +601,8 @@ def _render_native(scene, output, width, height, time_seconds):
         ground_ratio=.54
     elif camera=="low_angle":
         ground_ratio=.81
-    _background(image,setting,visual_type,ground_ratio)
+    _background(image,setting,visual_type,ground_ratio,scene.get("visual_intent",""),
+                scene.get("suggested_assets") or ())
     draw=ImageDraw.Draw(image)
     for i in sorted(range(len(actors)),key=lambda i:(actors[i]["depth"],actors[i]["floor"])):
         name,actor=names[i],actors[i]

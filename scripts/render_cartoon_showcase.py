@@ -108,6 +108,25 @@ SCENES = {
         "action":"Taylor talks to the group and smiles.", "camera":"medium",
         "composition":"group centered", "sample_time":.22,
     },
+    "15_coastal_establishing": {
+        "visual_type":"environment","setting":"A sunny coastal beach.",
+        "visual_intent":"A calm sea and sandy shore.","characters":[],"camera":"wide",
+    },
+    "16_night_city": {
+        "visual_type":"environment","setting":"A city street at night.",
+        "characters":["Noah"],"action":"Noah walks along the street.","camera":"wide",
+        "composition":"character on the left","sample_time":.4,
+    },
+    "17_castle_establishing": {
+        "visual_type":"environment","setting":"A historic castle on a hill.",
+        "visual_intent":"An old stone castle with crenellated towers.","characters":[],
+        "camera":"wide","suggested_assets":["castle"],
+    },
+    "18_mountain_forest": {
+        "visual_type":"environment","setting":"A mountain forest at sunset.",
+        "characters":["Taylor"],"action":"Taylor points toward the mountains.",
+        "camera":"wide","composition":"character on the left",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

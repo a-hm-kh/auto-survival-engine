@@ -344,6 +344,35 @@ class CartoonRendererTests(unittest.TestCase):
         self.assertGreater(low[0]["floor"],high[0]["floor"])
         self.assertGreater(low[0]["scale"],high[0]["scale"])
 
+    def test_environment_preview_and_video_share_character_free_artwork(self):
+        from engine.production.scene_renderer import render_storyboard
+        scene={"scene_id":"coast","visual_type":"environment","setting":"A sunny beach.",
+               "visual_intent":"A quiet coast.","characters":[]}
+        with tempfile.TemporaryDirectory() as temp:
+            temp=Path(temp)
+            preview=render_storyboard({"scenes":[scene]},temp/"preview",width=360,height=640)[0]
+            video=render_scene_png(scene,temp/"video.png",width=360,height=640)
+            with_actor=render_scene_png({**scene,"characters":["Alex"]},temp/"actor.png",width=360,height=640)
+            with Image.open(preview) as a,Image.open(video) as b,Image.open(with_actor) as c:
+                self.assertIsNone(ImageChops.difference(a,b).getbbox())
+                self.assertIsNotNone(ImageChops.difference(a,c).getbbox())
+
+    def test_settings_and_time_of_day_have_distinct_artwork(self):
+        from engine.production.cartoon_renderer import _background
+        from engine.production.cartoon_sets import setting_kind,sky_palette
+        self.assertEqual(setting_kind("quiet office"),"indoor")
+        self.assertEqual(setting_kind("coastal beach"),"coast")
+        self.assertEqual(setting_kind("mountain forest"),"outdoor")
+        self.assertEqual(sky_palette("city at night")[2],"night")
+        settings=["office","workshop room","living room","city street",
+                  "city street at night","coastal beach","mountain forest"]
+        images=[]
+        for setting in settings:
+            im=Image.new("RGB",(360,640))
+            _background(im,setting,"environment")
+            images.append(im.tobytes())
+        self.assertEqual(len(set(images)),len(settings))
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

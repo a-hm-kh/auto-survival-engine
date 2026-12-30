@@ -29,7 +29,7 @@ def render_scene_png(scene: dict[str, Any], output: str | Path, *, width: int, h
     if width < 320 or height < 240:
         raise ValueError("Canvas is too small")
     kind = scene.get("visual_type", "illustration")
-    if kind in {"illustration", "stickman"} or (kind=="environment" and scene.get("characters")):
+    if kind in {"illustration", "stickman", "environment"}:
         return render_cartoon_scene(scene, output, width=width, height=height,
                                     time_seconds=time_seconds)
     title = str(scene.get("on_screen_text", ""))[:70]
@@ -67,46 +67,6 @@ def render_scene_png(scene: dict[str, Any], output: str | Path, *, width: int, h
                           (sx-mast*2,sy-int(horizon*.12))],fill="#fff5df",outline="#6e6557")
             draw.polygon([(sx+mast*2,sy-int(horizon*.29)),(sx+int(width*.07),sy-int(horizon*.1)),
                           (sx+mast*2,sy-int(horizon*.1))],fill="#fff5df",outline="#6e6557")
-    elif kind == "environment":
-        draw.rectangle((0, horizon, width, height), fill="#d8d1c3")
-        # Simple layered, isometric-looking city masses.
-        for x, w, h, color in [(0,.2,.34,"#aab8c7"),(.12,.18,.46,"#c0cad3"),
-                               (.69,.17,.42,"#b7c4ce"),(.82,.18,.31,"#9eafbf")]:
-            left=int(width*x); right=int(width*(x+w)); top=int(horizon*(1-h))
-            draw.polygon([(left,horizon),(left,top+int(width*.025)),(left+int(width*.05),top),
-                          (right,top),(right,horizon)],fill=color,outline="#627080")
-        tx=int(width*.5); base=horizon; top=int(height*.23)
-        if "eiffel_tower" in asset_tags or "eiffel" in subject:
-            # Recognisable open-lattice Eiffel-like silhouette, not a generic solid tower.
-            draw.polygon([(tx-int(width*.09),base),(tx-int(width*.035),int(height*.48)),
-                          (tx-int(width*.012),int(height*.31)),(tx,top),
-                          (tx+int(width*.012),int(height*.31)),(tx+int(width*.035),int(height*.48)),
-                          (tx+int(width*.09),base)],fill="#b98955",outline="#765a3c")
-            draw.line((tx-int(width*.09),base,tx+int(width*.09),base),fill="#765a3c",width=8)
-            draw.line((tx-int(width*.055),int(height*.55),tx+int(width*.055),int(height*.55)),fill="#765a3c",width=7)
-            draw.line((tx-int(width*.032),int(height*.4),tx+int(width*.032),int(height*.4)),fill="#765a3c",width=6)
-            draw.line((tx-int(width*.075),base,tx+int(width*.012),int(height*.31)),fill="#f0d2a8",width=5)
-            draw.line((tx+int(width*.075),base,tx-int(width*.012),int(height*.31)),fill="#f0d2a8",width=5)
-        elif "bridge" in subject:
-            draw.rectangle((int(width*.12),int(height*.46),int(width*.88),int(height*.5)),fill="#b98955")
-            draw.arc((int(width*.18),int(height*.43),int(width*.48),int(height*.82)),180,360,fill="#765a3c",width=16)
-            draw.arc((int(width*.52),int(height*.43),int(width*.82),int(height*.82)),180,360,fill="#765a3c",width=16)
-            for x in (.2,.35,.5,.65,.8):
-                px=int(width*x); draw.line((px,int(height*.46),px,int(height*.34)),fill="#765a3c",width=6)
-        elif "castle" in subject or "fort" in subject:
-            draw.rectangle((int(width*.27),int(height*.42),int(width*.73),base),fill="#b7a58d",outline="#6f6253",width=6)
-            for x in (.25,.4,.6,.75):
-                px=int(width*x); draw.rectangle((px-int(width*.035),int(height*.32),px+int(width*.035),base),fill="#c7b59d",outline="#6f6253",width=5)
-                draw.rectangle((px-int(width*.035),int(height*.29),px-int(width*.01),int(height*.32)),fill="#c7b59d")
-                draw.rectangle((px+int(width*.01),int(height*.29),px+int(width*.035),int(height*.32)),fill="#c7b59d")
-        else:
-            draw.polygon([(tx-int(width*.045),base),(tx-int(width*.025),int(height*.45)),
-                          (tx-int(width*.012),int(height*.32)),(tx,top),
-                          (tx+int(width*.012),int(height*.32)),(tx+int(width*.025),int(height*.45)),
-                          (tx+int(width*.045),base)],fill="#c69a62",outline="#765a3c")
-        draw.polygon([(0,horizon),(width,horizon),(width,height),(0,height)],fill="#ded8cb")
-        draw.line((tx,horizon,width*.12,height),fill="#c0b7a5",width=max(3,width//250))
-        draw.line((tx,horizon,width*.88,height),fill="#c0b7a5",width=max(3,width//250))
     elif kind == "diagram":
         draw.rectangle((0,horizon,width,height),fill="#e1e6e5")
         box=(int(width*.18),int(horizon*.23),int(width*.82),int(horizon*.82))
