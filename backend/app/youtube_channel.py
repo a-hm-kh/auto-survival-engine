@@ -89,15 +89,41 @@ def save_oauth_client(client_id: str, client_secret: str) -> None:
     keyring.set_password(SERVICE, "client_secret", client_secret)
 
 
-def oauth_status() -> dict[str, Any]:
+def oauth_status(refresh: bool = False) -> dict[str, Any]:
     token = _load_token(required=False)
+    connected = bool(token and token.get("refresh_token"))
+    status_message = ""
+    channel = token.get("channel", {}) if token else {}
+    if refresh and connected:
+        try:
+            # Do not trust the cached channel title: verify the live channel with
+            # channels.list(mine=true) whenever the user explicitly refreshes.
+            channel = channel_profile()
+            token["channel"] = channel
+            keyring.set_password(SERVICE, "oauth_token", json.dumps(token))
+        except RuntimeError as exc:
+            if "No YouTube channel was found" in str(exc):
+                for name in ("oauth_token", "auto_publish", "auto_upload_after_render",
+                             "posting_recommendations", "learning_timezone"):
+                    try:
+                        keyring.delete_password(SERVICE, name)
+                    except keyring.errors.PasswordDeleteError:
+                        pass
+                connected = False
+                channel = {}
+                status_message = "No YouTube channel was found for this Google account. The saved channel connection was cleared."
+            else:
+                status_message = "Could not verify the live YouTube channel: " + str(exc)
+        except httpx.HTTPError as exc:
+            status_message = "Could not verify the live YouTube channel because Google returned a network/API error: " + str(exc)
     return {
         "client_configured": bool(keyring.get_password(SERVICE, "client_id")
                                   and keyring.get_password(SERVICE, "client_secret")),
-        "connected": bool(token and token.get("refresh_token")),
+        "connected": connected,
         "auto_publish_enabled": keyring.get_password(SERVICE, "auto_publish") == "true",
         "auto_upload_after_render": keyring.get_password(SERVICE, "auto_upload_after_render") == "true",
-        "channel": token.get("channel", {}) if token else {},
+        "channel": channel,
+        "status_message": status_message,
     }
 
 
