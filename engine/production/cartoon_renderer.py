@@ -16,7 +16,7 @@ import tempfile
 from PIL import Image, ImageDraw, ImageFont
 
 from .cartoon_sets import draw_background, sky_palette
-from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments, hand_point
+from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments, hand_point, leg_pose
 from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
                               light_background, draw_cast_shadow, add_foreground_layer)
 
@@ -308,39 +308,40 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
               ((52,118),(60,101),(64,62),(57,37)),
               ((57,37),(50,6),(26,-5+nod),(0,4+nod))],hair)
     part="body"
-    # Legs start at the pelvis, not inside the head or shoulders.
-    pants = ident["pants"]
-    stepping=_walking_pose(phase) if gesture=="walk" else [(-1,-35,0),(1,35,0)]
-    # Paint the raised foot first; one sole always remains on the ground.
+    # Hips, knees and ankles are drawn in physical coordinates, with a shared
+    # pelvis and tapered joint contours. The shoe soles still end at y=390.
+    pants=ident["pants"]
+    stepping=_walking_pose(phase) if gesture=="walk" else [(-1,-32,0),(1,32,0)]
+    part="rig"
+    hip=profile["hip"]
+    waist=profile["waist"]*build
+    path([((-30*waist,hip-14),(-34*waist,hip-5),(-34*waist,hip+8),(-26*waist,hip+19)),
+          ((-26*waist,hip+19),(-12,hip+22),(12,hip+22),(26*waist,hip+19)),
+          ((26*waist,hip+19),(34*waist,hip+8),(34*waist,hip-5),(30*waist,hip-14)),
+          ((30*waist,hip-14),(12,hip-18),(-12,hip-18),(-30*waist,hip-14))],pants)
     for sign,end,lift in sorted(stepping,key=lambda item:-item[2]):
-        x=sign*25*build*profile["waist"]
+        root,knee,ankle=leg_pose(profile,build,sign,end,lift)
+        # Preserve the actual target ankle and foot contact. A rare reach
+        # clamp is absorbed by the trouser cuff rather than moving the sole.
+        target=(end*profile["stance"],anatomical_y(372-lift,profile["head_ratio"],hip))
+        thickness=profile["leg_width"]
+        leg_fill=_shade(pants,INK,.10) if lift>0 else pants
+        tube([root,knee,target],[16*thickness,11.5*thickness,8.8*thickness],leg_fill,stroke=1.3)
+        line([(root[0]-5,root[1]+16),(knee[0]-4,knee[1]-4),
+              (target[0]-4,target[1]-13)],_shade(pants,"#a9b5b4",.17),1.2)
+        line([(knee[0]-5,knee[1]+5),(knee[0]+4,knee[1]+7)],_shade(pants,INK,.19),1)
+        # Keep shoes slender relative to the shins, with a coherent sole.
+        part="body"
         end*=profile["stance"]
-        knee=(x+end)*.5+(sign*lift*.5)
-        leg_width=profile["leg_width"]
-        ankle=372-lift
-        leg_fill=_shade(pants,INK,.12) if lift>0 else pants
-        a=19*leg_width; b_leg=21*leg_width; k=16*leg_width; foot=13*leg_width
-        path([((x-a,252),(x-b_leg,285),(knee-k,320-lift*.5),(end-foot,ankle)),
-              ((end-foot,ankle),(end-7,ankle+5),(end+6,ankle+5),(end+foot,ankle)),
-              ((end+foot,ankle),(knee+k,326-lift*.5),(x+b_leg,284),(x+a,252)),
-              ((x+a,252),(x+5,250),(x-4,250),(x-a,252))],leg_fill)
-        poly([(x+6*leg_width,264),(x+17*leg_width,263),(end+11*leg_width,ankle-3),(end+3,ankle)],
-             _shade(leg_fill,INK,.30),None)
-        line([(x-10,278),(knee-5,315-lift*.5),(end-7,ankle-19)],
-             _shade(leg_fill,"#a9b5b4",.25),1.8)
-        line([(end-8,ankle-15),(end+6,ankle-17)],_shade(leg_fill,INK,.22),1.6)
-        line([(knee-9,316-lift*.5),(knee+2,320-lift*.5),(knee+7,318-lift*.5)],
-             _shade(leg_fill,INK,.17),1.3)
-        path([((end-14,366-lift),(end-21,368-lift),(end-23,373-lift),(end-24,379-lift)),
-              ((end-24,379-lift),(end-25,388-lift),(end-19,390-lift),(end-10,390-lift)),
-              ((end-10,390-lift),(end+6,390-lift),(end+20,390-lift),(end+23,386-lift)),
-              ((end+23,386-lift),(end+25,377-lift),(end+14,373-lift),(end+9,367-lift)),
-              ((end+9,367-lift),(end+1,364-lift),(end-8,364-lift),(end-14,366-lift))],"#303944")
-        line([(end-21,384-lift),(end-9,386-lift),(end+19,385-lift)],"#a0a9a9",2.4)
-        line([(end-8,372-lift),(end+5,372-lift)],"#788a94",1.8)
+        path([((end-9,366-lift),(end-14,369-lift),(end-19,375-lift),(end-19,381-lift)),
+              ((end-19,381-lift),(end-19,388-lift),(end-13,390-lift),(end-5,390-lift)),
+              ((end-5,390-lift),(end+7,390-lift),(end+18,390-lift),(end+19,385-lift)),
+              ((end+19,385-lift),(end+20,378-lift),(end+10,373-lift),(end+7,367-lift)),
+              ((end+7,367-lift),(end,365-lift),(end-5,365-lift),(end-9,366-lift))],"#303944")
+        line([(end-16,385-lift),(end-6,387-lift),(end+16,385-lift)],"#a0a9a9",1.8)
         for d in (-4,1,6):
-            line([(end+d-3,375-lift),(end+d+2,377-lift)],"#a4afb2",1.2)
-        line([(end-18,381-lift),(end-11,379-lift)],"#697780",1.2)
+            line([(end+d-3,373-lift),(end+d+1,375-lift)],"#85949b",1.1)
+        part="rig"
 
     # The shoulder socket is shared with the torso and limb lengths are solved
     # in the same physical coordinates, after the anatomical y remapping.

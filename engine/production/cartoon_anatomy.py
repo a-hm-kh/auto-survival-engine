@@ -151,3 +151,15 @@ def hand_point(elbow,wrist,sign,across,along):
     u,n=wrist_frame(elbow,wrist,sign)
     return (wrist[0]+n[0]*across+u[0]*along,
             wrist[1]+n[1]*across+u[1]*along)
+
+
+def leg_pose(profile,build,sign,end,lift,hip_shift=0):
+    hip=(sign*21*build*profile["waist"]+hip_shift,profile["hip"]-3)
+    ankle=(end*profile["stance"],rig_y(372-lift,profile))
+    # Adjust the authored lengths to the actual hip-to-ankle distance in
+    # the standing rig; the same length is used throughout the gait.
+    standing=rig_y(372,profile)-(profile["hip"]-3)
+    upper=standing*.54+2; lower=standing*.49+2
+    root,knee,ankle=two_bone(hip,ankle,upper,lower,
+                            (sign*34+hip_shift,profile["hip"]+standing*.51))
+    return root,knee,ankle

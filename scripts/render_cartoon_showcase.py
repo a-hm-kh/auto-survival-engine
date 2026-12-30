@@ -347,6 +347,10 @@ SCENES = {
         "setting":"A bright studio room.","characters":["Noah","Sam","Taylor"],
         "camera":"medium","action":"Noah stands with Sam and Taylor.",
     },
+    "69_A7_walk_legs": {
+        "setting":"A quiet studio room.","characters":["Mira"],"camera":"medium",
+        "action":"Mira walks slowly.","sample_time":.16,
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

@@ -829,6 +829,20 @@ class CartoonRendererTests(unittest.TestCase):
             self.assertGreaterEqual(box[0],a["bounds"][0]-2)
             self.assertLessEqual(box[2],a["bounds"][2]+2)
 
+    def test_a7_leg_rig_and_planted_sole_agree(self):
+        import math
+        from engine.production.cartoon_anatomy import body_profile,leg_pose,rig_y,gait
+        for n in ("Ava","Alex","Mira","Sam","Jordan"):
+            p=body_profile(n)
+            for i in range(40):
+                steps=gait(i/40)
+                self.assertEqual(max(rig_y(390-lift,p) for _,_,lift in steps),390)
+                for sign,end,lift in steps:
+                    root,knee,ankle=leg_pose(p,1,sign,end,lift)
+                    self.assertLess(abs(ankle[1]-rig_y(372-lift,p)),5)
+                    self.assertLess(abs(ankle[0]-end*p["stance"]),5)
+                    self.assertGreater(knee[1],root[1])
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
