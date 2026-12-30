@@ -769,6 +769,21 @@ class CartoonRendererTests(unittest.TestCase):
                         self.assertAlmostEqual(math.dist(a,e),62)
                         self.assertAlmostEqual(math.dist(e,w),56)
 
+    def test_a3_elbow_has_no_miter_spikes_at_multiple_bends(self):
+        import math
+        from engine.production.cartoon_anatomy import tapered_segments,joint_angle,two_bone
+        for angle in (35,60,90,120,165):
+            a=(0.,0.); e=(62.,0.)
+            w=(e[0]-56*math.cos(math.radians(angle)),56*math.sin(math.radians(angle)))
+            self.assertAlmostEqual(joint_angle(a,e,w),angle)
+            pieces=tapered_segments([a,e,w],[10,8,6])
+            self.assertEqual(len(pieces),2)
+            for p in (pieces[0][1],pieces[0][2],pieces[1][0],pieces[1][3]):
+                self.assertAlmostEqual(math.dist(p,e),8)
+        for goal in ((20,20),(80,35),(200,0)):
+            a,e,w=two_bone((0,0),goal,62,56,(30,70))
+            self.assertGreaterEqual(joint_angle(a,e,w),34.999)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

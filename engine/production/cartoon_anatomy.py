@@ -121,3 +121,21 @@ def arm_pose(profile,build,gesture,phase=0,held=False,point_down=False,breath=0)
         hints=[(-73,shoulder_y+55),(90,shoulder_y+14)]
     return [two_bone((sign*joint,shoulder_y),target,upper,lower,hint)
             for sign,target,hint in zip((-1,1),targets,hints)]
+
+
+def tapered_segments(points,radii):
+    """Tapered segment quadrilaterals and circular joins with no miter spikes."""
+    polygons=[]
+    for a,b,ra,rb in zip(points,points[1:],radii,radii[1:]):
+        ux,uy=_unit(a,b); nx,ny=-uy,ux
+        polygons.append(((a[0]+nx*ra,a[1]+ny*ra),
+                         (b[0]+nx*rb,b[1]+ny*rb),
+                         (b[0]-nx*rb,b[1]-ny*rb),
+                         (a[0]-nx*ra,a[1]-ny*ra)))
+    return polygons
+
+
+def joint_angle(a,e,w):
+    import math
+    u=_unit(e,a); v=_unit(e,w)
+    return math.degrees(math.acos(max(-1,min(1,u[0]*v[0]+u[1]*v[1]))))

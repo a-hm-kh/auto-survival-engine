@@ -331,6 +331,10 @@ SCENES = {
         "setting":"A bright studio room.","characters":["Jordan"],"camera":"medium_close_up",
         "action":"Jordan waves hello.","sample_time":.15,
     },
+    "65_A3_bent_elbows": {
+        "setting":"A bright studio room.","characters":["Mira"],"camera":"medium_close_up",
+        "action":"Mira talks about a plan.","sample_time":.24,
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

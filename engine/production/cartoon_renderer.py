@@ -16,7 +16,7 @@ import tempfile
 from PIL import Image, ImageDraw, ImageFont
 
 from .cartoon_sets import draw_background, sky_palette
-from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose
+from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments
 from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
                               light_background, draw_cast_shadow, add_foreground_layer)
 
@@ -217,21 +217,28 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
             _line(draw,pts+[pts[0]],outline,sw)
     def path(segments,color,outline=INK,width=sw):
         _path(draw,[tuple(p(*v) for v in seg) for seg in segments],color,outline,width)
+    def tube(points,radii,color,outline=INK,stroke=1.4):
+        # Draw the union of all outer pieces first, then all interior pieces.
+        # Round shared joints avoid the self-intersecting elbow polygon and
+        # interior seam that appeared when the old arm bent sharply.
+        def layer(rs,fill):
+            for corners in tapered_segments(points,rs):
+                poly(corners,fill,None)
+            for (x,y),r in zip(points,rs):
+                ellipse(x-r,y-r,x+r,y+r,fill)
+        if outline:
+            layer([r+stroke for r in radii],outline)
+        layer(radii,color)
     def limb(points,color,width):
-        # Taper the wrist and round the elbow instead of drawing a constant rod.
-        radii=[width*.59,width*.48,width*.36]
-        sides=[]
-        for i,(x,y) in enumerate(points):
-            a=points[max(0,i-1)]; z=points[min(len(points)-1,i+1)]
-            dx,dy=z[0]-a[0],z[1]-a[1]
-            norm=max(1,math.hypot(dx,dy)); r=radii[min(i,2)]
-            sides.append(((x-dy*r/norm,y+dx*r/norm),(x+dy*r/norm,y-dx*r/norm)))
-        poly([q[0] for q in sides]+[q[1] for q in reversed(sides)],color)
-        for i,(x,y) in enumerate(points):
-            r=radii[min(i,2)]
-            ellipse(x-r+1,y-r+1,x+r-1,y+r-1,color)
-        a,e,z=points
-        line([(a[0]+3,a[1]+4),(e[0]+3,e[1]),(z[0]+2,z[1]-2)],_shade(color,highlight,.16),1.4)
+        radii=[width*.55,width*.43,width*.30]
+        tube(points,radii,color)
+        # One restrained curved highlight on each segment, never across joint.
+        for a,b,r in zip(points,points[1:],radii):
+            ux,uy=(b[0]-a[0],b[1]-a[1]); length=max(1,math.hypot(ux,uy))
+            nx,ny=uy/length,-ux/length
+            line([(a[0]+ux*.19+nx*r*.47,a[1]+uy*.19+ny*r*.47),
+                  (a[0]+ux*.72+nx*r*.40,a[1]+uy*.72+ny*r*.40)],
+                 _shade(color,highlight,.15),1.1)
     def hand(x,y,shape="relaxed"):
         # The palm has a thumb notch and separate knuckle curve.
         path([((x-8,y-8),(x-13,y-3),(x-12,y+8),(x-6,y+11)),
