@@ -144,21 +144,44 @@ def _background(image, setting, visual_type):
                 for xx in range(left+int(w*.025),right-int(w*.02),int(w*.055)):
                     draw.rectangle((xx,yy,xx+int(w*.025),yy+int(w*.03)),fill="#e8d9ad")
         draw.rectangle((0,horizon,w,h),fill="#aaa9a1")
-        draw.polygon([(int(w*.39),horizon),(int(w*.61),horizon),(int(w*.95),h),(int(w*.05),h)],
+        # A separate pavement and narrower perspective road leave room for pedestrians.
+        draw.polygon([(int(w*.45),horizon),(int(w*.62),horizon),(int(w*.82),h),(int(w*.29),h)],
                      fill="#656d73")
-        draw.line((int(w*.5),horizon,int(w*.5),h),fill="#f4e5b6",width=max(3,w//200))
-        draw.ellipse((int(w*.78),int(h*.09),int(w*.88),int(h*.19)),fill="#f4d18a")
+        for a,b in ((.45,.29),(.62,.82)):
+            draw.line((int(w*a),horizon,int(w*b),h),fill="#e1d6b9",width=max(2,w//180))
+        for t in (.12,.34,.65):
+            y=int(horizon+(h-horizon)*t)
+            draw.line((int(w*.535),y,int(w*.535),y+int(h*.035*(1+t))),
+                      fill="#e8dcb9",width=max(1,int(w*.006*t)))
+        # Restrained roof details break the repeated rectangular skyline.
+        for x,y in ((.27,.39),(.70,.34)):
+            xx,yy=int(w*x),int(h*y)
+            draw.line((xx,yy,xx,yy-int(h*.05)),fill="#718992",width=max(1,w//300))
+            draw.line((xx-int(w*.025),yy-int(h*.04),xx+int(w*.025),yy-int(h*.04)),
+                      fill="#718992",width=max(1,w//350))
+        rr=int(min(w,h)*.055)
+        sx,sy=int(w*.84),int(h*.075)
+        draw.ellipse((sx-rr,sy-rr,sx+rr,sy+rr),fill="#f4d18a")
         return "city"
     _gradient(image, "#a8cfdf", "#e8e5d7")
     draw = ImageDraw.Draw(image)
     w,h=image.size
     # Sun glow, layered hills and foreground grass.
-    draw.ellipse((int(w*.75),int(h*.10),int(w*.89),int(h*.24)),fill="#f5d58b")
+    rr=int(min(w,h)*.065)
+    sx,sy=int(w*.85),int(h*.055)
+    draw.ellipse((sx-rr,sy-rr,sx+rr,sy+rr),fill="#f5d58b")
     draw.ellipse((-int(w*.18),int(h*.43),int(w*.53),int(h*.91)),fill="#9db99b")
     draw.ellipse((int(w*.39),int(h*.45),int(w*1.14),int(h*.91)),fill="#7fa58b")
     draw.rectangle((0,int(h*.70),w,h),fill="#8fae7f")
     draw.polygon([(0,int(h*.83)),(int(w*.18),int(h*.75)),(int(w*.45),int(h*.83)),
                   (int(w*.7),int(h*.74)),(w,int(h*.82)),(w,h),(0,h)],fill="#789b70")
+    # The path widens toward the camera, grounding subjects in the park.
+    if any(x in words for x in ("park","path","trail","garden")):
+        path_points=[(int(w*.47),int(h*.72)),(int(w*.55),int(h*.72)),
+                     (int(w*.62),int(h*.84)),(int(w*.88),h),
+                     (int(w*.18),h),(int(w*.37),int(h*.84))]
+        draw.polygon(path_points,fill="#b9ac8b")
+        draw.line(path_points[:4],fill="#9d987b",width=max(1,w//280),joint="curve")
     # Distant tree silhouettes add depth without competing with the subject.
     for x,y,r in ((.10,.60,.075),(.88,.58,.09),(.96,.65,.06)):
         cx,cy=int(w*x),int(h*y); rr=int(w*r)
@@ -177,7 +200,7 @@ def _shade(color, target, amount):
 
 
 def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, index,
-                    facing=1, held_phone=False):
+                    facing=1, held_phone=False, point_down=False):
     """Draw a connected 390-unit silhouette, with a separate head and torso."""
     ident = _identity(name)
     skin, hair, shirt = ident["skin"], ident["hair"], ident["shirt"]
@@ -243,7 +266,8 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         swing=math.sin(phase*math.tau*1.15)*12
         right=[(43*build,shoulder+11),(79,139),(94+swing,79)]
     elif gesture=="point":
-        right=[(43*build,shoulder+11),(82,156),(121,141)]
+        right=([(43*build,shoulder+11),(79,195),(113,215)] if point_down else
+               [(43*build,shoulder+11),(82,156),(121,141)])
     elif gesture=="talk":
         left=[(-43*build,shoulder+11),(-77,193),(-91,174)]
         right=[(43*build,shoulder+11),(77,190),(93,170)]
@@ -256,8 +280,9 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
             line([(x-7+j*5,y-7),(x-9+j*6,y-19)],skin,5)
     elif gesture=="point" and not held_phone:
         x,y=right[-1]
-        line([(x+5,y-3),(x+22,y-5)],INK,7)
-        line([(x+5,y-3),(x+22,y-5)],skin,4)
+        tip=y+12 if point_down else y-5
+        line([(x+5,y-3),(x+22,tip)],INK,7)
+        line([(x+5,y-3),(x+22,tip)],skin,4)
 
     # Neck overlaps the shoulder seam and sits behind the jaw.
     draw.rounded_rectangle(box(-17,108+nod,17,150),radius=max(1,round(8*s)),
@@ -373,25 +398,37 @@ def _prop_kinds(props):
         term in words or term+"s" in words for term in terms)]
 
 
-def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=False):
-    """Return pose envelopes and an independent foreground region in pixels.
+def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=False,
+                  interaction=False):
+    """Fit pose envelopes; allow a side table between actors when requested.
 
-    The first character acts; others listen. Bounds include motion extrema and
-    hands. Only an explicit single-subject close shot may crop below the waist.
+    The interaction surface is contained in the gap between the protected
+    body silhouettes. All other props remain in their own foreground band.
     """
     count=len(names)
     held=(count==1 and camera=="close_up" and props==["phone"])
     furniture=bool(props) and not held
+    interactive=(interaction and count==2 and camera=="medium" and
+                 gesture=="point" and "table" in props and len(props)<=3)
     top=height*(.24 if bubble else .095)
-    bottom=height*(.73 if furniture else .88)
+    bottom=height*(.82 if interactive else .73 if furniture else
+                   .83 if camera=="wide" else .88)
     margin=width*.06
     gap=width*.025
-    # Width budgets are symmetric and include all animated gestures.
-    half={"point":150,"wave":125,"talk":110,"rest":86}
+    # The active hand extends to one side only. Reserve its complete swept
+    # silhouette without wasting the same amount of space on the other side.
+    extents={"point":(-86,150),"wave":(-86,125),"talk":(-110,110),"rest":(-86,86)}
     poses=[gesture]+["rest"]*(count-1)
     if held:
         poses=["rest"]
-    spans=[2*(120 if held else half[p]) for p in poses]
+    align=.18 if "left" in composition and "right" not in composition else (
+        .82 if "right" in composition and "left" not in composition else .5)
+    facings=[-1 if (i>0 or (count==1 and align>.5)) else 1 for i in range(count)]
+    ranges=[]
+    for pose,facing in zip(poses,facings):
+        lo,hi=(-86,115) if held else extents[pose]
+        ranges.append((lo,hi) if facing==1 else (-hi,-lo))
+    spans=[hi-lo for lo,hi in ranges]
     close=(camera=="close_up" and count==1 and not furniture)
     target_height=(bottom-top)*(.73 if camera=="wide" else 1)
     if close:
@@ -399,34 +436,39 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
     scale=min((width-2*margin-gap*(count-1))/sum(spans),target_height/405)
     group=sum(spans)*scale+gap*(count-1)
     spare=width-2*margin-group
-    align=.18 if "left" in composition and "right" not in composition else (
-        .82 if "right" in composition and "left" not in composition else .5)
     start=margin+max(0,spare)*align
-    floor=(top+400*scale if close else bottom)
+    floor=(top+403*scale if close else bottom)
     if close:
         floor=max(floor,height*1.08)
-        # Keep the head in frame even when the width is the limiting axis.
         floor=min(floor,height*.40+390*scale)
     result=[]
-    for i,span in enumerate(spans):
-        cx=start+span*scale/2
-        facing=(-1 if (i>0 or (count==1 and align>.5)) else 1)
+    for i,((lo,hi),span) in enumerate(zip(ranges,spans)):
+        cx=start-lo*scale
         result.append({"cx":cx,"floor":floor,"scale":scale,"gesture":poses[i],
-                       "facing":facing,"held_phone":held,
-                       "bounds":(start,floor-400*scale,start+span*scale,floor+9*scale)})
+                       "facing":facings[i],"held_phone":held,
+                       "point_down":interactive and i==0,
+                       "bounds":(start,floor-403*scale,start+span*scale,floor+9*scale)})
         start+=span*scale+gap
-    prop_bounds=(width*.13,height*.79,width*.87,height*.96) if furniture else None
+    prop_bounds=(width*.10,height*.76,width*.90,height*.97) if furniture else None
+    if interactive:
+        # Keep the desk and everything on it outside the protected body areas.
+        # The active hand points down toward the book/box but remains above it.
+        left=result[0]["cx"]+67*scale
+        right=result[1]["cx"]-67*scale
+        inset=max(1,width*.004)
+        prop_bounds=(left+inset,floor-180*scale,right-inset,floor+8*scale)
     return result,prop_bounds
 
 
-def _scene_props(draw,kinds,bounds):
+def _scene_props(draw,kinds,bounds,interactive=False):
     """Place explicit objects on a common, grounded support surface."""
     if not bounds:
         return
     l,t,r,b=bounds
     w,h=r-l,b-t
     sw=max(1,round(min(w,h)*.016))
-    surface=t+h*.64
+    surface=t+h*(.48 if interactive else .57)
+    detail_h=h*(.72 if interactive else 1)
     draw.ellipse((l,b-h*.12,r,b),fill="#777269")
     for x in (l+w*.12,r-w*.12):
         draw.rounded_rectangle((x-w*.025,surface,x+w*.025,b-h*.04),
@@ -439,33 +481,33 @@ def _scene_props(draw,kinds,bounds):
     cell=w*.88/max(1,len(items))
     for i,kind in enumerate(items):
         cx=l+w*.06+cell*(i+.5)
-        ow=min(cell*.79,h*.76)
-        y=surface-h*.045
+        ow=min(cell*.79,detail_h*.76)
+        y=surface-detail_h*.045
         if kind=="book":
-            draw.polygon([(cx-ow/2,y-h*.20),(cx,y-h*.14),(cx+ow/2,y-h*.20),
-                          (cx+ow/2,y),(cx,y+h*.025),(cx-ow/2,y)],
+            draw.polygon([(cx-ow/2,y-detail_h*.20),(cx,y-detail_h*.14),(cx+ow/2,y-detail_h*.20),
+                          (cx+ow/2,y),(cx,y+detail_h*.025),(cx-ow/2,y)],
                          fill="#f3e5bd",outline=INK)
-            _line(draw,[(cx,y-h*.14),(cx,y+h*.025)],"#ad8658",sw)
+            _line(draw,[(cx,y-detail_h*.14),(cx,y+detail_h*.025)],"#ad8658",sw)
             for k in range(3):
-                yy=y-h*(.13-k*.043)
-                _line(draw,[(cx+ow*.10,yy),(cx+ow*.38,yy-h*.025)],"#ad8658",sw)
+                yy=y-detail_h*(.13-k*.043)
+                _line(draw,[(cx+ow*.10,yy),(cx+ow*.38,yy-detail_h*.025)],"#ad8658",sw)
         elif kind=="phone":
-            ow=min(ow,h*.26)
-            draw.rounded_rectangle((cx-ow/2,y-h*.48,cx+ow/2,y),radius=sw*3,
+            ow=min(ow,detail_h*.26)
+            draw.rounded_rectangle((cx-ow/2,y-detail_h*.48,cx+ow/2,y),radius=sw*3,
                                    fill="#344653",outline=INK,width=sw)
-            draw.rounded_rectangle((cx-ow*.38,y-h*.43,cx+ow*.38,y-h*.07),
+            draw.rounded_rectangle((cx-ow*.38,y-detail_h*.43,cx+ow*.38,y-detail_h*.07),
                                    radius=sw,fill="#a9d2df")
         elif kind=="laptop":
-            draw.rounded_rectangle((cx-ow/2,y-h*.47,cx+ow/2,y-h*.07),
+            draw.rounded_rectangle((cx-ow/2,y-detail_h*.47,cx+ow/2,y-detail_h*.07),
                                    radius=sw*2,fill="#344653",outline=INK,width=sw)
-            draw.rectangle((cx-ow*.42,y-h*.42,cx+ow*.42,y-h*.13),fill="#a9d2df")
-            draw.polygon([(cx-ow/2,y-h*.07),(cx+ow/2,y-h*.07),
+            draw.rectangle((cx-ow*.42,y-detail_h*.42,cx+ow*.42,y-detail_h*.13),fill="#a9d2df")
+            draw.polygon([(cx-ow/2,y-detail_h*.07),(cx+ow/2,y-detail_h*.07),
                           (cx+ow*.56,y),(cx-ow*.56,y)],fill="#657987",outline=INK)
         elif kind=="box":
-            draw.rectangle((cx-ow/2,y-h*.34,cx+ow/2,y),fill="#c18d59",outline=INK,width=sw)
-            draw.polygon([(cx-ow/2,y-h*.34),(cx-ow*.34,y-h*.43),
-                          (cx+ow*.5,y-h*.43),(cx+ow/2,y-h*.34)],fill="#e1b580",outline=INK)
-            draw.rectangle((cx-ow*.08,y-h*.34,cx+ow*.08,y),fill="#f3d9a8")
+            draw.rectangle((cx-ow/2,y-detail_h*.34,cx+ow/2,y),fill="#c18d59",outline=INK,width=sw)
+            draw.polygon([(cx-ow/2,y-detail_h*.34),(cx-ow*.34,y-detail_h*.43),
+                          (cx+ow*.5,y-detail_h*.43),(cx+ow/2,y-detail_h*.34)],fill="#e1b580",outline=INK)
+            draw.rectangle((cx-ow*.08,y-detail_h*.34,cx+ow*.08,y),fill="#f3d9a8")
 
 
 def _render_native(scene, output, width, height, time_seconds):
@@ -490,13 +532,14 @@ def _render_native(scene, output, width, height, time_seconds):
     composition=str(scene.get("composition","")).lower()
     bubble=str(scene.get("on_screen_text","")).strip()[:70]
     props=_prop_kinds(scene.get("props"))
-    actors,prop_bounds=_scene_layout(width,height,names,camera,composition,gesture,props,bool(bubble))
+    actors,prop_bounds=_scene_layout(width,height,names,camera,composition,gesture,props,bool(bubble),
+                                     interaction=(gesture=="point" and "table" in props))
     for i,(name,actor) in enumerate(zip(names,actors)):
         _draw_character(draw,actor["cx"],actor["floor"],actor["scale"],name,
                         mood if i==0 else "neutral",actor["gesture"],
                         max(0.0,float(time_seconds)),str(scene.get("motion","")) if i==0 else "",i,
-                        actor["facing"],actor["held_phone"])
-    _scene_props(draw,props,prop_bounds)
+                        actor["facing"],actor["held_phone"],actor["point_down"])
+    _scene_props(draw,props,prop_bounds,interactive=actors[0]["point_down"])
     if bubble:
         bx,by=int(width*.10),int(height*.035)
         bw,bh=int(width*.80),int(height*.095)

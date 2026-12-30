@@ -228,8 +228,23 @@ class CartoonRendererTests(unittest.TestCase):
                 diff=ImageChops.difference(first,second).getbbox()
                 self.assertIsNotNone(diff)
                 _,bounds=_scene_layout(360,640,scene["characters"],"medium","",
-                                       "point",["table","box"])
+                                       "point",["table","box"],interaction=True)
                 self.assertGreaterEqual(diff[1],int(bounds[1])-3)
+
+    def test_interactive_table_is_between_protected_body_areas(self):
+        from engine.production.cartoon_renderer import _scene_layout
+        for width,height in ((540,960),(960,540),(320,240)):
+            actors,bounds=_scene_layout(width,height,["Mira","Noah"],"medium","center",
+                                       "point",["table","book"],True,interaction=True)
+            left,right=actors
+            s=left["scale"]
+            self.assertTrue(left["point_down"])
+            self.assertFalse(right["point_down"])
+            self.assertGreater(bounds[0],left["cx"]+67*s)
+            self.assertLess(bounds[2],right["cx"]-67*s)
+            self.assertGreater(bounds[2],bounds[0])
+            self.assertGreater(bounds[1],left["floor"]-200*s)
+            self.assertLessEqual(bounds[3],height)
 
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
