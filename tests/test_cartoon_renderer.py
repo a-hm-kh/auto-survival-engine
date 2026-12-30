@@ -527,6 +527,17 @@ class CartoonRendererTests(unittest.TestCase):
             frames.append(im.tobytes())
         self.assertEqual(len(set(frames)),len(scenes))
 
+    def test_room_types_and_night_render_distinct_materials(self):
+        from engine.production.cartoon_sets import draw_background
+        names=("living room","office","workshop room","kitchen","bedroom","classroom","living room at night")
+        for width,height in ((360,640),(640,360)):
+            frames=[]
+            for name in names:
+                im=Image.new("RGB",(width,height))
+                self.assertEqual(draw_background(im,name,"illustration"),"indoor")
+                frames.append(im.tobytes())
+            self.assertEqual(len(set(frames)),len(names))
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

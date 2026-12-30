@@ -71,23 +71,48 @@ def room(image,floor,words,mode):
     cool=any(x in words for x in ("office","classroom","library"))
     gradient(image,"#d1d9d3" if cool else "#ddc7ae","#f2e8d8")
     draw=ImageDraw.Draw(image)
+    wall="#d1d9d3" if cool else "#ddc7ae"
+    if mode=="night":
+        wall=mix(wall,"#60718a",.40)
+        gradient(image,wall,mix(wall,"#e3d8c4",.24))
+        draw=ImageDraw.Draw(image)
+    # Perspective side wall and ceiling; the seams meet at a common corner.
+    corner=w*.91
+    ceiling=floor*.10
+    draw.polygon([(0,0),(w,0),(corner,ceiling),(0,ceiling)],fill=mix(wall,"#f9f3e8",.30))
+    draw.polygon([(corner,ceiling),(w,0),(w,floor+(h-floor)*.20),(corner,floor)],
+                 fill=mix(wall,"#8b8e8b",.24))
+    draw.line((corner,ceiling,corner,floor),fill=mix(wall,"#9b8d7e",.24),
+              width=max(1,round(u*.003)))
     def rect(x0,y0,x1,y1,fill,outline=None):
         draw.rectangle((w*x0,floor*y0,w*x1,floor*y1),fill=fill,outline=outline,width=sw)
     def rr(x0,y0,x1,y1,fill,outline=None,r=.012):
         draw.rounded_rectangle((w*x0,floor*y0,w*x1,floor*y1),
                                radius=max(1,round(u*r)),fill=fill,outline=outline,width=sw)
     # Wall skirting, converging floor seams and broad window light.
-    draw.rectangle((0,floor,w,h),fill="#b48b6e")
-    for x in (-.6,-.15,.22,.52,.83,1.20,1.65):
-        draw.line((w*.50,floor,w*x,h),fill="#a27e65",width=sw)
-    for t in (.15,.38,.70):
+    floor_color="#ba9577" if not cool else "#b1a997"
+    if mode=="night": floor_color=mix(floor_color,"#65748a",.35)
+    draw.rectangle((0,floor,w,h),fill=floor_color)
+    # Board-width expansion toward camera; alternate subtle material tones.
+    seams=(-.7,-.20,.18,.53,.88,1.22,1.70)
+    for k,(a,b) in enumerate(zip(seams,seams[1:])):
+        xa=w*(.50+(a-.50)*.18); xb=w*(.50+(b-.50)*.18)
+        draw.polygon([(xa,floor),(xb,floor),(w*b,h),(w*a,h)],
+                     fill=mix(floor_color,"#e2c8a7" if k%2 else "#8e7767",.10))
+        draw.line((xa,floor,w*a,h),fill=mix(floor_color,"#887262",.30),width=sw)
+    for t in (.10,.23,.41,.66,.94):
         yy=floor+(h-floor)*t
-        draw.line((0,yy,w,yy),fill="#a27e65",width=sw)
-    draw.polygon([(w*.08,floor),(w*.30,floor),(w*.62,h),(w*.20,h)],
-                 fill="#c59d7b")
+        draw.line((0,yy,w,yy),fill=mix(floor_color,"#8b7464",.25),width=sw)
+    if mode=="day":
+        lit=ImageDraw.Draw(image,"RGBA")
+        lit.polygon([(w*.08,floor),(w*.30,floor),(w*.68,h),(w*.25,h)],
+                    fill=(255,227,177,37))
+        lit.line((w*.19,floor,w*.47,h),fill=(116,97,79,30),width=sw*2)
+    draw=ImageDraw.Draw(image)
     rect(0,.12,1,.145,"#c6af96" if not cool else "#b1beb4")
     rect(0,.982,1,1.015,"#8d7866")
     # Framed, recessed window with layered landscape and sill.
+    rr(.046,.22,.394,.68,mix(wall,"#776e62",.22),None,.012)
     rr(.055,.23,.385,.66,"#f2eee3","#9e9a89",.008)
     rect(.073,.25,.367,.635,"#a9cad3" if mode=="day" else "#657a94")
     draw.polygon([(w*.073,floor*.52),(w*.14,floor*.40),(w*.225,floor*.54),
@@ -96,6 +121,15 @@ def room(image,floor,words,mode):
     rect(.214,.25,.225,.635,"#f2eee3")
     rect(.073,.432,.367,.445,"#f2eee3")
     rect(.047,.646,.393,.668,"#d0c6b5")
+    draw.polygon([(w*.047,floor*.668),(w*.393,floor*.668),(w*.38,floor*.687),(w*.060,floor*.687)],
+                 fill="#a99c89")
+    # Glass reflection bands are clipped by the pane's proportions.
+    glass=ImageDraw.Draw(image,"RGBA")
+    glass.polygon([(w*.085,floor*.27),(w*.115,floor*.27),(w*.19,floor*.40),(w*.16,floor*.40)],
+                  fill=(255,255,255,67))
+    glass.polygon([(w*.237,floor*.465),(w*.255,floor*.465),(w*.34,floor*.61),(w*.32,floor*.61)],
+                  fill=(255,255,255,48))
+    draw=ImageDraw.Draw(image)
     if any(x in words for x in ("workshop","garage","factory","lab")):
         rr(.44,.25,.94,.71,"#bca98b","#8e806b")
         for iy in range(5):
@@ -107,8 +141,11 @@ def room(image,floor,words,mode):
         draw.line((w*.69,floor*.37,w*.64,floor*.58),fill="#69777a",width=max(2,round(u*.013)))
         draw.arc((w*.65,floor*.31,w*.73,floor*.43),35,325,fill="#69777a",width=max(2,round(u*.012)))
         rect(.77,.44,.82,.59,"#b76f50"); rect(.785,.35,.805,.44,"#718085")
-        rect(.40,.81,.94,.86,"#8e775d")
-        for x in (.44,.89): rect(x,.86,x+.025,1,"#806b56")
+        draw.polygon([(w*.40,floor*.81),(w*.90,floor*.81),(w*.94,floor*.84),(w*.44,floor*.84)],
+                     fill="#b6a184")
+        rect(.44,.84,.94,.87,"#8e775d")
+        for x in (.46,.89): rect(x,.87,x+.025,1,"#806b56")
+        rect(.49,.88,.86,.895,"#786b5e")
         rr(.71,.86,.89,.985,"#a49580","#82735f")
         rect(.735,.91,.865,.925,"#746b61")
     elif any(x in words for x in ("office","study","library","classroom","school")):
@@ -124,13 +161,27 @@ def room(image,floor,words,mode):
                 for i in range(7):
                     x=.51+i*.055
                     rect(x,base-.09-(i%3)*.016,x+.039,base,colors[(i+row)%len(colors)])
-            rect(.47,.82,.95,.87,"#a48c70"); rect(.51,.87,.54,1,"#8c7965")
-            rr(.76,.87,.92,.995,"#b1aa98","#938571")
+            draw.polygon([(w*.44,floor*.80),(w*.90,floor*.80),(w*.95,floor*.84),(w*.49,floor*.84)],
+                         fill="#c1aa8b")
+            rect(.49,.84,.95,.875,"#9d866f"); rect(.51,.875,.54,1,"#8c7965")
+            rr(.76,.875,.92,.995,"#b1aa98","#938571")
             for y in (.91,.965): rect(.79,y,.88,y+.007,"#847b70")
             rr(.58,.65,.76,.80,"#627980","#50616c")
             rect(.595,.668,.745,.775,"#b7d4d7"); rect(.655,.80,.681,.82,"#718085")
+            rect(.61,.685,.73,.696,"#e0e9df")
+            for y in (.71,.73,.75): rect(.61,y,.70,y+.008,"#7e9ca3")
+            # Office chair, pedestal and visible base remain connected.
+            rr(.45,.88,.56,.955,"#7d9695","#6e7e7c",.015)
+            rr(.43,.935,.59,.966,"#748c8c","#617a7a")
+            rect(.50,.966,.52,.993,"#596d6f")
+            rect(.46,.991,.57,1.003,"#697979")
     elif any(x in words for x in ("kitchen","restaurant")):
-        rect(.42,.70,.97,.74,"#a18d75")
+        for x in (.43,.61,.79):
+            for y in (.56,.62,.68):
+                rect(x,y,x+.16,y+.004,"#b1aea0")
+        draw.polygon([(w*.42,floor*.70),(w*.92,floor*.70),(w*.97,floor*.735),(w*.42,floor*.735)],
+                     fill="#d3c0a5")
+        rect(.42,.735,.97,.76,"#a18d75")
         for x in (.43,.61,.79):
             rr(x,.74,x+.165,.99,"#b8b8a4","#979682")
             rect(x+.115,.80,x+.132,.82,"#8e8576")
@@ -139,7 +190,25 @@ def room(image,floor,words,mode):
         rect(.585,.45,.60,.47,"#847d71"); rect(.825,.45,.84,.47,"#847d71")
         rect(.48,.69,.67,.70,"#65777d")
         draw.arc((w*.52,floor*.59,w*.61,floor*.72),180,360,fill="#84979a",width=sw*2)
+    elif "bedroom" in words:
+        # Headboard, mattress, bedding and bedside cabinet share the floor.
+        rr(.48,.55,.91,.82,"#a18b76","#847361",.016)
+        rect(.50,.78,.94,.93,"#c6b29a")
+        draw.polygon([(w*.50,floor*.78),(w*.88,floor*.78),(w*.95,floor*.85),(w*.57,floor*.85)],
+                     fill="#e0ded0")
+        rr(.57,.84,.95,.95,"#839eaa","#718993")
+        rr(.56,.78,.72,.85,"#f1e6d4","#c1b8a8")
+        rr(.73,.78,.88,.85,"#f1e6d4","#c1b8a8")
+        for x in (.59,.90): rect(x,.95,x+.025,1,"#77695e")
+        rr(.37,.84,.48,.995,"#b29a80","#8e7865")
+        rect(.39,.90,.46,.912,"#8b7967")
     else:
+        # Curtains, shaded upholstery and a floor lamp define domestic scale.
+        for x0,x1 in ((.04,.105),(.335,.405)):
+            rr(x0,.20,x1,.69,"#bfae97","#a99783",.009)
+            for j in range(3):
+                x=x0+(x1-x0)*(j+1)/4
+                rect(x,.22,x+.006,.67,"#cbbda8")
         rr(.62,.27,.87,.55,"#e9dfcf","#a69987")
         rect(.64,.29,.85,.53,"#b4c4b5")
         draw.ellipse((w*.70,floor*.33,w*.79,floor*.43),fill="#d8b27b")
@@ -150,6 +219,13 @@ def room(image,floor,words,mode):
         rect(.49,.95,.52,1,"#867564"); rect(.86,.95,.89,1,"#867564")
         rr(.60,.76,.70,.84,"#c4a982",None,.016)
         rr(.72,.76,.81,.84,"#a9b5b4",None,.016)
+        rect(.55,.90,.83,.907,"#87978b")
+        draw.ellipse((w*.52,floor*.995,w*.96,floor+(h-floor)*.045),fill="#a58e78")
+        # A lamp stands on its own base alongside the sofa.
+        rect(.425,.58,.435,.985,"#8a7a66")
+        draw.ellipse((w*.397,floor*.975,w*.463,floor*1.008),fill="#877762")
+        draw.polygon([(w*.403,floor*.48),(w*.455,floor*.48),(w*.474,floor*.58),(w*.384,floor*.58)],
+                     fill="#d7c5a1",outline="#ab987b")
 
 
 def city(draw,w,h,horizon,mode,street_mode="road",words=""):

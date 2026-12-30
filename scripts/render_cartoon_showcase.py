@@ -191,6 +191,19 @@ SCENES = {
         "visual_type":"environment","setting":"An industrial warehouse district.",
         "characters":[],"camera":"wide",
     },
+    "33_bedroom_interior": {
+        "visual_type":"environment","setting":"A cozy bedroom in daylight.",
+        "characters":[],"camera":"wide",
+    },
+    "34_kitchen_interior": {
+        "visual_type":"environment","setting":"A modern kitchen.",
+        "characters":["Ava"],"action":"Ava talks about a recipe.","camera":"medium",
+        "composition":"character on the left","sample_time":.22,
+    },
+    "35_night_living_room": {
+        "visual_type":"environment","setting":"A quiet living room at night.",
+        "characters":[],"camera":"wide",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",
