@@ -63,19 +63,38 @@ def _character(draw: ImageDraw.ImageDraw, cx: int, floor: int, scale: float,
     _rounded(draw, (cx+int(8*s), floor-int(15*s), cx+int(54*s), floor+int(2*s)),
              "#343b45", width=line, radius=max(4, int(8*s)))
 
-    # Arms with a clear gesture.
-    if gesture in {"point", "wave"}:
-        draw.line((cx-int(28*s), shoulder_y+int(12*s), cx-int(72*s), shoulder_y-int(30*s)),
-                  fill=skin, width=max(10, int(19*s)))
-        draw.ellipse((cx-int(82*s), shoulder_y-int(45*s), cx-int(60*s), shoulder_y-int(22*s)),
-                     fill=skin, outline=INK, width=line)
-        draw.line((cx+int(28*s), shoulder_y+int(12*s), cx+int(66*s), shoulder_y+int(43*s)),
-                  fill=skin, width=max(10, int(19*s)))
+    # Arms use visibly different silhouettes for each planned action.
+    arm_width = max(10, int(19*s))
+    if gesture == "wave":
+        draw.line((cx-int(28*s), shoulder_y+int(12*s),
+                   cx-int(64*s), shoulder_y-int(48*s)), fill=skin, width=arm_width)
+        draw.line((cx+int(28*s), shoulder_y+int(12*s),
+                   cx+int(66*s), shoulder_y+int(48*s)), fill=skin, width=arm_width)
+        hand_x, hand_y = cx-int(64*s), shoulder_y-int(48*s)
+        draw.ellipse((hand_x-int(11*s), hand_y-int(11*s), hand_x+int(11*s), hand_y+int(11*s)),
+                     fill=skin, outline=INK, width=max(2,line//2))
+        # Three short finger strokes make the raised hand read as a greeting.
+        for offset in (-8, 0, 8):
+            draw.line((hand_x+int(offset*s),hand_y-int(8*s),
+                       hand_x+int(offset*s),hand_y-int(23*s)),
+                      fill=skin,width=max(3,int(6*s)))
+    elif gesture == "point":
+        draw.line((cx-int(28*s), shoulder_y+int(12*s),
+                   cx-int(78*s), shoulder_y-int(22*s)), fill=skin, width=arm_width)
+        draw.line((cx+int(28*s), shoulder_y+int(12*s),
+                   cx+int(66*s), shoulder_y+int(58*s)), fill=skin, width=arm_width)
+        draw.line((cx-int(78*s), shoulder_y-int(22*s),
+                   cx-int(101*s), shoulder_y-int(37*s)), fill=skin, width=max(5,int(9*s)))
+    elif gesture == "talk":
+        draw.line((cx-int(28*s), shoulder_y+int(10*s),
+                   cx-int(72*s), shoulder_y+int(5*s)), fill=skin, width=arm_width)
+        draw.line((cx+int(28*s), shoulder_y+int(10*s),
+                   cx+int(70*s), shoulder_y+int(2*s)), fill=skin, width=arm_width)
     else:
         draw.line((cx-int(28*s), shoulder_y+int(10*s), cx-int(66*s), shoulder_y+int(58*s)),
-                  fill=skin, width=max(10, int(19*s)))
+                  fill=skin, width=arm_width)
         draw.line((cx+int(28*s), shoulder_y+int(10*s), cx+int(66*s), shoulder_y+int(58*s)),
-                  fill=skin, width=max(10, int(19*s)))
+                  fill=skin, width=arm_width)
     # Shirt body.
     _rounded(draw, (cx-int(42*s), shoulder_y-int(5*s), cx+int(42*s), hip_y+int(14*s)),
              shirt, width=line, radius=max(8, int(16*s)))
