@@ -4,7 +4,8 @@ from __future__ import annotations
 from PIL import ImageDraw
 import re
 
-from .cartoon_architecture import facade, architecture_style, historical_trim, pitched_roof, street_furniture
+from .cartoon_architecture import facade, architecture_style, historical_trim, pitched_roof, street_furniture, traditional_house
+from .cartoon_nature import landscape
 
 
 def mix(a,b,t):
@@ -232,8 +233,19 @@ def city(draw,w,h,horizon,mode,street_mode="road",words=""):
     u=min(w,h)
     district=architecture_style(words)
     distant="#a5bec7" if mode=="day" else "#737e91"
-    for x,bw,bh in ((.04,.11,.63),(.25,.12,.69),(.46,.13,.56),(.73,.12,.72),(.91,.10,.62)):
-        draw.rectangle((w*x,horizon*(1-bh),w*(x+bw),horizon),fill=distant)
+    if district in ("historic","residential"):
+        for x,bw,bh in ((-.03,.19,.23),(.18,.17,.30),(.38,.19,.25),(.59,.20,.28),(.82,.19,.25)):
+            l=w*x; r=w*(x+bw); y=horizon*(1-bh)
+            draw.rectangle((l,y,r,horizon),fill=distant)
+            draw.polygon([(l,y),((l+r)/2,y-w*bw*.24),(r,y)],fill=mix(distant,"#7b7e81",.25))
+    elif district=="industrial":
+        for x,bw,bh in ((.03,.23,.23),(.29,.30,.25),(.66,.36,.28)):
+            l=w*x; r=w*(x+bw); y=horizon*(1-bh)
+            draw.rectangle((l,y,r,horizon),fill=distant)
+            draw.rectangle((l+bw*w*.22,y-h*.07,l+bw*w*.30,y),fill=mix(distant,"#677984",.25))
+    else:
+        for x,bw,bh in ((.04,.11,.63),(.25,.12,.69),(.46,.13,.56),(.73,.12,.72),(.91,.10,.62)):
+            draw.rectangle((w*x,horizon*(1-bh),w*(x+bw),horizon),fill=distant)
     buildings=[(.00,.29,.46,"#aeb9b7","stone"),(.18,.22,.54,"#93aeb7","glass"),
                (.38,.25,.48,"#c2b49b","stone"),(.61,.20,.60,"#91a7b0","glass"),
                (.80,.23,.46,"#b6a99a","stone")]
@@ -252,13 +264,11 @@ def city(draw,w,h,horizon,mode,street_mode="road",words=""):
         left,right=int(w*x),int(w*(x+bw)); top=int(horizon*(1-bh))
         if mode!="day": color=mix(color,"#33455d",.52 if mode=="night" else .23)
         depth=w*(.035+.009*(index%2))
-        facade(draw,left,top,right,horizon,depth,color,mode,style)
-        if district=="historic":
-            historical_trim(draw,left,top,right,horizon,mode,color)
-        elif district=="residential":
-            pitched_roof(draw,left,top,right,depth,(right-left)*.37,
-                         "#946c62" if mode=="day" else "#665e70")
-        elif district=="industrial":
+        if district in ("historic","residential"):
+            traditional_house(draw,left,top,right,horizon,depth,color,mode,district=="historic")
+        else:
+            facade(draw,left,top,right,horizon,depth,color,mode,style)
+        if district=="industrial":
             # Roof vents and large roller doors attach to industrial volumes.
             draw.rectangle((left+bw*w*.20,top-h*.025,left+bw*w*.28,top),fill="#6e7e83")
             gy=horizon-(horizon-top)*.29
@@ -267,7 +277,7 @@ def city(draw,w,h,horizon,mode,street_mode="road",words=""):
             for j in range(6):
                 y=gy+(horizon-gy)*j/6
                 draw.line((l,y,r,y),fill="#718085",width=max(1,w//450))
-        elif index in (1,3):
+        elif district=="modern" and index in (1,3):
             masts.append(((left+right)//2,top))
     for xx,top in masts:
         antenna_top=top-int(h*.055)
@@ -307,49 +317,8 @@ def city(draw,w,h,horizon,mode,street_mode="road",words=""):
     street_furniture(draw,w,h,horizon,mode,street_mode,district)
 
 
-def pine(draw,x,y,height,fill):
-    w=height*.38
-    draw.rectangle((x-w*.07,y-height*.36,x+w*.07,y),fill="#71675e")
-    for k in range(3):
-        top=y-height+k*height*.22; half=w*(.42+.20*k)
-        draw.polygon([(x,top),(x-half,top+height*.42),(x+half,top+height*.42)],fill=fill)
-
-
 def park(draw,w,h,ground,words,mode):
-    u=min(w,h)
-    hills=("#a4bca7","#7fa58b","#91b087","#789b70") if mode=="day" else (
-        "#7e948f","#677e80","#778f81","#5f7c74")
-    if any(x in words for x in ("forest","woodland","mountain","alpine","woods")):
-        draw.polygon([(0,ground*.83),(w*.12,ground*.46),(w*.25,ground*.69),
-                      (w*.43,ground*.38),(w*.61,ground*.73),(w*.77,ground*.49),
-                      (w,ground*.81),(w,ground),(0,ground)],fill="#8d9aa1" if mode=="day" else "#777c95")
-    draw.ellipse((-w*.24,ground*.59,w*.65,ground*1.23),fill=hills[0])
-    draw.ellipse((w*.37,ground*.64,w*1.23,ground*1.24),fill=hills[1])
-    draw.rectangle((0,ground,w,h),fill=hills[2])
-    draw.polygon([(0,ground+(h-ground)*.42),(w*.18,ground+(h-ground)*.13),
-                  (w*.45,ground+(h-ground)*.43),(w*.73,ground+(h-ground)*.10),
-                  (w,ground+(h-ground)*.38),(w,h),(0,h)],fill=hills[3])
-    if any(x in words for x in ("park","path","trail","garden","forest")):
-        pts=[(w*.47,ground),(w*.55,ground),(w*.62,ground+(h-ground)*.52),
-             (w*.88,h),(w*.18,h),(w*.37,ground+(h-ground)*.52)]
-        draw.polygon(pts,fill="#c4b696" if mode=="day" else "#a5a18e")
-        draw.line(pts[:4],fill="#9d987b",width=max(1,w//280),joint="curve")
-    forest=any(x in words for x in ("forest","woodland","mountain","alpine","woods"))
-    for x,y,z in ((.10,.99,.28),(.88,.98,.30),(.96,1.02,.21)):
-        cx=w*x; base=ground*y+(h-ground)*.28
-        if forest:
-            pine(draw,cx,base,u*z,"#557a6c" if mode=="day" else "#455f68")
-        else:
-            radius=u*z*.42; cy=base-u*z*.77
-            draw.rectangle((cx-radius*.12,cy,cx+radius*.12,base),fill="#786957")
-            for ox,oy,k in ((0,0,1),(-.54,.26,.7),(.50,.19,.82)):
-                r=radius*k
-                draw.ellipse((cx+ox*radius-r,cy+oy*radius-r,cx+ox*radius+r,cy+oy*radius+r),
-                             fill="#648b6c")
-            draw.ellipse((cx-radius*.70,cy-radius*.70,cx+radius*.20,cy-radius*.05),fill="#7fa082")
-    for x,y,z in ((.05,.86,1),(.13,.96,1.5),(.92,.89,1),(.81,.98,1.5),(.24,.90,.7)):
-        a,b=w*x,h*y; r=u*.010*z
-        draw.line((a-r,b-r,a,b,a+r*.3,b-r*1.25),fill="#668d6c",width=max(1,round(u*.003)))
+    landscape(draw,w,h,ground,words,mode)
 
 
 def coast(draw,w,h,ground,mode):

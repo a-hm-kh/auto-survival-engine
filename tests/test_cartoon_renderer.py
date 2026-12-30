@@ -538,6 +538,27 @@ class CartoonRendererTests(unittest.TestCase):
                 frames.append(im.tobytes())
             self.assertEqual(len(set(frames)),len(names))
 
+    def test_nature_biomes_are_deterministic_and_distinct(self):
+        from engine.production.cartoon_sets import draw_background
+        settings=("sunny park","mountain forest","winter forest","autumn garden","desert dunes")
+        for size in ((360,640),(640,360)):
+            frames=[]
+            for setting in settings:
+                a=Image.new("RGB",size); b=Image.new("RGB",size)
+                draw_background(a,setting,"environment")
+                draw_background(b,setting,"environment")
+                self.assertEqual(a.tobytes(),b.tobytes())
+                frames.append(a.tobytes())
+            self.assertEqual(len(set(frames)),len(settings))
+
+    def test_low_rise_district_does_not_reuse_distant_skyscrapers(self):
+        from engine.production.cartoon_sets import draw_background
+        a=Image.new("RGB",(360,640)); b=Image.new("RGB",a.size)
+        draw_background(a,"modern city street","environment")
+        draw_background(b,"residential village","environment")
+        # The modern distant tower occupies this sky region; a low-rise village does not.
+        self.assertNotEqual(a.getpixel((100,170)),b.getpixel((100,170)))
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

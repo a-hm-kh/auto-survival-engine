@@ -148,7 +148,9 @@ def street_furniture(draw,w,h,ground,mode,street_mode,style):
         draw.rectangle((a-u*.012,base-u*.018,a+u*.012,base),fill=dark)
     if style in ("historic","residential") or street_mode=="plaza":
         # Low planter with foliage, not an object floating in front of people.
-        x=w*.77; base=ground+(h-ground)*.13
+        # Keep the planter outside the projected road for every street layout.
+        x=w*(.20 if street_mode=="road_right" else .83 if street_mode=="road_left" else .77)
+        base=ground+(h-ground)*.13
         l=x-u*.06; r=x+u*.06
         draw.ellipse((l,base-u*.012,r+u*.025,base+u*.013),fill="#9b978c" if mode=="day" else "#686e79")
         draw.polygon([(l,base-u*.055),(r,base-u*.055),(r-u*.012,base),(l+u*.012,base)],
@@ -157,3 +159,62 @@ def street_furniture(draw,w,h,ground,mode,street_mode,style):
         for ox,oy,rad in ((-.032,-.086,.034),(0,-.112,.045),(.035,-.085,.031)):
             cx=x+u*ox; cy=base+u*oy; z=u*rad
             draw.ellipse((cx-z,cy-z,cx+z,cy+z),fill="#72967e" if mode=="day" else "#4e716e")
+
+
+def traditional_house(draw,left,top,right,base,depth,color,mode,historic=False):
+    """A low-rise house uses pitched roofs, masonry, shutters and real entrances."""
+    geo=building_geometry(left,top,right,base,depth)
+    bw=right-left; bh=base-top
+    sw=max(1,round(bw*.012))
+    shadow=tint(color,"#514f55",.31)
+    trim=tint(color,"#f0dec5",.39)
+    draw.polygon(geo["side"],fill=shadow)
+    draw.rectangle((left,top,right,base),fill=color)
+    roof_h=bw*(.31 if historic else .40)
+    roof_col="#a37461" if mode=="day" else "#716779"
+    pitched_roof(draw,left,top,right,depth,roof_h,roof_col)
+    # Chimney rises from the roof plane rather than the skyline.
+    x=left+bw*.70; y=top-roof_h*.55
+    draw.rectangle((x-bw*.035,y-bw*.17,x+bw*.05,y+bw*.025),fill=shadow)
+    draw.rectangle((x-bw*.045,y-bw*.18,x+bw*.06,y-bw*.14),fill=trim)
+    floors=3 if historic else 2
+    pane="#e6c58f" if mode=="night" else "#73919e"
+    ground=base-bh*.36
+    for k in range(floors-1):
+        y=top+bh*.11+k*(ground-top)/max(1,floors-1)
+        wh=min(bh*.18,bw*.23)
+        for j in (.28,.70):
+            x=left+bw*j; ww=bw*.16
+            draw.rounded_rectangle((x-ww/2-sw,y-sw,x+ww/2+sw,y+wh+sw),
+                                   radius=max(1,round(ww*.35)),fill=trim)
+            draw.rounded_rectangle((x-ww/2,y,x+ww/2,y+wh),
+                                   radius=max(1,round(ww*.30)),fill=shadow)
+            draw.rectangle((x-ww*.36,y+wh*.17,x+ww*.36,y+wh*.88),fill=pane)
+            draw.line((x,y+wh*.17,x,y+wh*.88),fill=trim,width=sw)
+            draw.line((x-ww*.36,y+wh*.55,x+ww*.36,y+wh*.55),fill=trim,width=sw)
+            for sign in (-1,1):
+                cx=x+sign*ww*.69
+                draw.rectangle((cx-ww*.13,y+wh*.10,cx+ww*.13,y+wh*.95),
+                               fill=tint(color,"#536f68",.49))
+            draw.rectangle((x-ww*.64,y+wh,x+ww*.64,y+wh+sw*2),fill=trim)
+    # Door, stone arch, doorstep and side window.
+    x=left+bw*.49; ww=bw*.19
+    draw.rounded_rectangle((x-ww*.58,ground,x+ww*.58,base),
+                           radius=max(2,round(ww*.47)),fill=trim)
+    draw.rounded_rectangle((x-ww*.45,ground+sw*2,x+ww*.45,base),
+                           radius=max(1,round(ww*.39)),fill=tint(color,"#594d44",.68))
+    draw.ellipse((x+ww*.19-sw,base-bh*.11-sw,x+ww*.19+sw,base-bh*.11+sw),fill="#dbbf86")
+    draw.rectangle((x-ww*.72,base-sw*2,x+ww*.72,base),fill=shadow)
+    if historic:
+        for k in range(8):
+            y=top+k*bh/8
+            draw.rectangle((left,y,left+bw*.04,y+bh*.07),fill=trim)
+            draw.rectangle((right-bw*.04,y,right,y+bh*.07),fill=trim)
+        y=ground-bh*.035
+        draw.line((left+bw*.16,y,right-bw*.16,y),fill=shadow,width=sw*2)
+    else:
+        for k in range(6):
+            y=top+bh*(.09+k*.14)
+            draw.line((left+bw*.04,y,left+bw*.13,y),fill=tint(color,trim,.32),width=sw)
+    draw.line((left,base-1,right,base-1),fill=shadow,width=sw)
+    return geo

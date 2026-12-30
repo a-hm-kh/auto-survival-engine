@@ -204,6 +204,20 @@ SCENES = {
         "visual_type":"environment","setting":"A quiet living room at night.",
         "characters":[],"camera":"wide",
     },
+    "36_winter_mountain_forest": {
+        "visual_type":"environment","setting":"A snowy winter mountain forest.",
+        "characters":["Taylor"],"action":"Taylor walks along the trail.","camera":"wide",
+        "composition":"character on the left","sample_time":.2,
+    },
+    "37_desert_landscape": {
+        "visual_type":"environment","setting":"A desert of sandy dunes at sunset.",
+        "characters":[],"camera":"wide",
+    },
+    "38_autumn_garden": {
+        "visual_type":"environment","setting":"An autumn garden with a winding path.",
+        "characters":["Mira"],"action":"Mira walks along the path.","camera":"wide",
+        "sample_time":.4,
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",
