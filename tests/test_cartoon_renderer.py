@@ -784,6 +784,16 @@ class CartoonRendererTests(unittest.TestCase):
             a,e,w=two_bone((0,0),goal,62,56,(30,70))
             self.assertGreaterEqual(joint_angle(a,e,w),34.999)
 
+    def test_a4_hand_axis_and_wrist_connection(self):
+        import math
+        from engine.production.cartoon_anatomy import hand_point,wrist_frame
+        for elbow,wrist in (((0,0),(0,50)),((0,0),(50,0)),((0,0),(20,-30))):
+            for sign in (-1,1):
+                u,n=wrist_frame(elbow,wrist,sign)
+                self.assertAlmostEqual(u[0]*n[0]+u[1]*n[1],0)
+                self.assertEqual(hand_point(elbow,wrist,sign,0,0),wrist)
+                self.assertAlmostEqual(math.dist(wrist,hand_point(elbow,wrist,sign,0,20)),20)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

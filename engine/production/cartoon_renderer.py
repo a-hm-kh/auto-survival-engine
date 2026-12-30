@@ -16,7 +16,7 @@ import tempfile
 from PIL import Image, ImageDraw, ImageFont
 
 from .cartoon_sets import draw_background, sky_palette
-from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments
+from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments, hand_point
 from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
                               light_background, draw_cast_shadow, add_foreground_layer)
 
@@ -239,17 +239,20 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
             line([(a[0]+ux*.19+nx*r*.47,a[1]+uy*.19+ny*r*.47),
                   (a[0]+ux*.72+nx*r*.40,a[1]+uy*.72+ny*r*.40)],
                  _shade(color,highlight,.15),1.1)
-    def hand(x,y,shape="relaxed"):
-        # The palm has a thumb notch and separate knuckle curve.
-        path([((x-8,y-8),(x-13,y-3),(x-12,y+8),(x-6,y+11)),
-              ((x-6,y+11),(x+1,y+14),(x+9,y+10),(x+10,y+5)),
-              ((x+10,y+5),(x+15,y+1),(x+13,y-6),(x+7,y-3)),
-              ((x+7,y-3),(x+6,y-13),(x-3,y-14),(x-8,y-8))],skin)
-        line([(x-6,y+2),(x-1,y+5),(x+4,y+4)],skin_shadow,1.3)
-        line([(x-6,y-4),(x-2,y-7)],skin_light,1.8)
-        if shape=="open":
-            for j in range(3):
-                line([(x-5+j*4,y+5),(x-4+j*4,y+9)],skin_shadow,1.0)
+    def hand(elbow,wrist,sign,shape="relaxed"):
+        # Wrist at local origin; palm extends along the forearm, not in a
+        # fixed screen orientation. Thumb sits on the medial side.
+        def q(x,y): return hand_point(elbow,wrist,sign,x,y)
+        def hp(segments,fill,outline=INK,width=sw):
+            path([tuple(q(*v) for v in seg) for seg in segments],fill,outline,width)
+        hp([((-5,-3),(-6,1),(-9,5),(-8,12)),
+            ((-8,12),(-8,18),(-4,22),(1,22)),
+            ((1,22),(7,21),(9,16),(8,10)),
+            ((8,10),(13,7),(12,2),(7,4)),
+            ((7,4),(5,1),(5,-2),(5,-3)),
+            ((5,-3),(2,-4),(-2,-4),(-5,-3))],skin,INK,max(1,round(1.5*s)))
+        line([q(-4,10),q(0,13),q(4,11)],skin_shadow,1)
+        line([q(-4,4),q(-5,7)],skin_light,1.2)
 
     # The shadow follows visible feet even when the actor holds a phone.
     # In a close-up the off-frame feet and shadow are naturally clipped.
@@ -334,20 +337,20 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
                   (cuff[0]-nx,cuff[1]-ny),(a[0]-nx,a[1]-ny)],shirt)
         line([(cuff[0]+nx*.78,cuff[1]+ny*.78),
               (cuff[0]-nx*.78,cuff[1]-ny*.78)],shirt_light,2.4)
-        hand(*points[-1],shape="open" if gesture in ("wave","talk") else "relaxed")
+        hand(points[-2],points[-1],-1 if points is left else 1,
+             shape="open" if gesture in ("wave","talk") else "relaxed")
     if gesture=="wave" and not held_phone:
-        x,y=right[-1]
-        for j,length in enumerate((12,18,20,15)):
-            a=x-7+j*5
-            line([(a,y-7),(a-1,y-length)],INK,5.4)
-            line([(a,y-7),(a-1,y-length)],skin,3.7)
-        line([(x-9,y),(x-14,y-7)],INK,6)
-        line([(x-9,y),(x-14,y-7)],skin,4)
+        for j,length in enumerate((24,29,30,26)):
+            a=-6+j*4
+            start=hand_point(right[-2],right[-1],1,a,16)
+            end=hand_point(right[-2],right[-1],1,a,length)
+            line([start,end],INK,4.5)
+            line([start,end],skin,2.9)
     elif gesture=="point" and not held_phone:
-        x,y=right[-1]
-        tip=y+12 if point_down else y-5
-        line([(x+5,y-3),(x+22,tip)],INK,7)
-        line([(x+5,y-3),(x+22,tip)],skin,4)
+        start=hand_point(right[-2],right[-1],1,-3,12)
+        end=hand_point(right[-2],right[-1],1,-3,29)
+        line([start,end],INK,5)
+        line([start,end],skin,3.1)
 
     # Neck overlaps the shoulder seam and sits behind the jaw.
     part="body"
@@ -658,7 +661,7 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
     gap=width*.025
     # The active hand extends to one side only. Reserve its complete swept
     # silhouette without wasting the same amount of space on the other side.
-    extents={"point":(-86,150),"wave":(-86,125),"talk":(-110,110),
+    extents={"point":(-86,158),"wave":(-86,135),"talk":(-120,120),
              "rest":(-86,86),"walk":(-100,100),"think":(-100,110)}
     poses=["rest"]*count
     poses[active_index]=gesture

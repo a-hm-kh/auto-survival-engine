@@ -335,6 +335,10 @@ SCENES = {
         "setting":"A bright studio room.","characters":["Mira"],"camera":"medium_close_up",
         "action":"Mira talks about a plan.","sample_time":.24,
     },
+    "66_A4_phone_wrist": {
+        "setting":"A quiet office.","characters":["Sam"],"camera":"close_up",
+        "action":"Sam reads a message on the phone.","props":["phone"],
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

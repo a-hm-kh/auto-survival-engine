@@ -139,3 +139,15 @@ def joint_angle(a,e,w):
     import math
     u=_unit(e,a); v=_unit(e,w)
     return math.degrees(math.acos(max(-1,min(1,u[0]*v[0]+u[1]*v[1]))))
+
+
+def wrist_frame(elbow,wrist,sign=1):
+    ux,uy=_unit(elbow,wrist)
+    # Across-palm axis, mirrored for the opposite hand.
+    return (ux,uy),(sign*-uy,sign*ux)
+
+
+def hand_point(elbow,wrist,sign,across,along):
+    u,n=wrist_frame(elbow,wrist,sign)
+    return (wrist[0]+n[0]*across+u[0]*along,
+            wrist[1]+n[1]*across+u[1]*along)
