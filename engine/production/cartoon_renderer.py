@@ -54,8 +54,10 @@ def _character(draw: ImageDraw.ImageDraw, cx: int, floor: int, scale: float,
     head_nod = int(math.sin(phase * math.tau * 1.15) * 5*s) if nodding else 0
     breath_offset = int((math.sin(phase * math.tau * 0.55) + 1) * 1.5*s) if breathing else 0
     head_y = floor - int(245*s) + head_nod
-    shirt = _stable_color(name or str(index))
-    skin = "#f0bd98" if index % 2 == 0 else "#d99b76"
+    identity = hashlib.sha256((name or str(index)).encode("utf-8")).digest()
+    shirt = PALETTE[identity[0] % len(PALETTE)]
+    skin = ["#f2c6a5", "#dca27f", "#bd8061", "#f0b994", "#9b654d"][identity[1] % 5]
+    hair = ["#302d2b", "#5a392d", "#272a35", "#79543a", "#3d302b"][identity[2] % 5]
     leg_top = floor - int(145*s)
     shoulder_y = floor - int(205*s) - breath_offset
     hip_y = floor - int(115*s)
@@ -115,13 +117,17 @@ def _character(draw: ImageDraw.ImageDraw, cx: int, floor: int, scale: float,
     # Hair cap and side locks.
     draw.pieslice((cx-head_r-int(2*s), head_y-head_r-int(5*s),
                    cx+head_r+int(2*s), head_y+int(17*s)), 180, 360,
-                  fill="#302d2b", outline=INK, width=max(2, line//2))
+                  fill=hair, outline=INK, width=max(2, line//2))
     draw.ellipse((cx-head_r, head_y-int(4*s), cx-head_r+int(22*s), head_y+int(28*s)),
                  fill="#302d2b")
     draw.ellipse((cx+head_r-int(22*s), head_y-int(4*s), cx+head_r, head_y+int(28*s)),
                  fill="#302d2b")
     eye_y = head_y-int(2*s)
     eye_dx = int(15*s)
+    brow_y = eye_y-int(12*s)
+    brow_shift = -int(3*s) if mood == "sad" else (int(3*s) if mood == "surprised" else 0)
+    draw.arc((cx-eye_dx-int(8*s),brow_y+brow_shift,cx-eye_dx+int(8*s),brow_y+int(8*s)+brow_shift), 195,345,fill=hair,width=max(2,int(3*s)))
+    draw.arc((cx+eye_dx-int(8*s),brow_y+brow_shift,cx+eye_dx+int(8*s),brow_y+int(8*s)+brow_shift), 195,345,fill=hair,width=max(2,int(3*s)))
     # A short periodic blink gives otherwise static scenes a subtle living quality.
     blink_phase = phase % 3.2
     blinking = 2.82 <= blink_phase <= 2.98
@@ -145,9 +151,11 @@ def _character(draw: ImageDraw.ImageDraw, cx: int, floor: int, scale: float,
     else:
         draw.line((cx-int(12*s), head_y+int(22*s), cx+int(12*s), head_y+int(22*s)),
                   fill=INK, width=max(3, int(4*s)))
-    # Clothing detail makes characters readable at phone size.
-    draw.line((cx, shoulder_y+int(8*s), cx, hip_y-int(5*s)),
-              fill="#ffffff", width=max(2, int(3*s)))
+    # Tailored collar and garment seams give the torso more authored detail.
+    draw.polygon([(cx-int(15*s),shoulder_y-int(2*s)),(cx,shoulder_y+int(22*s)),(cx+int(15*s),shoulder_y-int(2*s)),(cx+int(7*s),shoulder_y-int(9*s)),(cx-int(7*s),shoulder_y-int(9*s))], fill="#f3eee4", outline=INK)
+    draw.line((cx-int(29*s),shoulder_y+int(42*s),cx-int(13*s),shoulder_y+int(60*s)),fill="#ffffff",width=max(1,int(2*s)))
+    draw.line((cx+int(28*s),shoulder_y+int(44*s),cx+int(13*s),shoulder_y+int(60*s)),fill=INK,width=max(1,int(2*s)))
+    draw.line((cx, shoulder_y+int(25*s), cx, hip_y-int(5*s)), fill="#ffffff", width=max(2, int(3*s)))
 
 
 def _room(draw: ImageDraw.ImageDraw, w: int, h: int):
