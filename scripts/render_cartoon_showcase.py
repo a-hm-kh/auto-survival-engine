@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from engine.production.cartoon_renderer import render_cartoon_scene
+from engine.production.raster_renderer import render_scene_png
 
 
 SCENES = {
@@ -73,6 +73,26 @@ SCENES = {
         "action": "Alex is sad and regrets the decision.",
         "camera": "close_up", "composition": "character centered",
     },
+    "08_walk_phase_a": {
+        "visual_type": "environment", "setting": "A city street.",
+        "characters": ["Pedestrian"], "action": "Pedestrian walks along the pavement.",
+        "camera": "medium", "composition": "character on the left", "sample_time": 0.0,
+    },
+    "09_walk_phase_b": {
+        "visual_type": "environment", "setting": "A city street.",
+        "characters": ["Pedestrian"], "action": "Pedestrian walks along the pavement.",
+        "camera": "medium", "composition": "character on the left", "sample_time": .4,
+    },
+    "10_second_actor_speaks": {
+        "setting": "A quiet office.", "characters": ["Mira","Noah"],
+        "action": "Noah talks to Mira and smiles.", "camera": "medium",
+        "composition": "two characters facing each other", "sample_time": .22,
+    },
+    "11_worried_character": {
+        "setting": "A quiet office.", "characters": ["Jordan"],
+        "action": "Jordan thinks about the news and looks worried.",
+        "camera": "close_up", "composition": "character centered",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",
@@ -90,9 +110,9 @@ def main() -> None:
     output_dir = Path(args.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     for name, scene in SCENES.items():
-        path = render_cartoon_scene(
+        path = render_scene_png(
             scene, output_dir / f"{name}.png",
-            width=args.width, height=args.height,
+            width=args.width, height=args.height, time_seconds=scene.get("sample_time",0.0),
         )
         print(path)
 

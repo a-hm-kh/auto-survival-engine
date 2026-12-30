@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from .raster_renderer import render_scene_png
+from .cartoon_renderer import scene_has_cartoon_motion
 
 
 def _seconds(value: float) -> str:
@@ -175,8 +176,7 @@ def assemble_video(
         entries=[]
         for index,scene in enumerate(scenes):
             scene_duration = float(scene["duration_seconds"])
-            cues = (str(scene.get("action", "")) + " " + str(scene.get("motion", ""))).lower()
-            animated = any(word in cues for word in ("wave", "waving", "greet", "raise a hand", "nod", "nodding", "agree", "breath", "breathing", "inhale", "exhale"))
+            animated = scene_has_cartoon_motion(scene)
             for frame_index, (local_time, frame_duration) in enumerate(scene_frame_schedule(scene_duration, fps)):
                 frame = work / f"scene-{index:04d}-frame-{frame_index:05d}.png"
                 render_scene_png(scene, frame, width=width, height=height,

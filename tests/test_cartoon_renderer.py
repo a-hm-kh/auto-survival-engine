@@ -270,6 +270,43 @@ class CartoonRendererTests(unittest.TestCase):
             self.assertGreater(len({i[key] for i in identities}),1)
         self.assertEqual(len({tuple(i.items()) for i in identities}),len(names))
 
+    def test_walk_cycle_plants_one_foot_and_swaps_the_raised_foot(self):
+        from engine.production.cartoon_renderer import _walking_pose
+        a,b=_walking_pose(0),_walking_pose(.4)
+        self.assertNotEqual(a,b)
+        self.assertGreater(a[0][2],0)
+        self.assertGreater(b[1][2],0)
+        for i in range(40):
+            pose=_walking_pose(i/40)
+            self.assertEqual(min(x[2] for x in pose),0)
+            self.assertTrue(all(abs(x[1])+25<=100 for x in pose))
+
+    def test_named_actor_preserves_cast_order_and_faces_listener(self):
+        from engine.production.cartoon_renderer import _scene_performance, _scene_layout
+        names=["Mira","Noah"]
+        active,mood,pose=_scene_performance({"action":"Noah points at the book."},names)
+        self.assertEqual((active,pose),(1,"point"))
+        actors,bounds=_scene_layout(540,960,names,"medium","center",pose,
+                                   ["table","book"],interaction=True,active_index=active)
+        self.assertEqual([x["gesture"] for x in actors],["rest","point"])
+        self.assertEqual([x["facing"] for x in actors],[1,-1])
+        self.assertTrue(actors[1]["point_down"])
+
+    def test_walk_animation_through_environment_export(self):
+        from engine.production.cartoon_renderer import scene_has_cartoon_motion
+        scene={"visual_type":"environment","setting":"A city street.",
+               "action":"Alex walks along the pavement.","characters":["Alex"]}
+        self.assertTrue(scene_has_cartoon_motion(scene))
+        self.assertTrue(scene_has_cartoon_motion({"action":"Alex talks to Mira."}))
+        self.assertFalse(scene_has_cartoon_motion({"action":"A quiet sidewalk."}))
+        with tempfile.TemporaryDirectory() as temp:
+            a=render_scene_png(scene,Path(temp)/"step1.png",width=360,height=640,time_seconds=0)
+            b=render_scene_png(scene,Path(temp)/"step2.png",width=360,height=640,time_seconds=.4)
+            direct=render_cartoon_scene(scene,Path(temp)/"direct.png",width=360,height=640)
+            with Image.open(a) as first, Image.open(b) as second, Image.open(direct) as preview:
+                self.assertIsNotNone(ImageChops.difference(first,second).getbbox())
+                self.assertIsNone(ImageChops.difference(first,preview).getbbox())
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

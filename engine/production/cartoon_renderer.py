@@ -215,6 +215,51 @@ def _shade(color, target, amount):
     return "#" + "".join(f"{round(x+(y-x)*amount):02x}" for x,y in zip(a,b))
 
 
+def _walking_pose(phase):
+    """Alternating steps with one foot planted throughout the cycle."""
+    stride=math.cos(phase*math.tau*1.25)
+    return [(-1,-33-22*stride,max(0,stride)*20),
+            (1,33-22*stride,max(0,-stride)*20)]
+
+
+def _scene_performance(scene,names):
+    """Pick the acting character without reordering the cast."""
+    action=str(scene.get("action","")).casefold()
+    motion=str(scene.get("motion","")).casefold()
+    cues=action+" "+motion
+    words=re.findall("[a-z]+",cues)
+    def has(*stems):
+        return any(word.startswith(stem) for word in words for stem in stems)
+    # Match complete name tokens, not incidental substrings in other names.
+    tokens=re.findall("[a-z0-9]+",action)
+    matches=[]
+    for i,name in enumerate(names):
+        parts=re.findall("[a-z0-9]+",name.casefold())
+        if parts:
+            matches.extend((j,i) for j in range(len(tokens)-len(parts)+1)
+                           if tokens[j:j+len(parts)]==parts)
+    active=min(matches)[1] if matches else 0
+    mood=("surprised" if has("surpris","shock","startl","discover","realiz") else
+          "happy" if has("smil","laugh","celebrat","happy","cheer","delight") else
+          "sad" if has("sad","cry","regret","griev") else
+          "angry" if has("angry","furious","frustrat") else
+          "worried" if has("worr","anxious","nervous","fear") else "neutral")
+    gesture=("point" if has("point","indicat") or "reach toward" in cues else
+             "wave" if has("wave","waving","greet","hello") or "raise a hand" in cues else
+             "walk" if has("walk","strid","stroll","march") else
+             "think" if has("think","ponder","consider") else
+             "talk" if has("talk","speak","discuss","say","explain","present","show") else "rest")
+    return active,mood,gesture
+
+
+def scene_has_cartoon_motion(scene):
+    """Shared animation cue policy for previews and the video exporter."""
+    _,_,gesture=_scene_performance(scene,[])
+    text=(str(scene.get("action",""))+" "+str(scene.get("motion",""))).casefold()
+    return gesture in ("wave","walk","talk") or any(
+        x in text for x in ("nod","agree","breath","inhale","exhale"))
+
+
 def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, index,
                     facing=1, held_phone=False, point_down=False):
     """Draw a connected 390-unit silhouette, with a separate head and torso."""
@@ -269,24 +314,29 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         ellipse(-71,379,71,398,"#6e7466")
     # Legs start at the pelvis, not inside the head or shoulders.
     pants = ident["pants"]
-    for sign in (-1,1):
+    stepping=_walking_pose(phase) if gesture=="walk" else [(-1,-35,0),(1,35,0)]
+    # Paint the raised foot first; one sole always remains on the ground.
+    for sign,end,lift in sorted(stepping,key=lambda item:-item[2]):
         x=sign*25*build
-        end=sign*35
-        path([((x-19,252),(x-21,285),(end-15,324),(end-13,372)),
-              ((end-13,372),(end-7,377),(end+6,377),(end+13,372)),
-              ((end+13,372),(end+15,326),(x+21,284),(x+19,252)),
-              ((x+19,252),(x+5,250),(x-4,250),(x-19,252))],pants)
-        poly([(x+6,264),(x+17,263),(end+12,369),(end+3,372)],
-             _shade(pants,INK,.30),None)
-        line([(x-10,278),(end-5,315),(end-7,353)],_shade(pants,"#a9b5b4",.25),1.8)
-        line([(end-8,357),(end+6,355)],_shade(pants,INK,.22),1.6)
-        path([((end-14,366),(end-21,368),(end-23,373),(end-24,379)),
-              ((end-24,379),(end-25,388),(end-19,390),(end-10,390)),
-              ((end-10,390),(end+6,390),(end+20,391),(end+23,386)),
-              ((end+23,386),(end+25,377),(end+14,373),(end+9,367)),
-              ((end+9,367),(end+1,364),(end-8,364),(end-14,366))],"#303944")
-        line([(end-21,384),(end-9,386),(end+19,385)],"#a0a9a9",2.4)
-        line([(end-8,372),(end+5,372)],"#788a94",1.8)
+        knee=(x+end)*.5+(sign*lift*.5)
+        ankle=372-lift
+        leg_fill=_shade(pants,INK,.12) if lift>0 else pants
+        path([((x-19,252),(x-21,285),(knee-16,320-lift*.5),(end-13,ankle)),
+              ((end-13,ankle),(end-7,ankle+5),(end+6,ankle+5),(end+13,ankle)),
+              ((end+13,ankle),(knee+15,326-lift*.5),(x+21,284),(x+19,252)),
+              ((x+19,252),(x+5,250),(x-4,250),(x-19,252))],leg_fill)
+        poly([(x+6,264),(x+17,263),(end+12,ankle-3),(end+3,ankle)],
+             _shade(leg_fill,INK,.30),None)
+        line([(x-10,278),(knee-5,315-lift*.5),(end-7,ankle-19)],
+             _shade(leg_fill,"#a9b5b4",.25),1.8)
+        line([(end-8,ankle-15),(end+6,ankle-17)],_shade(leg_fill,INK,.22),1.6)
+        path([((end-14,366-lift),(end-21,368-lift),(end-23,373-lift),(end-24,379-lift)),
+              ((end-24,379-lift),(end-25,388-lift),(end-19,390-lift),(end-10,390-lift)),
+              ((end-10,390-lift),(end+6,390-lift),(end+20,390-lift),(end+23,386-lift)),
+              ((end+23,386-lift),(end+25,377-lift),(end+14,373-lift),(end+9,367-lift)),
+              ((end+9,367-lift),(end+1,364-lift),(end-8,364-lift),(end-14,366-lift))],"#303944")
+        line([(end-21,384-lift),(end-9,386-lift),(end+19,385-lift)],"#a0a9a9",2.4)
+        line([(end-8,372-lift),(end+5,372-lift)],"#788a94",1.8)
 
     shoulder=143-breath
     left=[(-43*build,shoulder+11),(-65,198),(-64,249)]
@@ -300,8 +350,16 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         right=([(43*build,shoulder+11),(79,195),(113,215)] if point_down else
                [(43*build,shoulder+11),(82,156),(121,141)])
     elif gesture=="talk":
-        left=[(-43*build,shoulder+11),(-77,193),(-91,174)]
-        right=[(43*build,shoulder+11),(77,190),(93,170)]
+        beat=math.sin(phase*math.tau*1.35)
+        left=[(-43*build,shoulder+11),(-77,193),(-91,174+11*beat)]
+        right=[(43*build,shoulder+11),(77,190),(93,170-14*beat)]
+    elif gesture=="walk":
+        beat=math.cos(phase*math.tau*1.25)
+        left=[(-43*build,shoulder+11),(-59,196+8*beat),(-57-14*beat,242+13*beat)]
+        right=[(43*build,shoulder+11),(59,196-8*beat),(57-14*beat,242-13*beat)]
+    elif gesture=="think":
+        left=[(-43*build,shoulder+11),(-57,214),(-22,223)]
+        right=[(43*build,shoulder+11),(70,184),(51,113)]
     for points in (left,right):
         limb(points,skin,19)
         # Separate sleeve, cuff and forearm; use the actual shoulder-to-elbow axis.
@@ -400,7 +458,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         by=eyes-16
         if mood=="surprised":
             by-=7
-        tilt=sign*5 if mood in ("sad","angry") else 0
+        tilt=sign*5 if mood in ("sad","angry","worried") else 0
         if mood=="angry":
             tilt=-tilt
         bw=11*ident["brow"]
@@ -437,6 +495,9 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         line([(-5,my+10),(5,my+10)],skin_shadow,1.5)
     elif mood=="angry":
         line([(-12,my+3),(0,my),(12,my+3)],INK,3)
+    elif mood=="worried":
+        path([((-11,my+3),(-6,my-7),(5,my-7),(11,my+3)),
+              ((11,my+3),(4,my+6),(-4,my+6),(-11,my+3))],"#743e3c",INK,max(1,sw//2))
     else:
         line([(-12,my),(0,my+3),(12,my)],INK,2.4)
     if held_phone:
@@ -461,7 +522,7 @@ def _prop_kinds(props):
 
 
 def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=False,
-                  interaction=False):
+                  interaction=False,active_index=0):
     """Fit pose envelopes; allow a side table between actors when requested.
 
     The interaction surface is contained in the gap between the protected
@@ -479,13 +540,17 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
     gap=width*.025
     # The active hand extends to one side only. Reserve its complete swept
     # silhouette without wasting the same amount of space on the other side.
-    extents={"point":(-86,150),"wave":(-86,125),"talk":(-110,110),"rest":(-86,86)}
-    poses=[gesture]+["rest"]*(count-1)
+    extents={"point":(-86,150),"wave":(-86,125),"talk":(-110,110),
+             "rest":(-86,86),"walk":(-100,100),"think":(-86,90)}
+    poses=["rest"]*count
+    poses[active_index]=gesture
     if held:
         poses=["rest"]
     align=.18 if "left" in composition and "right" not in composition else (
         .82 if "right" in composition and "left" not in composition else .5)
-    facings=[-1 if (i>0 or (count==1 and align>.5)) else 1 for i in range(count)]
+    facings=[(1 if i<active_index else -1) if i!=active_index else
+             (-1 if (i==count-1 and count>1) or (count==1 and align>.5) else 1)
+             for i in range(count)]
     ranges=[]
     for pose,facing in zip(poses,facings):
         lo,hi=(-86,115) if held else extents[pose]
@@ -508,7 +573,7 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
         cx=start-lo*scale
         result.append({"cx":cx,"floor":floor,"scale":scale,"gesture":poses[i],
                        "facing":facings[i],"held_phone":held,
-                       "point_down":interactive and i==0,
+                       "point_down":interactive and i==active_index,
                        "bounds":(start,floor-403*scale,start+span*scale,floor+9*scale)})
         start+=span*scale+gap
     prop_bounds=(width*.10,height*.76,width*.90,height*.97) if furniture else None
@@ -582,26 +647,20 @@ def _render_native(scene, output, width, height, time_seconds):
     if isinstance(names,str):
         names=[names]
     names=[str(x) for x in names[:8]] or ["Main character"]
-    action=(str(scene.get("action",""))+" "+str(scene.get("motion",""))).lower()
-    mood=("surprised" if any(x in action for x in ("surpris","shock","discover","realiz")) else
-          "happy" if any(x in action for x in ("smil","laugh","celebrat","happy","cheer")) else
-          "sad" if any(x in action for x in ("sad","cry","regret","lose")) else
-          "angry" if any(x in action for x in ("angry","furious","frustrat")) else "neutral")
-    gesture=("point" if any(x in action for x in ("point","show","explain","indicate","present","reach toward")) else
-             "wave" if any(x in action for x in ("wave","greet","hello","raise a hand")) else
-             "talk" if any(x in action for x in ("talk","speak","discuss","say","explain")) else "rest")
+    active,mood,gesture=_scene_performance(scene,names)
     camera=str(scene.get("camera","medium")).lower()
     composition=str(scene.get("composition","")).lower()
     bubble=str(scene.get("on_screen_text","")).strip()[:70]
     props=_prop_kinds(scene.get("props"))
     actors,prop_bounds=_scene_layout(width,height,names,camera,composition,gesture,props,bool(bubble),
-                                     interaction=(gesture=="point" and "table" in props))
+                                     interaction=(gesture=="point" and "table" in props),active_index=active)
     for i,(name,actor) in enumerate(zip(names,actors)):
         _draw_character(draw,actor["cx"],actor["floor"],actor["scale"],name,
-                        mood if i==0 else "neutral",actor["gesture"],
-                        max(0.0,float(time_seconds)),str(scene.get("motion","")) if i==0 else "",i,
+                        mood if i==active else "neutral",actor["gesture"],
+                        max(0.0,float(time_seconds)),
+                        (str(scene.get("action",""))+" "+str(scene.get("motion",""))) if i==active else "",i,
                         actor["facing"],actor["held_phone"],actor["point_down"])
-    _scene_props(draw,props,prop_bounds,interactive=actors[0]["point_down"])
+    _scene_props(draw,props,prop_bounds,interactive=any(a["point_down"] for a in actors))
     if bubble:
         bx,by=int(width*.10),int(height*.035)
         bw,bh=int(width*.80),int(height*.095)
