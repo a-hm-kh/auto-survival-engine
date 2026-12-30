@@ -25,3 +25,14 @@ The deterministic quality gate is implemented first. It prevents long-form audio
 from being mislabeled/exported as a Short and verifies frame geometry and scene
 timing. It does not claim to judge artistic quality or semantic image relevance;
 those require the scene-plan renderer and a reviewable preview stage.
+
+
+## Cartoon visual baseline (first implementation)
+
+- Added a deterministic Pillow-based flat 2D cartoon renderer for illustration and character scenes.
+- Character scenes now use complete clothed cartoon figures with faces, hair, outlined limbs, stable per-character clothing colours, and simple gestures.
+- Indoor and outdoor backgrounds, speech-label bubbles, and selected props are drawn locally without external image services.
+- The production raster renderer routes illustration and stickman scenes through this cartoon renderer; maps and diagrams retain their dedicated rendering paths.
+- Added tests for vertical resolution, pipeline routing, and deterministic output.
+
+This is the first visual-engine implementation, not a claim that every possible scene already matches the reference reel. The next acceptance step is to render a multi-scene sample, inspect it at phone size, and improve scene-specific environments, pose variety, character continuity, and visual quality before treating the minimum bar as met.
