@@ -11,6 +11,7 @@ from typing import Any
 import hashlib
 import math
 import re
+import tempfile
 from PIL import Image, ImageDraw, ImageFont
 
 INK = "#26313b"
@@ -205,9 +206,9 @@ def _city(draw: ImageDraw.ImageDraw, w: int, h: int):
     draw.line((int(w*.5),horizon,int(w*.5),h),fill="#f7efcf",width=max(3,w//220))
 
 
-def render_cartoon_scene(scene: dict[str, Any], output: str | Path, *,
-                         width: int = 1080, height: int = 1920,
-                         time_seconds: float = 0.0) -> Path:
+def _render_cartoon_scene_native(scene: dict[str, Any], output: str | Path, *,
+                                 width: int = 1080, height: int = 1920,
+                                 time_seconds: float = 0.0) -> Path:
     """Render a polished flat 2D cartoon scene, independent of external services."""
     if width < 320 or height < 240:
         raise ValueError("Canvas is too small")
@@ -311,4 +312,24 @@ def render_cartoon_scene(scene: dict[str, Any], output: str | Path, *,
     path = Path(output)
     path.parent.mkdir(parents=True, exist_ok=True)
     image.save(path, format="PNG", optimize=True)
+    return path
+
+
+
+def render_cartoon_scene(scene: dict[str, Any], output: str | Path, *,
+                         width: int = 1080, height: int = 1920,
+                         time_seconds: float = 0.0) -> Path:
+    """Render clean-edged cartoon artwork using 2x supersampling."""
+    if width < 320 or height < 240:
+        raise ValueError("Canvas is too small")
+    path = Path(output)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    factor = 2
+    with tempfile.TemporaryDirectory(prefix="cartoon-hires-") as temp_dir:
+        high_res = Path(temp_dir) / "scene-hires.png"
+        _render_cartoon_scene_native(scene, high_res, width=width * factor,
+                                     height=height * factor, time_seconds=time_seconds)
+        with Image.open(high_res) as rendered:
+            final = rendered.resize((width, height), Image.Resampling.LANCZOS)
+            final.save(path, format="PNG", optimize=True)
     return path
