@@ -122,5 +122,22 @@ class CartoonRendererTests(unittest.TestCase):
                 self.assertIsNotNone(ImageChops.difference(a, b).getbbox())
 
 
+    def test_wave_pose_changes_over_time(self):
+        scene = {
+            "visual_type": "illustration",
+            "setting": "A sunny park.",
+            "action": "Alex waves hello.",
+            "characters": ["Alex"],
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            first = render_cartoon_scene(scene, Path(temp) / "t0.png",
+                                         width=360, height=640, time_seconds=0.0)
+            second = render_cartoon_scene(scene, Path(temp) / "t1.png",
+                                          width=360, height=640, time_seconds=0.25)
+            with Image.open(first) as a, Image.open(second) as b:
+                self.assertIsNotNone(ImageChops.difference(a, b).getbbox())
+
+
+
 if __name__ == "__main__":
     unittest.main()
