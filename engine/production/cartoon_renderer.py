@@ -66,7 +66,7 @@ def _character(draw: ImageDraw.ImageDraw, cx: int, floor: int, scale: float,
     # Arms use visibly different silhouettes for each planned action.
     arm_width = max(10, int(19*s))
     if gesture == "wave":
-        wave_swing = int(math.sin(phase * math.tau) * 24 * s)
+        wave_swing = int(math.sin(phase * 1.8 * math.tau) * 24 * s)
         draw.line((cx-int(28*s), shoulder_y+int(12*s),
                    cx-int(64*s)+wave_swing, shoulder_y-int(48*s)), fill=skin, width=arm_width)
         draw.line((cx+int(28*s), shoulder_y+int(12*s),
@@ -115,8 +115,17 @@ def _character(draw: ImageDraw.ImageDraw, cx: int, floor: int, scale: float,
                  fill="#302d2b")
     eye_y = head_y-int(2*s)
     eye_dx = int(15*s)
-    draw.ellipse((cx-eye_dx-int(4*s), eye_y-int(3*s), cx-eye_dx+int(4*s), eye_y+int(5*s)), fill=INK)
-    draw.ellipse((cx+eye_dx-int(4*s), eye_y-int(3*s), cx+eye_dx+int(4*s), eye_y+int(5*s)), fill=INK)
+    # A short periodic blink gives otherwise static scenes a subtle living quality.
+    blink_phase = phase % 3.2
+    blinking = 2.82 <= blink_phase <= 2.98
+    if blinking:
+        draw.line((cx-eye_dx-int(5*s), eye_y+int(1*s), cx-eye_dx+int(5*s), eye_y+int(1*s)),
+                  fill=INK, width=max(3, int(4*s)))
+        draw.line((cx+eye_dx-int(5*s), eye_y+int(1*s), cx+eye_dx+int(5*s), eye_y+int(1*s)),
+                  fill=INK, width=max(3, int(4*s)))
+    else:
+        draw.ellipse((cx-eye_dx-int(4*s), eye_y-int(3*s), cx-eye_dx+int(4*s), eye_y+int(5*s)), fill=INK)
+        draw.ellipse((cx+eye_dx-int(4*s), eye_y-int(3*s), cx+eye_dx+int(4*s), eye_y+int(5*s)), fill=INK)
     if mood == "happy":
         draw.arc((cx-int(19*s), head_y+int(5*s), cx+int(19*s), head_y+int(31*s)),
                  5, 175, fill=INK, width=max(3, int(4*s)))
@@ -247,9 +256,9 @@ def render_cartoon_scene(scene: dict[str, Any], output: str | Path, *,
             gesture = "wave"
         else:
             gesture = "talk"
-        phase = max(0.0, float(time_seconds)) * 1.8
+        phase = max(0.0, float(time_seconds))
         _character(draw, cx, floor, scale, name, i, mood if i == 0 else "neutral",
-                   gesture, phase if gesture == "wave" else 0.0)
+                   gesture, phase)
 
     # Speech bubble for explicit on-screen text only; narration is never copied into art.
     bubble = str(scene.get("on_screen_text", "")).strip()[:70]
