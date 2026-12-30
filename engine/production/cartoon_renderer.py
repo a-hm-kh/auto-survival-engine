@@ -1,0 +1,205 @@
+"""Deterministic, clean flat-vector cartoon scene renderer.
+
+This is the free local visual baseline: reusable character construction, coherent
+palette, outlined shapes, simple environments and speech/action cues. It deliberately
+uses Pillow only, so it works offline and does not depend on paid image generation.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+import hashlib
+import math
+import re
+from PIL import Image, ImageDraw, ImageFont
+
+INK = "#26313b"
+PAPER = "#fffaf0"
+SKY = "#dcebf1"
+GROUND = "#e8dfcf"
+PALETTE = ["#4c82a8", "#c96c55", "#6d9276", "#9a79a8", "#d09a48"]
+
+
+def _font(size: int, bold: bool = False):
+    names = (["DejaVuSans-Bold.ttf", "arialbd.ttf"] if bold
+             else ["DejaVuSans.ttf", "arial.ttf"])
+    for name in names:
+        try:
+            return ImageFont.truetype(name, size=max(10, size))
+        except OSError:
+            pass
+    return ImageFont.load_default()
+
+
+def _stable_color(value: str) -> str:
+    digest = hashlib.sha256(value.encode("utf-8")).digest()
+    return PALETTE[digest[0] % len(PALETTE)]
+
+
+def _rounded(draw: ImageDraw.ImageDraw, box, fill, outline=INK, width=5, radius=18):
+    draw.rounded_rectangle(box, radius=radius, fill=fill, outline=outline, width=width)
+
+
+def _character(draw: ImageDraw.ImageDraw, cx: int, floor: int, scale: float,
+               name: str, index: int, mood: str = "neutral", gesture: str = "talk"):
+    """Draw a complete, reusable cartoon person with separated visual parts."""
+    s = scale
+    line = max(3, int(6*s))
+    head_r = int(43*s)
+    head_y = floor - int(245*s)
+    shirt = _stable_color(name or str(index))
+    skin = "#f0bd98" if index % 2 == 0 else "#d99b76"
+    leg_top = floor - int(145*s)
+    shoulder_y = floor - int(205*s)
+    hip_y = floor - int(115*s)
+
+    # Legs and shoes, drawn behind the torso.
+    draw.line((cx-int(18*s), hip_y, cx-int(28*s), floor-int(8*s)),
+              fill=INK, width=max(7, int(13*s)))
+    draw.line((cx+int(18*s), hip_y, cx+int(31*s), floor-int(8*s)),
+              fill=INK, width=max(7, int(13*s)))
+    _rounded(draw, (cx-int(52*s), floor-int(15*s), cx-int(12*s), floor+int(2*s)),
+             "#343b45", width=line, radius=max(4, int(8*s)))
+    _rounded(draw, (cx+int(8*s), floor-int(15*s), cx+int(54*s), floor+int(2*s)),
+             "#343b45", width=line, radius=max(4, int(8*s)))
+
+    # Arms with a clear gesture.
+    if gesture in {"point", "wave"}:
+        draw.line((cx-int(28*s), shoulder_y+int(12*s), cx-int(72*s), shoulder_y-int(30*s)),
+                  fill=skin, width=max(10, int(19*s)))
+        draw.ellipse((cx-int(82*s), shoulder_y-int(45*s), cx-int(60*s), shoulder_y-int(22*s)),
+                     fill=skin, outline=INK, width=line)
+        draw.line((cx+int(28*s), shoulder_y+int(12*s), cx+int(66*s), shoulder_y+int(43*s)),
+                  fill=skin, width=max(10, int(19*s)))
+    else:
+        draw.line((cx-int(28*s), shoulder_y+int(10*s), cx-int(66*s), shoulder_y+int(58*s)),
+                  fill=skin, width=max(10, int(19*s)))
+        draw.line((cx+int(28*s), shoulder_y+int(10*s), cx+int(66*s), shoulder_y+int(58*s)),
+                  fill=skin, width=max(10, int(19*s)))
+    # Shirt body.
+    _rounded(draw, (cx-int(42*s), shoulder_y-int(5*s), cx+int(42*s), hip_y+int(14*s)),
+             shirt, width=line, radius=max(8, int(16*s)))
+    # Neck and face.
+    draw.rounded_rectangle((cx-int(13*s), head_y+head_r-int(4*s),
+                            cx+int(13*s), head_y+head_r+int(24*s)),
+                           radius=max(3, int(5*s)), fill=skin, outline=INK, width=max(2, line//2))
+    draw.ellipse((cx-head_r, head_y-head_r, cx+head_r, head_y+head_r),
+                 fill=skin, outline=INK, width=line)
+    # Hair cap and side locks.
+    draw.pieslice((cx-head_r-int(2*s), head_y-head_r-int(5*s),
+                   cx+head_r+int(2*s), head_y+int(17*s)), 180, 360,
+                  fill="#302d2b", outline=INK, width=max(2, line//2))
+    draw.ellipse((cx-head_r, head_y-int(4*s), cx-head_r+int(22*s), head_y+int(28*s)),
+                 fill="#302d2b")
+    draw.ellipse((cx+head_r-int(22*s), head_y-int(4*s), cx+head_r, head_y+int(28*s)),
+                 fill="#302d2b")
+    eye_y = head_y-int(2*s)
+    eye_dx = int(15*s)
+    draw.ellipse((cx-eye_dx-int(4*s), eye_y-int(3*s), cx-eye_dx+int(4*s), eye_y+int(5*s)), fill=INK)
+    draw.ellipse((cx+eye_dx-int(4*s), eye_y-int(3*s), cx+eye_dx+int(4*s), eye_y+int(5*s)), fill=INK)
+    if mood == "happy":
+        draw.arc((cx-int(19*s), head_y+int(5*s), cx+int(19*s), head_y+int(31*s)),
+                 5, 175, fill=INK, width=max(3, int(4*s)))
+    elif mood == "surprised":
+        draw.ellipse((cx-int(8*s), head_y+int(12*s), cx+int(8*s), head_y+int(29*s)),
+                     outline=INK, width=max(2, int(3*s)))
+    elif mood == "sad":
+        draw.arc((cx-int(18*s), head_y+int(18*s), cx+int(18*s), head_y+int(39*s)),
+                 185, 350, fill=INK, width=max(3, int(4*s)))
+    else:
+        draw.line((cx-int(12*s), head_y+int(22*s), cx+int(12*s), head_y+int(22*s)),
+                  fill=INK, width=max(3, int(4*s)))
+    # Clothing detail makes characters readable at phone size.
+    draw.line((cx, shoulder_y+int(8*s), cx, hip_y-int(5*s)),
+              fill="#ffffff", width=max(2, int(3*s)))
+
+
+def _room(draw: ImageDraw.ImageDraw, w: int, h: int):
+    horizon = int(h*.67)
+    draw.rectangle((0, 0, w, horizon), fill="#f1e7d8")
+    draw.rectangle((0, horizon, w, h), fill="#c99d78")
+    draw.line((0, horizon, w, horizon), fill="#8f6c55", width=max(3, w//240))
+    # Window with panes.
+    wx, wy = int(w*.09), int(h*.13)
+    ww, wh = int(w*.25), int(h*.25)
+    _rounded(draw, (wx, wy, wx+ww, wy+wh), "#8fc0d6", width=max(4,w//180), radius=8)
+    draw.line((wx+ww//2, wy, wx+ww//2, wy+wh), fill=PAPER, width=max(4,w//180))
+    draw.line((wx, wy+wh//2, wx+ww, wy+wh//2), fill=PAPER, width=max(4,w//180))
+    # Rug and side table.
+    draw.ellipse((int(w*.24), int(h*.76), int(w*.78), int(h*.94)),
+                 fill="#d9b78e", outline="#9d795b", width=max(3,w//300))
+    _rounded(draw, (int(w*.79), int(h*.48), int(w*.94), int(h*.68)),
+             "#9b6b4c", width=max(4,w//220), radius=8)
+    draw.line((int(w*.81),int(h*.68),int(w*.81),int(h*.78)),fill=INK,width=max(4,w//220))
+    draw.line((int(w*.92),int(h*.68),int(w*.92),int(h*.78)),fill=INK,width=max(4,w//220))
+
+
+def _outdoor(draw: ImageDraw.ImageDraw, w: int, h: int):
+    horizon = int(h*.68)
+    draw.rectangle((0,0,w,horizon), fill=SKY)
+    draw.ellipse((int(w*.76),int(h*.10),int(w*.88),int(h*.22)), fill="#f4c76d")
+    draw.ellipse((int(-w*.1),int(h*.42),int(w*.48),int(h*.83)), fill="#9dbb9b")
+    draw.ellipse((int(w*.48),int(h*.43),int(w*1.1),int(h*.84)), fill="#88a98c")
+    draw.rectangle((0,horizon,w,h), fill="#d9c9a9")
+    draw.line((0,horizon,w,horizon), fill="#718e72", width=max(3,w//250))
+
+
+def render_cartoon_scene(scene: dict[str, Any], output: str | Path, *,
+                         width: int = 1080, height: int = 1920) -> Path:
+    """Render a polished flat 2D cartoon scene, independent of external services."""
+    if width < 320 or height < 240:
+        raise ValueError("Canvas is too small")
+    image = Image.new("RGB", (width, height), PAPER)
+    draw = ImageDraw.Draw(image)
+    text = " ".join(str(scene.get(k, "")) for k in ("setting", "visual_intent", "action")).lower()
+    indoor = any(word in text for word in ("room", "house", "home", "office", "kitchen", "restaurant", "bedroom", "shop"))
+    (_room if indoor else _outdoor)(draw, width, height)
+
+    # A stable two-person composition, with optional third character.
+    raw_names = scene.get("characters") or ["Main character", "Second character"]
+    if isinstance(raw_names, str):
+        raw_names = [raw_names]
+    names = [str(x) for x in raw_names[:3]] or ["Main character"]
+    if len(names) == 1:
+        names.append("Second character")
+    floors = [int(height*.86)] * len(names)
+    centers = ([int(width*.37), int(width*.68), int(width*.5)] if len(names) == 3
+               else [int(width*.36), int(width*.68)])
+    scale = min(width/1080, height/1920) * (1.45 if height > width else 1.0)
+    action = str(scene.get("action", "")).lower()
+    mood = "surprised" if any(x in action for x in ("surpris", "shock", "discover")) else (
+        "happy" if any(x in action for x in ("smil", "laugh", "celebrat", "happy")) else "neutral")
+    for i, (name, cx, floor) in enumerate(zip(names, centers, floors)):
+        gesture = "point" if i == 0 and any(x in action for x in ("point", "show", "explain", "indicate")) else "talk"
+        _character(draw, cx, floor, scale, name, i, mood if i == 0 else "neutral", gesture)
+
+    # Speech bubble for explicit on-screen text only; narration is never copied into art.
+    bubble = str(scene.get("on_screen_text", "")).strip()[:70]
+    if bubble:
+        bx, by = int(width*.12), int(height*.28)
+        bw, bh = int(width*.76), int(height*.105)
+        _rounded(draw, (bx,by,bx+bw,by+bh), PAPER, width=max(4,width//220), radius=max(14,width//35))
+        draw.polygon([(int(width*.48),by+bh),(int(width*.53),by+bh),
+                      (int(width*.51),by+bh+int(height*.035))], fill=PAPER, outline=INK)
+        font = _font(max(18,int(height*.028)), True)
+        words = re.sub(r"\s+", " ", bubble)
+        # Keep the label short and centered, avoiding tiny, unreadable text.
+        while draw.textbbox((0,0), words, font=font)[2] > bw-int(width*.08) and len(words)>8:
+            words = words[:-4].rstrip() + "…"
+        box = draw.textbbox((0,0), words, font=font)
+        draw.text((bx+(bw-(box[2]-box[0]))//2, by+(bh-(box[3]-box[1]))//2),
+                  words, font=font, fill=INK)
+
+    # Small grounding props, selected from explicit scene props.
+    props = " ".join(str(x) for x in (scene.get("props") or [])).lower()
+    if any(x in props for x in ("table", "desk", "counter")):
+        y = int(height*.76)
+        _rounded(draw,(int(width*.12),y,int(width*.34),y+int(height*.035)),
+                 "#9b6b4c",width=max(3,width//260),radius=8)
+        draw.line((int(width*.15),y,int(width*.15),y+int(height*.08)),fill=INK,width=max(4,width//220))
+        draw.line((int(width*.31),y,int(width*.31),y+int(height*.08)),fill=INK,width=max(4,width//220))
+
+    path = Path(output)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    image.save(path, format="PNG", optimize=True)
+    return path
