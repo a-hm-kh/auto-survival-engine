@@ -339,6 +339,10 @@ SCENES = {
         "setting":"A quiet office.","characters":["Sam"],"camera":"close_up",
         "action":"Sam reads a message on the phone.","props":["phone"],
     },
+    "67_A5_pointing_hand": {
+        "setting":"A bright studio room.","characters":["Ava"],"camera":"medium",
+        "action":"Ava points at a sign.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

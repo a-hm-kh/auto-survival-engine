@@ -240,19 +240,47 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
                   (a[0]+ux*.72+nx*r*.40,a[1]+uy*.72+ny*r*.40)],
                  _shade(color,highlight,.15),1.1)
     def hand(elbow,wrist,sign,shape="relaxed"):
-        # Wrist at local origin; palm extends along the forearm, not in a
-        # fixed screen orientation. Thumb sits on the medial side.
+        # A single connected contour for each pose. Four fingers are suggested
+        # with shallow knuckle valleys; no independently outlined sticks.
         def q(x,y): return hand_point(elbow,wrist,sign,x,y)
         def hp(segments,fill,outline=INK,width=sw):
             path([tuple(q(*v) for v in seg) for seg in segments],fill,outline,width)
-        hp([((-5,-3),(-6,1),(-9,5),(-8,12)),
-            ((-8,12),(-8,18),(-4,22),(1,22)),
-            ((1,22),(7,21),(9,16),(8,10)),
-            ((8,10),(13,7),(12,2),(7,4)),
-            ((7,4),(5,1),(5,-2),(5,-3)),
-            ((5,-3),(2,-4),(-2,-4),(-5,-3))],skin,INK,max(1,round(1.5*s)))
-        line([q(-4,10),q(0,13),q(4,11)],skin_shadow,1)
-        line([q(-4,4),q(-5,7)],skin_light,1.2)
+        if shape=="wave":
+            contour=[(-5,-3),(-7,5),(-8,16),(-8,24),(-6,26),(-4,24),
+                     (-3.5,30),(-1,32),(1,30),(1.5,27),(3,30),(5.5,28),
+                     (5.8,23),(7.5,26),(9.5,24),(9.5,13),(12,10),
+                     (14,5),(12,3),(8,7),(5,-3)]
+        elif shape=="point":
+            contour=[(-5,-3),(-8,5),(-8,14),(-5,18),(-4,31),(-1,33),
+                     (2,31),(2,17),(5,19),(8,17),(9,12),(13,9),(13,5),
+                     (9,4),(5,-3)]
+        elif shape=="grip":
+            contour=[(-5,-3),(-8,6),(-8,14),(-5,18),(3,19),(8,16),
+                     (10,11),(13,9),(13,5),(10,4),(6,7),(5,-3)]
+        else:
+            contour=[(-5,-3),(-7,5),(-8,13),(-6,19),(-2,22),(3,21),
+                     (7,18),(8,12),(12,9),(12,5),(8,5),(5,-3)]
+        # Round the polygon vertices with quadratic corner transitions. The
+        # fingers remain part of the same palm, even at a tiny render size.
+        pts=[q(*v) for v in contour]
+        curve=[]
+        for i,b in enumerate(pts):
+            a=pts[i-1]; c=pts[(i+1)%len(pts)]
+            start=(b[0]+(a[0]-b[0])*.24,b[1]+(a[1]-b[1])*.24)
+            end=(b[0]+(c[0]-b[0])*.24,b[1]+(c[1]-b[1])*.24)
+            for t in (0,.25,.5,.75,1):
+                curve.append(((1-t)**2*start[0]+2*(1-t)*t*b[0]+t*t*end[0],
+                              (1-t)**2*start[1]+2*(1-t)*t*b[1]+t*t*end[1]))
+        screen=[p(*v) for v in curve]
+        draw.polygon(screen,fill=skin)
+        _line(draw,screen+[screen[0]],INK,max(1,round(1.45*s)))
+        line([q(-4,10),q(0,13),q(4,11)],skin_shadow,.9)
+        if shape=="wave":
+            for x,y in ((-3.5,23),(1.5,24),(5.5,20)):
+                line([q(x,y),q(x,y-4)],skin_shadow,.8)
+        elif shape=="grip":
+            line([q(-4,15),q(2,15),q(5,12)],skin_shadow,1)
+        line([q(-4,4),q(-5,7)],skin_light,1.1)
 
     # The shadow follows visible feet even when the actor holds a phone.
     # In a close-up the off-frame feet and shadow are naturally clipped.
@@ -337,20 +365,8 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
                   (cuff[0]-nx,cuff[1]-ny),(a[0]-nx,a[1]-ny)],shirt)
         line([(cuff[0]+nx*.78,cuff[1]+ny*.78),
               (cuff[0]-nx*.78,cuff[1]-ny*.78)],shirt_light,2.4)
-        hand(points[-2],points[-1],-1 if points is left else 1,
-             shape="open" if gesture in ("wave","talk") else "relaxed")
-    if gesture=="wave" and not held_phone:
-        for j,length in enumerate((24,29,30,26)):
-            a=-6+j*4
-            start=hand_point(right[-2],right[-1],1,a,16)
-            end=hand_point(right[-2],right[-1],1,a,length)
-            line([start,end],INK,4.5)
-            line([start,end],skin,2.9)
-    elif gesture=="point" and not held_phone:
-        start=hand_point(right[-2],right[-1],1,-3,12)
-        end=hand_point(right[-2],right[-1],1,-3,29)
-        line([start,end],INK,5)
-        line([start,end],skin,3.1)
+        # Hands are painted after the torso and head so thinking and grip
+        # gestures can naturally overlap clothing without disappearing.
 
     # Neck overlaps the shoulder seam and sits behind the jaw.
     part="body"
@@ -563,6 +579,11 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
               ((11,my+3),(4,my+6),(-4,my+6),(-11,my+3))],"#743e3c",INK,max(1,sw//2))
     else:
         line([(-12,my),(0,my+3),(12,my)],INK,2.4)
+    part="rig"
+    for sign,points in ((-1,left),(1,right)):
+        shape=("grip" if held_phone and sign==1 else "wave" if gesture=="wave" and sign==1 else
+               "point" if gesture=="point" and sign==1 else "grip" if gesture=="think" and sign==1 else "relaxed")
+        hand(points[-2],points[-1],sign,shape)
     part="body"
     if held_phone:
         # The phone is held at chest height, never floating across the face.
@@ -571,7 +592,9 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         draw.rounded_rectangle(box(77,149,95,179),radius=max(1,round(2*s)),fill="#a9d2df")
         line([(80,157),(92,157)],"#f0f8fa",2)
         line([(80,164),(90,164)],"#f0f8fa",2)
-        ellipse(77,176,87,188,skin,INK,max(1,sw//2))
+        # The hand behind the phone supplies the palm; only the gripping thumb
+        # overlaps its lower corner.
+        ellipse(77,176,84,183,skin,INK,max(1,sw//3))
 
 
 def _prop_kinds(props):

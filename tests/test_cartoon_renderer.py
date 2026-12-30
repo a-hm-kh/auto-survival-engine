@@ -794,6 +794,23 @@ class CartoonRendererTests(unittest.TestCase):
                 self.assertEqual(hand_point(elbow,wrist,sign,0,0),wrist)
                 self.assertAlmostEqual(math.dist(wrist,hand_point(elbow,wrist,sign,0,20)),20)
 
+    def test_a5_gesture_hands_render_as_connected_actor_silhouettes(self):
+        from engine.production.cartoon_renderer import _draw_character,_scene_layout
+        from PIL import ImageDraw
+        base=Image.new("RGB",(540,960),"#eee8db")
+        frames=[]
+        for gesture in ("rest","wave","point","think","talk"):
+            a=_scene_layout(540,960,["Ava"],"medium","center",gesture,[])[0][0]
+            im=base.copy()
+            _draw_character(ImageDraw.Draw(im,"RGBA"),a["cx"],a["floor"],a["scale"],
+                            "Ava","neutral",gesture,.2,"",0)
+            diff=ImageChops.difference(im,base).getbbox()
+            self.assertIsNotNone(diff)
+            self.assertGreaterEqual(diff[0],a["bounds"][0]-2)
+            self.assertLessEqual(diff[2],a["bounds"][2]+2)
+            frames.append(im.tobytes())
+        self.assertEqual(len(set(frames)),5)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
