@@ -12,10 +12,24 @@ from typing import Any, Callable
 
 VISUAL_TYPES = {"stickman", "illustration", "map", "diagram", "environment"}
 CAMERAS = {"wide", "medium", "close_up", "overhead", "tracking", "low_angle", "high_angle"}
+GENERIC_MOTION = {
+    "moves around", "moves", "movement", "something moves", "camera moves",
+    "the scene moves", "moving", "motion", "none", "n/a", "na",
+}
+GENERIC_ACTION = {
+    "does something", "action happens", "people move", "they move",
+    "something happens", "standing", "stands", "none", "n/a", "na",
+}
 
 
 def _normalise(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
+
+
+def _is_generic(value: str, phrases: set[str]) -> bool:
+    normalised = re.sub(r"[^a-z0-9 ]+", "", value.lower())
+    normalised = _normalise(normalised)
+    return normalised in phrases or len(normalised.split()) < 3
 
 
 def _extract_json(raw: str) -> dict[str, Any]:
@@ -49,9 +63,11 @@ landscapes, and text-heavy frames. Describe visible physical actions and meaning
 For every scene return: scene_id, narration, visual_intent (specific visible shot description),
 visual_type (one of stickman, illustration, map, diagram, environment), action, setting,
 characters (array), props (array), composition, camera (one of wide, medium, close_up,
-overhead, tracking, low_angle, high_angle), motion (specific movement), on_screen_text
-(short optional label, never narration), sound_cues (array from soft_whoosh, mechanical_impact,
-cinematic_impact; may be empty), duration_seconds (positive number).
+overhead, tracking, low_angle, high_angle), motion (specific physical or camera movement),
+on_screen_text (short optional label, never narration), sound_cues (array from soft_whoosh,
+mechanical_impact, cinematic_impact; may be empty), duration_seconds (positive number).
+Action and motion must each describe a specific visible verb, subject, and result. Never write
+generic phrases such as "moves around", "things happen", or "camera moves".
 Use the same scene IDs and number of scenes as the input. Make shots varied while maintaining
 consistent character design. No markdown fences.
 
@@ -91,8 +107,12 @@ def validate_scene_plan(
         setting = str(scene.get("setting", "")).strip()
         intent = str(scene.get("visual_intent", "")).strip()
         motion = str(scene.get("motion", "")).strip()
-        if min(len(action), len(setting), len(intent), len(motion)) < 8:
+        if len(setting) < 8 or len(intent) < 8:
             raise ValueError(f"Scene {index} needs concrete action, setting, visual intent and motion.")
+        if _is_generic(action, GENERIC_ACTION) or len(action) < 8:
+            raise ValueError(f"Scene {index} needs a concrete action with a visible subject and result.")
+        if _is_generic(motion, GENERIC_MOTION) or len(motion) < 8:
+            raise ValueError(f"Scene {index} needs a concrete action and specific motion.")
         duration = float(scene.get("duration_seconds", 0))
         if duration <= 0:
             raise ValueError(f"Scene {index} duration must be positive.")
