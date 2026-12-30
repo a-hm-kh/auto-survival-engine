@@ -89,3 +89,27 @@ def ground_rows(base,h,horizon,count=7):
     if far>=near:
         return []
     return [horizon+1/((1-t)/far+t/near) for t in (i/count for i in range(1,count))]
+
+
+def focus_strength(camera,actors,composition=""):
+    if not actors or "deep focus" in composition:
+        return 0
+    return {"extreme_close_up":1.0,"close_up":.82,"medium_close_up":.52,
+            "medium":.15,"wide":.035,"low_angle":.13,"high_angle":.10}.get(camera,.10)
+
+
+def apply_background_focus(image,camera,actors,projection,composition=""):
+    """Selective defocus of background plate, not cast, props or captions."""
+    from PIL import Image, ImageDraw, ImageFilter
+    strength=focus_strength(camera,actors,composition)
+    if strength<=0:
+        return image
+    w,h=image.size; u=min(w,h)
+    radius=max(.7,u*.012*strength)
+    blurred=image.filter(ImageFilter.GaussianBlur(radius))
+    # Floor close to the visible foot plane remains crisp.
+    foot=min((a["floor"] for a in actors if a["floor"]<h*1.02),default=h*1.4)
+    fade=max(h*.12,foot-projection["base"])
+    mask=Image.new("L",(1,h))
+    mask.putdata([round(255*clamp((foot-y)/fade,0,1)) for y in range(h)])
+    return Image.composite(blurred,image,mask.resize((w,h),Image.Resampling.BILINEAR))

@@ -298,6 +298,14 @@ SCENES = {
         "visual_type":"environment","setting":"A historic town plaza.","characters":["Mira"],
         "action":"Mira looks up.","camera":"low_angle",
     },
+    "57_shallow_focus_room": {
+        "setting":"A workshop room in daylight.","characters":["Jordan"],"action":"Jordan looks worried.",
+        "camera":"close_up","composition":"shallow focus",
+    },
+    "58_deep_focus_room": {
+        "setting":"A workshop room in daylight.","characters":["Jordan"],"action":"Jordan looks worried.",
+        "camera":"close_up","composition":"deep focus",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

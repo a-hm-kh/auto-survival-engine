@@ -707,6 +707,20 @@ class CartoonRendererTests(unittest.TestCase):
         spacings=[b-a for a,b in zip(rows,rows[1:])]
         self.assertGreater(spacings[-1],spacings[0])
 
+    def test_depth_of_field_keeps_ground_and_deep_focus_intact(self):
+        from engine.production.cartoon_cinema import apply_background_focus
+        from PIL import ImageDraw
+        im=Image.new("RGB",(360,640),"#e0e0e0")
+        d=ImageDraw.Draw(im)
+        for x in range(0,360,12):
+            d.rectangle((x,0,x+5,639),fill="#29333d")
+        actors=[{"floor":530}]
+        p={"base":360}
+        out=apply_background_focus(im,"close_up",actors,p)
+        self.assertIsNotNone(ImageChops.difference(out.crop((0,0,360,300)),im.crop((0,0,360,300))).getbbox())
+        self.assertIsNone(ImageChops.difference(out.crop((0,540,360,640)),im.crop((0,540,360,640))).getbbox())
+        self.assertIsNone(ImageChops.difference(im,apply_background_focus(im,"close_up",actors,p,"deep focus")).getbbox())
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
