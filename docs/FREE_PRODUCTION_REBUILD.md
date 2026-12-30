@@ -36,3 +36,14 @@ those require the scene-plan renderer and a reviewable preview stage.
 - Added tests for vertical resolution, pipeline routing, and deterministic output.
 
 This is the first visual-engine implementation, not a claim that every possible scene already matches the reference reel. The next acceptance step is to render a multi-scene sample, inspect it at phone size, and improve scene-specific environments, pose variety, character continuity, and visual quality before treating the minimum bar as met.
+
+## Cartoon scene fidelity increment
+
+The local Pillow renderer now consumes storyboard camera and composition hints:
+- `close_up` and `wide` alter character scale/framing.
+- A single character can be positioned left or right when the composition requests it.
+- Action cues select pointing, waving, talking, and basic emotional expressions.
+- Explicit props include desk/table, book, phone, and laptop/monitor shapes.
+- The same renderer remains shared by storyboard previews and final raster frames.
+
+This is still a deterministic illustrated-frame renderer, not a full character-animation system. Scene motion is not yet animated between frames, and visual acceptance against the supplied reference reel remains pending a rendered sample review. No paid image/video provider is used.
