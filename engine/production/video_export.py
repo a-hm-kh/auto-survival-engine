@@ -6,6 +6,7 @@ audio; this module does not claim to synthesize a voice.
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import subprocess
 import tempfile
@@ -17,6 +18,21 @@ from .raster_renderer import render_scene_png
 
 def _seconds(value: float) -> str:
     return f"{max(0.0, float(value)):.3f}"
+
+
+def scene_frame_schedule(duration: float, fps: int) -> list[tuple[float, float]]:
+    """Return (scene-local timestamp, frame duration) pairs with exact total duration."""
+    duration = float(duration)
+    if duration <= 0 or fps < 1:
+        raise ValueError("Duration and fps must be positive")
+    frame_count = max(1, int(math.ceil(duration * fps - 1e-9)))
+    schedule = []
+    remaining = duration
+    for index in range(frame_count):
+        frame_duration = min(1.0 / fps, remaining)
+        schedule.append((index / fps, frame_duration))
+        remaining -= frame_duration
+    return schedule
 
 
 def fit_scene_durations_to_audio(blueprint: dict[str, Any], audio_duration: float) -> dict[str, Any]:
@@ -159,15 +175,14 @@ def assemble_video(
         entries=[]
         for index,scene in enumerate(scenes):
             scene_duration = float(scene["duration_seconds"])
-            frame_count = max(1, int(round(scene_duration * fps)))
             cues = (str(scene.get("action", "")) + " " + str(scene.get("motion", ""))).lower()
             animated = any(word in cues for word in ("wave", "waving", "greet", "raise a hand"))
-            for frame_index in range(frame_count):
+            for frame_index, (local_time, frame_duration) in enumerate(scene_frame_schedule(scene_duration, fps)):
                 frame = work / f"scene-{index:04d}-frame-{frame_index:05d}.png"
-                local_time = frame_index / fps if animated else 0.0
-                render_scene_png(scene, frame, width=width, height=height, time_seconds=local_time)
+                render_scene_png(scene, frame, width=width, height=height,
+                                 time_seconds=local_time if animated else 0.0)
                 escaped = str(frame).replace("\\", "/").replace("'", "'\\''")
-                entries.append(f"file '{escaped}'\nduration {_seconds(1 / fps)}\n")
+                entries.append(f"file '{escaped}'\nduration {_seconds(frame_duration)}\n")
         # Concat demuxer uses the final image once more to honor the last duration.
         entries.append(entries[-1].split("\nduration",1)[0]+"\n")
         concat.write_text("".join(entries),encoding="utf-8")
