@@ -282,8 +282,8 @@ def create_project(payload:BlueprintRequest):
 
 
 @app.get("/api/youtube/status")
-def youtube_status():
-    return youtube_channel.oauth_status()
+def youtube_status(refresh: bool = False):
+    return youtube_channel.oauth_status(refresh=refresh)
 
 @app.put("/api/youtube/oauth-client")
 def save_youtube_oauth_client(payload: YouTubeOAuthClientRequest):
