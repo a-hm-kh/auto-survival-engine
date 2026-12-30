@@ -139,6 +139,38 @@ class CartoonRendererTests(unittest.TestCase):
 
 
 
+    def test_nodding_motion_changes_head_position_over_time(self):
+        scene = {
+            "visual_type": "illustration",
+            "setting": "A sunny park.",
+            "action": "Alex agrees.",
+            "motion": "Alex nods in agreement.",
+            "characters": ["Alex"],
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            first = render_cartoon_scene(scene, Path(temp) / "nod0.png",
+                                         width=360, height=640, time_seconds=0.0)
+            second = render_cartoon_scene(scene, Path(temp) / "nod1.png",
+                                          width=360, height=640, time_seconds=0.25)
+            with Image.open(first) as a, Image.open(second) as b:
+                self.assertIsNotNone(ImageChops.difference(a, b).getbbox())
+
+    def test_breathing_motion_changes_upper_body_over_time(self):
+        scene = {
+            "visual_type": "illustration",
+            "setting": "A quiet room.",
+            "action": "Alex waits calmly.",
+            "motion": "Alex breathes gently.",
+            "characters": ["Alex"],
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            first = render_cartoon_scene(scene, Path(temp) / "breath0.png",
+                                         width=360, height=640, time_seconds=0.0)
+            second = render_cartoon_scene(scene, Path(temp) / "breath1.png",
+                                          width=360, height=640, time_seconds=0.45)
+            with Image.open(first) as a, Image.open(second) as b:
+                self.assertIsNotNone(ImageChops.difference(a, b).getbbox())
+
     def test_character_blinks_at_a_repeatable_time_interval(self):
         scene = {
             "visual_type": "illustration",
