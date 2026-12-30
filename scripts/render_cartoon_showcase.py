@@ -165,6 +165,14 @@ SCENES = {
         "setting":"A quiet studio room.","characters":["Ava","Jordan","Taylor"],
         "action":"Taylor talks to Ava.","camera":"medium","sample_time":.22,
     },
+    "27_angry_close_up": {
+        "setting":"A quiet office.","characters":["Ava"],"camera":"close_up",
+        "action":"Ava is angry about the surprising news.",
+    },
+    "28_laughing_close_up": {
+        "setting":"A bright studio room.","characters":["Ava"],"camera":"close_up",
+        "action":"Ava laughs with delight.","motion":"Ava laughs.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

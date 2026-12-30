@@ -136,11 +136,12 @@ def _scene_performance(scene,names):
             matches.extend((j,i) for j in range(len(tokens)-len(parts)+1)
                            if tokens[j:j+len(parts)]==parts)
     active=min(matches)[1] if matches else 0
-    mood=("surprised" if has("surpris","shock","startl","discover","realiz") else
-          "happy" if has("smil","laugh","celebrat","happy","cheer","delight") else
+    # Explicit emotional adjectives take priority over neutral story events.
+    mood=("angry" if has("angry","furious","frustrat") else
           "sad" if has("sad","cry","regret","griev") else
-          "angry" if has("angry","furious","frustrat") else
-          "worried" if has("worr","anxious","nervous","fear") else "neutral")
+          "worried" if has("worr","anxious","nervous","fear") else
+          "happy" if has("smil","laugh","celebrat","happy","cheer","delight") else
+          "surprised" if has("surpris","shock","startl","discover","realiz") else "neutral")
     gesture=("point" if has("point","indicat") or "reach toward" in cues else
              "wave" if has("wave","waving","greet","hello") or "raise a hand" in cues else
              "walk" if has("walk","strid","stroll","march") else
@@ -475,7 +476,10 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
 
     eyes=63+nod
     turn=3 if look_to or held_phone or gesture in ("point","talk") else 0
-    blink=2.82 < phase%3.7 < 2.98
+    # Desynchronise blinks by character while retaining the lead's existing
+    # animation interval. The phase drives a soft partial eyelid closure.
+    blink_phase=(phase+(index%5)*.41)%3.7
+    blink=2.82 < blink_phase < 2.98
     for sign in (-1,1):
         x=sign*21+turn
         by=eyes-16
@@ -487,8 +491,9 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         bw=11*ident["brow"]
         pts=_bezier(p(x-bw,by-tilt),p(x-4,by-4),p(x+4,by-4),p(x+bw,by+tilt))
         _line(draw,pts,hair,max(1,round(3.2*s)))
-        if blink:
-            line([(x-10,eyes),(x+10,eyes)],INK,2.5)
+        if blink or (mood=="happy" and "laugh" in motion):
+            pts=_bezier(p(x-10,eyes),p(x-4,eyes-4),p(x+4,eyes-4),p(x+10,eyes))
+            _line(draw,pts,INK,max(1,round(2.5*s)))
         else:
             eh=11 if mood=="surprised" else 5.5 if mood=="angry" else (7,8,9)[ident["eye_shape"]]
             ew=(11,12,12.5)[ident["eye_shape"]]
@@ -497,11 +502,13 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
                   ((x+ew,eyes),(x+ew*.50,eyes+eh),(x-ew*.55,eyes+eh),(x-ew,eyes))],
                  "#f5f2eb" if lighting!="night" else "#d2dbe4",INK,max(1,sw//2))
             gaze=2.5 if turn else 0
-            iris_r=min(5.0,eh*.63)
-            ellipse(x-iris_r+gaze,eyes-iris_r,x+iris_r+gaze,eyes+iris_r,ident["iris"],INK,max(1,sw//3))
-            ellipse(x-2.5+gaze,eyes-2.5,x+2.5+gaze,eyes+3,INK)
-            ellipse(x-3+gaze,eyes-4,x+0+gaze,eyes-1,"#ffffff")
-            ellipse(x+1+gaze,eyes+2,x+2.2+gaze,eyes+3.2,_shade(ident["iris"],highlight,.54))
+            gy=1.7 if held_phone or mood=="sad" else -1 if mood=="surprised" else 0
+            iris_r=min(5.0,eh*.55)
+            ey=eyes+gy
+            ellipse(x-iris_r+gaze,ey-iris_r,x+iris_r+gaze,ey+iris_r,ident["iris"],INK,max(1,sw//3))
+            ellipse(x-2.3+gaze,ey-2.3,x+2.3+gaze,ey+2.6,INK)
+            ellipse(x-2.8+gaze,ey-3.2,x-.3+gaze,ey-.7,"#ffffff")
+            ellipse(x+1+gaze,ey+1,x+2.2+gaze,ey+2.2,_shade(ident["iris"],highlight,.54))
             pts=_bezier(p(x-ew,eyes),p(x-ew*.48,eyes-eh-3),p(x+ew*.56,eyes-eh-2),p(x+ew,eyes))
             _line(draw,pts,hair,max(1,round(1.9*s)))
             line([(x-ew*.64,eyes-eh-5),(x,eyes-eh-7),(x+ew*.50,eyes-eh-5)],
@@ -533,7 +540,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         ellipse(-5,my+9,5,my+12,"#d18a84")
         for side in (-1,1):
             line([(side*(mouth+1),my),(side*(mouth+3),my-2)],skin_shadow,1.3)
-    elif mood=="surprised" or (gesture=="talk" and math.sin(phase*math.tau*2)>0):
+    elif mood=="surprised" or (gesture=="talk" and mood=="neutral" and math.sin(phase*math.tau*2)>0):
         path([((-8,my),(-6,my-7),(7,my-7),(9,my)),
               ((9,my),(11,my+11),(-8,my+17),(-8,my))],"#743e3c",INK,max(1,sw//2))
         ellipse(-4,my+6,5,my+10,"#d18a84")
@@ -542,7 +549,9 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         _line(draw,pts,INK,max(1,round(2.5*s)))
         line([(-5,my+10),(5,my+10)],skin_shadow,1.5)
     elif mood=="angry":
-        line([(-12,my+3),(0,my),(12,my+3)],INK,3)
+        hpath([((-12,100),(-5,94),(5,94),(12,100)),
+               ((12,100),(5,105),(-5,105),(-12,100))],"#693f3b")
+        line([(-8,my),(0,my-1),(8,my)],pale,2.2)
     elif mood=="worried":
         path([((-11,my+3),(-6,my-7),(5,my-7),(11,my+3)),
               ((11,my+3),(4,my+6),(-4,my+6),(-11,my+3))],"#743e3c",INK,max(1,sw//2))
@@ -844,10 +853,11 @@ def _render_native(scene, output, width, height, time_seconds):
         facing=actor["facing"]
         if i!=active:
             facing=1 if actors[active]["cx"]>actor["cx"] else -1
+        reaction="neutral" if mood in ("angry","sad","worried") else "happy" if mood=="happy" and len(actors)>1 else "neutral"
         _draw_character(draw,actor["cx"],actor["floor"],actor["scale"],name,
-                        mood if i==active else "neutral",actor["gesture"],
+                        mood if i==active else reaction,actor["gesture"],
                         max(0.0,float(time_seconds)),
-                        (str(scene.get("action",""))+" "+str(scene.get("motion",""))) if i==active else "",i,
+                        (str(scene.get("action",""))+" "+str(scene.get("motion",""))) if i==active else "breathe",i,
                         facing,actor["held_phone"],actor["point_down"],lighting,
                         look_to=(i!=active and len(actors)>1))
     _scene_props(draw,props,prop_bounds,interactive=any(a["point_down"] for a in actors))

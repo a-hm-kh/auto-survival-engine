@@ -495,6 +495,14 @@ class CartoonRendererTests(unittest.TestCase):
                 for key in ("outerwear","hair_length","hair_style","eye_shape","jaw_shape"):
                     self.assertEqual(lit[key],identity[key])
 
+    def test_explicit_emotion_overrides_story_event_and_speaker_action(self):
+        from engine.production.cartoon_renderer import _scene_performance
+        for mood,text in (("happy","Ava smiles after discovering a secret."),
+                          ("sad","Ava talks sadly about a discovery."),
+                          ("angry","Ava is angry about the surprising news."),
+                          ("worried","Ava is worried after discovering a message.")):
+            self.assertEqual(_scene_performance({"action":text},["Ava"])[1],mood)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
