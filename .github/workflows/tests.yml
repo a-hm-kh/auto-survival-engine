@@ -12,8 +12,8 @@ permissions:
 
 jobs:
   comprehensive:
-    name: Comprehensive tests (\${{ matrix.os }})
-    runs-on: \${{ matrix.os }}
+    name: Comprehensive tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -22,17 +22,14 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: pip
-
       - name: Install FFmpeg (Ubuntu)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
-
       - name: Install FFmpeg (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -43,19 +40,15 @@ jobs:
           if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
             throw "FFmpeg was not found on PATH after installation."
           }
-
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
-
       - name: Run complete test suite
         run: python -m unittest discover -s tests -v
-
       - name: Generate cartoon visual acceptance pack (Ubuntu)
         if: runner.os == 'Linux'
         run: python scripts/render_cartoon_showcase.py --output-dir cartoon-showcase
-
       - name: Upload cartoon visual acceptance pack (Ubuntu)
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
@@ -63,12 +56,11 @@ jobs:
           name: cartoon-visual-acceptance-pack
           path: cartoon-showcase/*.png
           if-no-files-found: error
-
       - name: Verify Windows launcher
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $launcher = Get-Content run_windows.bat -Raw
-          if ($launcher -notmatch 'backend\\.app\\.main') {
+          if ($launcher -notmatch 'backend\.app\.main') {
             throw "Windows launcher does not start the local FastAPI application."
           }
