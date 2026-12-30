@@ -351,6 +351,10 @@ SCENES = {
         "setting":"A quiet studio room.","characters":["Mira"],"camera":"medium",
         "action":"Mira walks slowly.","sample_time":.16,
     },
+    "70_A8_weight_transfer": {
+        "setting":"A quiet studio room.","characters":["Alex"],"camera":"medium",
+        "action":"Alex walks calmly.","sample_time":.4,
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

@@ -843,6 +843,20 @@ class CartoonRendererTests(unittest.TestCase):
                     self.assertLess(abs(ankle[0]-end*p["stance"]),5)
                     self.assertGreater(knee[1],root[1])
 
+    def test_a8_balance_shift_does_not_move_the_planted_foot(self):
+        import math
+        from engine.production.cartoon_anatomy import balance_shift,gait,leg_pose,body_profile
+        self.assertEqual(balance_shift("rest",.4),0)
+        p=body_profile("Ava")
+        for i in range(40):
+            t=i/40; shift=balance_shift("walk",t)
+            self.assertLessEqual(abs(shift),3.5)
+            for sign,end,lift in gait(t):
+                a,_,w=leg_pose(p,1,sign,end,lift,shift)
+                old,_,old_w=leg_pose(p,1,sign,end,lift,0)
+                self.assertAlmostEqual(a[0]-old[0],shift)
+                self.assertLess(math.dist(w,old_w),5)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

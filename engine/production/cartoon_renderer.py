@@ -16,7 +16,7 @@ import tempfile
 from PIL import Image, ImageDraw, ImageFont
 
 from .cartoon_sets import draw_background, sky_palette
-from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments, hand_point, leg_pose
+from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments, hand_point, leg_pose, balance_shift
 from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
                               light_background, draw_cast_shadow, add_foreground_layer)
 
@@ -193,6 +193,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     profile=body_profile(name)
     dims=torso_dimensions(profile,build)
     part="body"
+    shift=balance_shift(gesture,phase)
     motion = str(motion).lower()
     nod = math.sin(phase*math.tau*1.15)*4 if "nod" in motion or "agree" in motion else 0
     breath = (math.sin(phase*math.tau*.55)+1)*2 if any(
@@ -201,8 +202,10 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     def p(x,y):
         # Hair and facial coordinates shrink together, not independently.
         from_x=body_x(x,y,part,profile)
-        return (round(cx+facing*from_x*s),
-                round(top+(y if part=="rig" else anatomical_y(y,profile["head_ratio"],profile["hip"]))*s))
+        physical_y=y if part in ("rig","pelvis") else anatomical_y(y,profile["head_ratio"],profile["hip"])
+        if part in ("head","torso","pelvis") or (part=="body" and physical_y<profile["hip"]):
+            from_x+=shift
+        return (round(cx+facing*from_x*s),round(top+physical_y*s))
     def box(x0,y0,x1,y1):
         a,b=p(x0,y0),p(x1,y1)
         return (min(a[0],b[0]),min(a[1],b[1]),max(a[0],b[0]),max(a[1],b[1]))
@@ -315,12 +318,14 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     part="rig"
     hip=profile["hip"]
     waist=profile["waist"]*build
+    part="pelvis"
     path([((-30*waist,hip-14),(-34*waist,hip-5),(-34*waist,hip+8),(-26*waist,hip+19)),
           ((-26*waist,hip+19),(-12,hip+22),(12,hip+22),(26*waist,hip+19)),
           ((26*waist,hip+19),(34*waist,hip+8),(34*waist,hip-5),(30*waist,hip-14)),
           ((30*waist,hip-14),(12,hip-18),(-12,hip-18),(-30*waist,hip-14))],pants)
+    part="rig"
     for sign,end,lift in sorted(stepping,key=lambda item:-item[2]):
-        root,knee,ankle=leg_pose(profile,build,sign,end,lift)
+        root,knee,ankle=leg_pose(profile,build,sign,end,lift,shift)
         # Preserve the actual target ankle and foot contact. A rare reach
         # clamp is absorbed by the trouser cuff rather than moving the sole.
         target=(end*profile["stance"],anatomical_y(372-lift,profile["head_ratio"],hip))
@@ -347,6 +352,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     # in the same physical coordinates, after the anatomical y remapping.
     part="rig"
     left,right=arm_pose(profile,build,gesture,phase,held_phone,point_down,breath)
+    left,right=([tuple((x+shift,y)) for x,y in arm] for arm in (left,right))
     for points in (left,right):
         limb(points,skin,19)
         # Fabric follows the same connected rig as the arm. Sleeve thickness

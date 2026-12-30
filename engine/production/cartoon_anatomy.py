@@ -163,3 +163,9 @@ def leg_pose(profile,build,sign,end,lift,hip_shift=0):
     root,knee,ankle=two_bone(hip,ankle,upper,lower,
                             (sign*34+hip_shift,profile["hip"]+standing*.51))
     return root,knee,ankle
+
+
+def balance_shift(gesture,phase):
+    """Small lateral weight transfer, not an independent floating body."""
+    import math
+    return 3.5*math.cos(phase*math.tau*1.25) if gesture=="walk" else 0.
