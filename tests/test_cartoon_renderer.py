@@ -503,6 +503,16 @@ class CartoonRendererTests(unittest.TestCase):
                           ("worried","Ava is worried after discovering a message.")):
             self.assertEqual(_scene_performance({"action":text},["Ava"])[1],mood)
 
+    def test_building_planes_share_roof_and_wall_edges(self):
+        from engine.production.cartoon_architecture import building_geometry
+        geo=building_geometry(10,20,70,180,16)
+        self.assertEqual(geo["front"][1],geo["side"][0])
+        self.assertEqual(geo["front"][1],geo["roof"][3])
+        self.assertEqual(geo["side"][1],geo["roof"][2])
+        self.assertEqual(geo["front"][2],geo["side"][3])
+        self.assertGreater(geo["side"][1][0],geo["front"][1][0])
+        self.assertLess(geo["roof"][1][1],geo["front"][0][1])
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

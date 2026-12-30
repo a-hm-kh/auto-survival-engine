@@ -4,6 +4,8 @@ from __future__ import annotations
 from PIL import ImageDraw
 import re
 
+from .cartoon_architecture import facade
+
 
 def mix(a,b,t):
     x=tuple(int(a[i:i+2],16) for i in (1,3,5))
@@ -154,25 +156,15 @@ def city(draw,w,h,horizon,mode,street_mode="road"):
     distant="#a5bec7" if mode=="day" else "#737e91"
     for x,bw,bh in ((.04,.11,.63),(.25,.12,.69),(.46,.13,.56),(.73,.12,.72),(.91,.10,.62)):
         draw.rectangle((w*x,horizon*(1-bh),w*(x+bw),horizon),fill=distant)
-    buildings=[(.00,.29,.38,"#8da6b2"),(.18,.22,.54,"#9cafb8"),(.38,.25,.43,"#839ba8"),
-               (.61,.20,.60,"#91a7b0"),(.80,.23,.46,"#9aadb3")]
+    buildings=[(.00,.29,.46,"#aeb9b7","stone"),(.18,.22,.54,"#93aeb7","glass"),
+               (.38,.25,.48,"#c2b49b","stone"),(.61,.20,.60,"#91a7b0","glass"),
+               (.80,.23,.46,"#b6a99a","stone")]
     masts=[]
-    for index,(x,bw,bh,color) in enumerate(buildings):
+    for index,(x,bw,bh,color,style) in enumerate(buildings):
         left,right=int(w*x),int(w*(x+bw)); top=int(horizon*(1-bh))
         if mode!="day": color=mix(color,"#33455d",.52 if mode=="night" else .23)
-        draw.rectangle((left,top,right,horizon),fill=color)
-        draw.rectangle((left,top,min(right,left+int(w*.014)),horizon),fill=mix(color,"#596e79",.22))
-        draw.line((left,top,right,top),fill=mix(color,"#eef1e8",.35),width=max(1,w//300))
-        for yy in range(top+int(h*.035),horizon-int(h*.09),max(1,int(h*.065))):
-            for xx in range(left+int(w*.025),right-int(w*.02),max(1,int(w*.055))):
-                lit=mode!="night" or (xx+yy)//max(1,int(w*.05))%3!=0
-                draw.rectangle((xx,yy,xx+int(w*.025),yy+int(h*.03)),
-                               fill="#e8d9ad" if lit else "#48596c")
-        gy=horizon-int(h*.075)
-        draw.rectangle((left+int(w*.025),gy,right-int(w*.025),horizon),
-                       fill=mix(color,"#516b75",.30))
-        draw.rectangle((left+int(w*.03),gy,right-int(w*.03),gy+int(h*.01)),
-                       fill=mix(color,"#e1ddc2",.30))
+        depth=w*(.035+.009*(index%2))
+        facade(draw,left,top,right,horizon,depth,color,mode,style)
         if index in (1,3): masts.append(((left+right)//2,top))
     for xx,top in masts:
         antenna_top=top-int(h*.055)

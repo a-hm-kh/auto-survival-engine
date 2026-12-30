@@ -173,6 +173,11 @@ SCENES = {
         "setting":"A bright studio room.","characters":["Ava"],"camera":"close_up",
         "action":"Ava laughs with delight.","motion":"Ava laughs.",
     },
+    "29_modern_architecture": {
+        "visual_type":"environment","setting":"A modern downtown city street.",
+        "visual_intent":"Modern architecture, glass offices and stone storefronts.",
+        "characters":[],"camera":"wide",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",
