@@ -113,3 +113,51 @@ def apply_background_focus(image,camera,actors,projection,composition=""):
     mask=Image.new("L",(1,h))
     mask.putdata([round(255*clamp((foot-y)/fade,0,1)) for y in range(h)])
     return Image.composite(blurred,image,mask.resize((w,h),Image.Resampling.BILINEAR))
+
+
+def light_direction(setting,composition=""):
+    from .cartoon_sets import setting_kind
+    words=(str(setting)+" "+str(composition)).lower()
+    if "light from the left" in words or "left light" in words:
+        return -1
+    if "light from the right" in words or "right light" in words:
+        return 1
+    return -1 if setting_kind(str(setting))=="indoor" else 1
+
+
+def light_background(image,setting,mode,projection,composition=""):
+    """Low-frequency key light and air perspective; no cast or caption blur."""
+    from PIL import Image
+    w,h=image.size; side=light_direction(setting,composition)
+    key_x=.18 if side==-1 else .82
+    key_y=.32 if "room" in str(setting).lower() else .17
+    color=(255,222,175) if mode=="dusk" else (206,223,250) if mode=="night" else (255,243,215)
+    # Small sampled mask is interpolated smoothly at output resolution.
+    mw,mh=48,72
+    mask=Image.new("L",(mw,mh))
+    data=[]
+    for y in range(mh):
+        for x in range(mw):
+            dx=(x/(mw-1)-key_x)/.58
+            dy=(y/(mh-1)-key_y)/.64
+            data.append(round((26 if mode=="dusk" else 18)*math.exp(-(dx*dx+dy*dy)*1.7)))
+    mask.putdata(data)
+    return Image.composite(Image.new("RGB",(w,h),color),image,
+                           mask.resize((w,h),Image.Resampling.BILINEAR))
+
+
+def draw_cast_shadow(draw,actor,w,h,setting,lighting,composition=""):
+    floor=actor["floor"]; s=actor["scale"]; x=actor["cx"]
+    if floor>h*1.02 or floor<h*.20:
+        return
+    side=light_direction(setting,composition)
+    reach=s*(145 if lighting=="dusk" else 85 if lighting=="night" else 104)
+    dx=-side*reach
+    dy=s*(22 if lighting=="dusk" else 17)
+    # Anchored tapered shadow. All polygons originate at the two planted feet.
+    for i,(width,alpha) in enumerate(((1.0,12),(.74,16),(.46,16))):
+        half=s*50*width
+        end=s*(24-4*i)*width
+        draw.polygon([(x-half,floor-s*3),(x+half,floor-s*3),
+                      (x+dx+end,floor+dy),(x+dx-end,floor+dy+s*6)],
+                     fill=(34,43,57,alpha))

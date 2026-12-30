@@ -721,6 +721,20 @@ class CartoonRendererTests(unittest.TestCase):
         self.assertIsNone(ImageChops.difference(out.crop((0,540,360,640)),im.crop((0,540,360,640))).getbbox())
         self.assertIsNone(ImageChops.difference(im,apply_background_focus(im,"close_up",actors,p,"deep focus")).getbbox())
 
+    def test_directional_shadow_moves_away_from_key_light(self):
+        from engine.production.cartoon_cinema import draw_cast_shadow
+        from PIL import ImageDraw
+        base=Image.new("RGB",(360,640),"#e5d7be")
+        a=base.copy(); b=base.copy()
+        actor={"cx":180,"floor":500,"scale":1}
+        draw_cast_shadow(ImageDraw.Draw(a,"RGBA"),actor,360,640,"room","day","light from the left")
+        draw_cast_shadow(ImageDraw.Draw(b,"RGBA"),actor,360,640,"room","day","light from the right")
+        left=ImageChops.difference(base,a).getbbox()
+        right=ImageChops.difference(base,b).getbbox()
+        self.assertGreater(left[2],right[2])
+        self.assertGreater(left[0],right[0])
+        self.assertLessEqual(left[1],500)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

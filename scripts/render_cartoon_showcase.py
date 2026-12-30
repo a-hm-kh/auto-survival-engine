@@ -306,6 +306,14 @@ SCENES = {
         "setting":"A workshop room in daylight.","characters":["Jordan"],"action":"Jordan looks worried.",
         "camera":"close_up","composition":"deep focus",
     },
+    "59_sunset_directional_shadow": {
+        "setting":"An autumn park at sunset.","characters":["Ava"],"action":"Ava stands calmly.",
+        "camera":"medium","composition":"light from the right",
+    },
+    "60_window_key_light": {
+        "setting":"A warm living room in daylight.","characters":["Mira","Noah"],
+        "action":"Mira talks to Noah.","camera":"medium","composition":"light from the left","sample_time":.2,
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

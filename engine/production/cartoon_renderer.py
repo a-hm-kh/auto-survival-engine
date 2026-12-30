@@ -17,7 +17,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .cartoon_sets import draw_background, sky_palette
 from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait
-from .cartoon_cinema import camera_name, camera_geometry, perspective_cast, apply_background_focus
+from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
+                              light_background, draw_cast_shadow)
 
 INK = "#26313b"
 PALETTE = ["#3f7898", "#bd624e", "#63866d", "#8b719e", "#c18a3d", "#477f7b"]
@@ -1002,8 +1003,12 @@ def _render_native(scene, output, width, height, time_seconds):
     _background(image,setting,visual_type,projection["base"]/height,scene.get("visual_intent",""),
                 scene.get("suggested_assets") or (),_city_ground_mode(actors,width,setting),projection)
     image=apply_background_focus(image,camera,actors,projection,composition)
-    draw=ImageDraw.Draw(image,"RGBA")
     lighting=sky_palette((setting+" "+str(scene.get("visual_intent",""))).lower())[2]
+    image=light_background(image,setting,lighting,projection,composition)
+    draw=ImageDraw.Draw(image,"RGBA")
+    # Paint all shadows under the cast before any actor can obscure another.
+    for actor in actors:
+        draw_cast_shadow(draw,actor,width,height,setting,lighting,composition)
     for i in sorted(range(len(actors)),key=lambda i:(actors[i]["depth"],actors[i]["floor"])):
         name,actor=names[i],actors[i]
         facing=actor["facing"]
