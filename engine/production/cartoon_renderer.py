@@ -42,6 +42,12 @@ def _identity(name: str):
         "hair_style": digest[3] % 4,
         "face": digest[4] % 3,
         "accent": PALETTE[digest[5] % len(PALETTE)],
+        "build": (.90, 1.0, 1.10)[digest[6] % 3],
+        "garment": digest[7] % 3,
+        "pants": ("#344957","#4e495c","#3a5152")[digest[8] % 3],
+        "iris": ("#513b30","#38585c","#44523c")[digest[9] % 3],
+        "brow": (.82, 1.0, 1.12)[digest[10] % 3],
+        "nose": digest[11] % 3,
     }
 
 
@@ -218,10 +224,11 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     shirt_shadow = _shade(shirt, INK, .28)
     shirt_light = _shade(shirt, "#fff5db", .28)
     hair_light = _shade(hair, "#e2b58a", .23)
-    digest = hashlib.sha256(name.encode("utf-8")).digest()
-    build = (.88, 1.0, 1.12)[digest[6] % 3]
+    build = ident["build"]
     face = (45, 50, 54)[ident["face"]]
-    garment = digest[7] % 3
+    garment = ident["garment"]
+    skin_light = _shade(skin, "#ffe8cd", .28)
+    seam = _shade(shirt, INK, .17)
     sw = max(1, round(2.6*s))
     top = floor - 390*s
     motion = str(motion).lower()
@@ -251,21 +258,35 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         x,y=points[-1]
         ellipse(x-width/2,y-width/2,x+width/2,y+width/2,color)
     def hand(x,y):
-        ellipse(x-11,y-13,x+11,y+12,skin,INK)
-        line([(x-4,y+2),(x+3,y+4)],skin_shadow,1.3)
+        path([((x-9,y-9),(x-14,y-2),(x-12,y+8),(x-6,y+11)),
+              ((x-6,y+11),(x+1,y+15),(x+10,y+11),(x+11,y+3)),
+              ((x+11,y+3),(x+13,y-5),(x+8,y-10),(x+4,y-8)),
+              ((x+4,y-8),(x+1,y-14),(x-6,y-13),(x-9,y-9))],skin)
+        line([(x-5,y+2),(x-1,y+5),(x+5,y+4)],skin_shadow,1.3)
+        line([(x-6,y-4),(x-2,y-7)],skin_light,1.8)
 
     if not held_phone:
         ellipse(-71,379,71,398,"#6e7466")
     # Legs start at the pelvis, not inside the head or shoulders.
-    pants = ("#344957","#4e495c","#3a5152")[digest[8]%3]
+    pants = ident["pants"]
     for sign in (-1,1):
         x=sign*25*build
         end=sign*35
-        poly([(x-19,252),(x+19,252),(end+13,372),(end-13,372)],pants)
-        line([(x+7,274),(end+5,351)],_shade(pants,"#a9b5b4",.3),2)
-        draw.rounded_rectangle(box(end-24,365,end+24,390),radius=max(1,round(8*s)),
-                               fill="#303944",outline=INK,width=sw)
-        line([(end-15,373),(end+12,373)],"#82909a",2)
+        path([((x-19,252),(x-21,285),(end-15,324),(end-13,372)),
+              ((end-13,372),(end-7,377),(end+6,377),(end+13,372)),
+              ((end+13,372),(end+15,326),(x+21,284),(x+19,252)),
+              ((x+19,252),(x+5,250),(x-4,250),(x-19,252))],pants)
+        poly([(x+6,264),(x+17,263),(end+12,369),(end+3,372)],
+             _shade(pants,INK,.30),None)
+        line([(x-10,278),(end-5,315),(end-7,353)],_shade(pants,"#a9b5b4",.25),1.8)
+        line([(end-8,357),(end+6,355)],_shade(pants,INK,.22),1.6)
+        path([((end-14,366),(end-21,368),(end-23,373),(end-24,379)),
+              ((end-24,379),(end-25,388),(end-19,390),(end-10,390)),
+              ((end-10,390),(end+6,390),(end+20,391),(end+23,386)),
+              ((end+23,386),(end+25,377),(end+14,373),(end+9,367)),
+              ((end+9,367),(end+1,364),(end-8,364),(end-14,366))],"#303944")
+        line([(end-21,384),(end-9,386),(end+19,385)],"#a0a9a9",2.4)
+        line([(end-8,372),(end+5,372)],"#788a94",1.8)
 
     shoulder=143-breath
     left=[(-43*build,shoulder+11),(-65,198),(-64,249)]
@@ -283,6 +304,16 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         right=[(43*build,shoulder+11),(77,190),(93,170)]
     for points in (left,right):
         limb(points,skin,19)
+        # Separate sleeve, cuff and forearm; use the actual shoulder-to-elbow axis.
+        a,e=points[:2]
+        cuff=(a[0]+(e[0]-a[0])*.58,a[1]+(e[1]-a[1])*.58)
+        dx,dy=e[0]-a[0],e[1]-a[1]
+        length=max(1,math.hypot(dx,dy))
+        nx,ny=-dy/length*12,dx/length*12
+        poly([(a[0]+nx,a[1]+ny),(cuff[0]+nx,cuff[1]+ny),
+              (cuff[0]-nx,cuff[1]-ny),(a[0]-nx,a[1]-ny)],shirt)
+        line([(cuff[0]+nx*.78,cuff[1]+ny*.78),
+              (cuff[0]-nx*.78,cuff[1]-ny*.78)],shirt_light,2.4)
         hand(*points[-1])
     if gesture=="wave" and not held_phone:
         x,y=right[-1]
@@ -306,8 +337,13 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
           ((48*b,187),(54*b,173),(65*b,155),(54*b,145)),
           ((54*b,145),(42*b,134),(27,135),(16,135)),
           ((16,135),(9,153),(-9,153),(-16,135))],shirt)
-    poly([(30*b,149),(48*b,159),(43*b,250),(32*b,264),(22*b,264)],shirt_shadow,None)
-    line([(-31*b,177),(-29*b,216),(-33*b,247)],shirt_light,2.4)
+    path([((30*b,149),(44*b,155),(48*b,167),(42*b,190)),
+          ((42*b,190),(39*b,217),(40*b,249),(32*b,264)),
+          ((32*b,264),(24*b,266),(17*b,266),(14*b,266)),
+          ((14*b,266),(27*b,230),(26*b,185),(30*b,149))],shirt_shadow,None)
+    line([(-31*b,177),(-29*b,196),(-30*b,216)],shirt_light,2.4)
+    line([(-35*b,246),(-18*b,251),(-8*b,251)],seam,1.8)
+    line([(19*b,236),(30*b,231)],seam,1.6)
     if garment==0:
         poly([(-17,137),(0,154),(-14,166),(-25,146)],"#f1eadc")
         poly([(17,137),(0,154),(14,166),(25,146)],"#f1eadc")
@@ -328,6 +364,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         x=sign*face
         ellipse(x-10,52+nod,x+10,79+nod,skin,INK)
         ellipse(x-4,59+nod,x+4,73+nod,skin_shadow)
+        line([(x-2,63+nod),(x+1,61+nod),(x+3,66+nod)],skin_light,1.5)
     jaw=face*(.65 if ident["face"]==0 else .84)
     hpath([((0,5),(-face,2),(-face-3,26),(-face,60)),
            ((-face,60),(-face,90),(-jaw,116),(0,124)),
@@ -350,8 +387,11 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     elif style==3:
         ellipse(-face-5,20+nod,-face+12,65+nod,hair)
         ellipse(face-12,20+nod,face+5,65+nod,hair)
-    for x in (-25,-9,7):
-        line([(x-8,13+nod),(x,8+nod),(x+12,10+nod)],hair_light,1.8)
+    # Curved highlights follow the hair mass instead of zig-zag markings.
+    for j in range(3):
+        x=-31+j*19
+        pts=_bezier(p(x-7,18+nod),p(x+1,8+nod),p(x+13,5+nod),p(x+23,12+nod))
+        _line(draw,pts,hair_light,max(1,round(1.7*s)))
 
     eyes=63+nod
     blink=2.82 < phase%3.7 < 2.98
@@ -363,17 +403,27 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         tilt=sign*5 if mood in ("sad","angry") else 0
         if mood=="angry":
             tilt=-tilt
-        line([(x-12,by-tilt),(x,by-2),(x+12,by+tilt)],hair,3.8)
+        bw=11*ident["brow"]
+        pts=_bezier(p(x-bw,by-tilt),p(x-4,by-4),p(x+4,by-4),p(x+bw,by+tilt))
+        _line(draw,pts,hair,max(1,round(3.2*s)))
         if blink:
             line([(x-10,eyes),(x+10,eyes)],INK,2.5)
         else:
-            eh=12 if mood=="surprised" else 8
-            ellipse(x-11,eyes-eh,x+11,eyes+eh,"#fffaf1",INK,max(1,sw//2))
-            gaze=2 if gesture in ("point","talk") else 0
-            ellipse(x-5+gaze,eyes-5,x+6+gaze,eyes+7,"#35434a")
-            ellipse(x-2+gaze,eyes-4,x+1+gaze,eyes-1,"#ffffff")
-        ellipse(x-8,eyes+15,x+8,eyes+21,_shade(skin,"#b65350",.22))
-    line([(1,eyes+4),(-3,eyes+18),(5,eyes+20)],skin_shadow,2)
+            eh=11 if mood=="surprised" else 8
+            path([((x-12,eyes),(x-6,eyes-eh-3),(x+6,eyes-eh-3),(x+12,eyes)),
+                  ((x+12,eyes),(x+7,eyes+eh),(x-7,eyes+eh),(x-12,eyes))],
+                 "#fffaf1",INK,max(1,sw//2))
+            gaze=3 if gesture in ("point","talk") else 0
+            ellipse(x-5+gaze,eyes-5,x+5+gaze,eyes+6,ident["iris"],INK,max(1,sw//3))
+            ellipse(x-2+gaze,eyes-3,x+3+gaze,eyes+4,INK)
+            ellipse(x-3+gaze,eyes-4,x+0+gaze,eyes-1,"#ffffff")
+            pts=_bezier(p(x-12,eyes),p(x-6,eyes-eh-3),p(x+6,eyes-eh-3),p(x+12,eyes))
+            _line(draw,pts,hair,max(1,round(1.5*s)))
+        ellipse(x-8,eyes+15,x+8,eyes+20,_shade(skin,"#b65350",.16))
+    n=ident["nose"]
+    line([(1,eyes+4),(-3-n,eyes+15),(3+n,eyes+19)],skin_shadow,1.8)
+    ellipse(1,eyes+16,4+n,eyes+19,skin_shadow)
+    line([(3,eyes+7),(4,eyes+12)],skin_light,1.5)
     my=99+nod
     if mood=="happy":
         hpath([((-17,99),(-8,106),(8,106),(17,99)),
@@ -382,7 +432,9 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     elif mood=="surprised" or (gesture=="talk" and math.sin(phase*math.tau*2)>0):
         ellipse(-8,my-2,8,my+13,"#743e3c",INK,max(1,sw//2))
     elif mood=="sad":
-        line([(-13,my+7),(0,my),(13,my+7)],INK,2.5)
+        pts=_bezier(p(-13,my+7),p(-6,my-3),p(6,my-3),p(13,my+7))
+        _line(draw,pts,INK,max(1,round(2.5*s)))
+        line([(-5,my+10),(5,my+10)],skin_shadow,1.5)
     elif mood=="angry":
         line([(-12,my+3),(0,my),(12,my+3)],INK,3)
     else:

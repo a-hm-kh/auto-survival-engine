@@ -261,6 +261,15 @@ class CartoonRendererTests(unittest.TestCase):
                 self.assertEqual(image.getpixel((xx,roof+1)),antenna)
                 self.assertNotEqual(image.getpixel((xx,roof+int(height*.02))),antenna)
 
+    def test_character_design_is_stable_and_varied(self):
+        from engine.production.cartoon_renderer import _identity
+        names=["Alex","Mira","Noah","Jordan","Taylor","Kim","Riley","Sam"]
+        identities=[_identity(n) for n in names]
+        self.assertEqual(identities,[_identity(n) for n in names])
+        for key in ("garment","build","iris","nose","pants"):
+            self.assertGreater(len({i[key] for i in identities}),1)
+        self.assertEqual(len({tuple(i.items()) for i in identities}),len(names))
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
