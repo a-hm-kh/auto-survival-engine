@@ -697,6 +697,16 @@ class CartoonRendererTests(unittest.TestCase):
             self.assertGreaterEqual(close[0]["bounds"][1],0)
             self.assertLess(close[0]["floor"]-300*close[0]["scale"],h*.8)
 
+    def test_projected_ground_grid_has_common_vanishing_point(self):
+        from engine.production.cartoon_cinema import ground_x,ground_rows
+        p={"vx":280,"horizon":200}
+        self.assertEqual(ground_x(0,200,540,960,p),280)
+        self.assertEqual(ground_x(540,960,540,960,p),540)
+        rows=ground_rows(470,960,200,8)
+        self.assertTrue(all(a<b for a,b in zip(rows,rows[1:])))
+        spacings=[b-a for a,b in zip(rows,rows[1:])]
+        self.assertGreater(spacings[-1],spacings[0])
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

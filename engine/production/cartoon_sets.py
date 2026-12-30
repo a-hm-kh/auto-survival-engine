@@ -7,6 +7,7 @@ import re
 from .cartoon_architecture import facade, architecture_style, historical_trim, pitched_roof, street_furniture, traditional_house
 from .cartoon_nature import landscape
 from .cartoon_landmarks import seaside, draw_landmark
+from .cartoon_cinema import ground_x, ground_rows
 
 
 def mix(a,b,t):
@@ -77,7 +78,7 @@ def sky(draw,w,h,mode,weather="clear"):
         draw.ellipse((a-.06*u,b-.40*u,a+.94*u,b+.35*u),fill=cloud)
 
 
-def room(image,floor,words,mode):
+def room(image,floor,words,mode,projection=None):
     w,h=image.size
     u=min(w,h)
     sw=max(1,round(u*.003))
@@ -109,12 +110,13 @@ def room(image,floor,words,mode):
     # Board-width expansion toward camera; alternate subtle material tones.
     seams=(-.7,-.20,.18,.53,.88,1.22,1.70)
     for k,(a,b) in enumerate(zip(seams,seams[1:])):
-        xa=w*(.50+(a-.50)*.18); xb=w*(.50+(b-.50)*.18)
+        xa=ground_x(w*a,floor,w,h,projection) if projection else w*(.50+(a-.50)*.18)
+        xb=ground_x(w*b,floor,w,h,projection) if projection else w*(.50+(b-.50)*.18)
         draw.polygon([(xa,floor),(xb,floor),(w*b,h),(w*a,h)],
                      fill=mix(floor_color,"#e2c8a7" if k%2 else "#8e7767",.10))
         draw.line((xa,floor,w*a,h),fill=mix(floor_color,"#887262",.30),width=sw)
-    for t in (.10,.23,.41,.66,.94):
-        yy=floor+(h-floor)*t
+    rows=ground_rows(floor,h,projection["horizon"],8) if projection else [floor+(h-floor)*t for t in (.10,.23,.41,.66,.94)]
+    for yy in rows:
         draw.line((0,yy,w,yy),fill=mix(floor_color,"#8b7464",.25),width=sw)
     if mode=="day":
         lit=ImageDraw.Draw(image,"RGBA")
@@ -241,7 +243,7 @@ def room(image,floor,words,mode):
                      fill="#d7c5a1",outline="#ab987b")
 
 
-def city(draw,w,h,horizon,mode,street_mode="road",words=""):
+def city(draw,w,h,horizon,mode,street_mode="road",words="",projection=None):
     u=min(w,h)
     district=architecture_style(words)
     distant="#a5bec7" if mode=="day" else "#737e91"
@@ -302,17 +304,24 @@ def city(draw,w,h,horizon,mode,street_mode="road",words=""):
         # A pedestrian plaza preserves ground contact for ensemble shots
         # and large subjects without putting them in a traffic lane.
         seam=mix(paving,"#656d73",.27)
-        for t in (.11,.26,.45,.69,.91):
-            y=horizon+(h-horizon)*t
+        rows=ground_rows(horizon,h,projection["horizon"],9) if projection else [horizon+(h-horizon)*t for t in (.11,.26,.45,.69,.91)]
+        for y in rows:
             draw.line((0,y,w,y),fill=seam,width=max(1,w//350))
         for x in (-.6,-.10,.23,.50,.77,1.10,1.6):
-            draw.line((w*.54,horizon,w*x,h),fill=seam,width=max(1,w//350))
+            start=ground_x(w*x,horizon,w,h,projection) if projection else w*.54
+            draw.line((start,horizon,w*x,h),fill=seam,width=max(1,w//350))
         street_furniture(draw,w,h,horizon,mode,street_mode,district)
+        if projection:
+            depth_architecture(draw,w,h,horizon,mode,district,projection)
         return
     edges={"road":(.45,.62,.29,.82),
            "road_right":(.64,.81,.58,1.03),
            "road_left":(.19,.36,-.03,.42)}
     a,b,c,d=edges.get(street_mode,edges["road"])
+    # Keep side-specific pedestrian clearances from the collision solver.
+    if projection and street_mode=="road":
+        a=ground_x(w*c,horizon,w,h,projection)/w
+        b=ground_x(w*d,horizon,w,h,projection)/w
     draw.polygon([(w*a,horizon),(w*b,horizon),(w*d,h),(w*c,h)],fill="#656d73")
     for x,y in ((a,c),(b,d)):
         draw.line((w*x,horizon,w*y,h),fill="#dcd1b9",width=max(2,w//180))
@@ -327,6 +336,29 @@ def city(draw,w,h,horizon,mode,street_mode="road",words=""):
         draw.line((0,y,left,y),fill="#979890",width=max(1,w//350))
         draw.line((right,y,w,y),fill="#979890",width=max(1,w//350))
     street_furniture(draw,w,h,horizon,mode,street_mode,district)
+    if projection:
+        depth_architecture(draw,w,h,horizon,mode,district,projection)
+
+
+def depth_architecture(draw,w,h,base,mode,district,projection):
+    # Near edge volumes provide scale contrast without filling the focal zone.
+    # Their height follows the projected ground distance, not a fixed percent.
+    eye=max(1,projection["eye"])
+    near_base=min(h*.90,base+h*.12)
+    px=max(1,(near_base-projection["horizon"])/eye)
+    height=min(h*.72,390*px*(1.9 if district in ("historic","residential") else 2.6))
+    if height<h*.15:
+        return
+    top=max(-h*.25,near_base-height)
+    colors=("#b6a58f","#8eaaaf") if district=="modern" else ("#c0a58b","#a6a99c")
+    for i,(l,r) in enumerate(((-w*.14,w*.085),(w*.915,w*1.14))):
+        col=colors[i]
+        if mode!="day":
+            col=mix(col,"#35495f",.38 if mode=="night" else .17)
+        if district in ("historic","residential"):
+            traditional_house(draw,l,top,r,near_base,w*.035,col,mode,district=="historic")
+        else:
+            facade(draw,l,top,r,near_base,w*.045,col,mode,"stone" if i==0 else "glass")
 
 
 def park(draw,w,h,ground,words,mode):
@@ -342,7 +374,7 @@ def landmark(draw,w,h,ground,words,mode="day",kind="outdoor"):
 
 
 def draw_background(image,setting,visual_type,ground_ratio=None,visual_intent="",suggested_assets=(),
-                    street_mode="road"):
+                    street_mode="road",projection=None):
     w,h=image.size
     words=str(setting).lower()
     intent=str(visual_intent).lower()+" "+" ".join(str(x).lower() for x in (suggested_assets or ()))
@@ -352,12 +384,12 @@ def draw_background(image,setting,visual_type,ground_ratio=None,visual_intent=""
         "fog" if any(x in words+" "+intent for x in ("foggy","misty","overcast")) else "clear")
     ground=int(h*((.72 if kind in ("city","coast") else .70) if ground_ratio is None else ground_ratio))
     if kind=="indoor":
-        room(image,ground,words or intent,mode)
+        room(image,ground,words or intent,mode,projection)
         return kind
     gradient(image,top,bottom)
     draw=ImageDraw.Draw(image)
     sky(draw,w,h,mode,weather)
-    if kind=="city": city(draw,w,h,ground,mode,street_mode,words+" "+intent)
+    if kind=="city": city(draw,w,h,ground,mode,street_mode,words+" "+intent,projection)
     elif kind=="coast": coast(draw,w,h,ground,mode,words+" "+intent)
     else: park(draw,w,h,ground,words or intent,mode)
     landmark(draw,w,h,ground,words+" "+intent,mode,kind)

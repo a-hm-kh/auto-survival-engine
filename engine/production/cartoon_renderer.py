@@ -103,9 +103,9 @@ def _gradient(image, top, bottom):
 
 
 def _background(image, setting, visual_type, ground_ratio=None, visual_intent="", suggested_assets=(),
-                street_mode="road"):
+                street_mode="road",projection=None):
     return draw_background(image,setting,visual_type,ground_ratio,visual_intent,suggested_assets,
-                           street_mode)
+                           street_mode,projection)
 
 
 def _shade(color, target, amount):
@@ -998,8 +998,9 @@ def _render_native(scene, output, width, height, time_seconds):
         ground_ratio=.54
     elif camera=="low_angle":
         ground_ratio=.81
-    _background(image,setting,visual_type,ground_ratio,scene.get("visual_intent",""),
-                scene.get("suggested_assets") or (),_city_ground_mode(actors,width,setting))
+    projection=camera_geometry(width,height,actors,camera,composition,ground_ratio)
+    _background(image,setting,visual_type,projection["base"]/height,scene.get("visual_intent",""),
+                scene.get("suggested_assets") or (),_city_ground_mode(actors,width,setting),projection)
     draw=ImageDraw.Draw(image,"RGBA")
     lighting=sky_palette((setting+" "+str(scene.get("visual_intent",""))).lower())[2]
     for i in sorted(range(len(actors)),key=lambda i:(actors[i]["depth"],actors[i]["floor"])):

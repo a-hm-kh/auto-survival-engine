@@ -289,6 +289,15 @@ SCENES = {
         "setting":"A bright studio room.","characters":["Mira"],"camera":"extreme_close_up",
         "action":"Mira smiles after discovering a secret.",
     },
+    "55_street_perspective": {
+        "visual_type":"environment","setting":"A modern downtown city street in daylight.",
+        "characters":["Noah"],"action":"Noah walks along the pavement.","camera":"wide",
+        "composition":"character on the left","sample_time":.3,
+    },
+    "56_low_angle_architecture": {
+        "visual_type":"environment","setting":"A historic town plaza.","characters":["Mira"],
+        "action":"Mira looks up.","camera":"low_angle",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",
