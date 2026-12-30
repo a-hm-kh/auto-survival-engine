@@ -158,10 +158,16 @@ def assemble_video(
         concat=work/"scenes.txt"
         entries=[]
         for index,scene in enumerate(scenes):
-            frame=work/f"scene-{index:04d}.png"
-            render_scene_png(scene,frame,width=width,height=height)
-            escaped=str(frame).replace("\\","/").replace("'","'\\''")
-            entries.append(f"file '{escaped}'\nduration {_seconds(scene['duration_seconds'])}\n")
+            scene_duration = float(scene["duration_seconds"])
+            frame_count = max(1, int(round(scene_duration * fps)))
+            cues = (str(scene.get("action", "")) + " " + str(scene.get("motion", ""))).lower()
+            animated = any(word in cues for word in ("wave", "waving", "greet", "raise a hand"))
+            for frame_index in range(frame_count):
+                frame = work / f"scene-{index:04d}-frame-{frame_index:05d}.png"
+                local_time = frame_index / fps if animated else 0.0
+                render_scene_png(scene, frame, width=width, height=height, time_seconds=local_time)
+                escaped = str(frame).replace("\\", "/").replace("'", "'\\''")
+                entries.append(f"file '{escaped}'\nduration {_seconds(1 / fps)}\n")
         # Concat demuxer uses the final image once more to honor the last duration.
         entries.append(entries[-1].split("\nduration",1)[0]+"\n")
         concat.write_text("".join(entries),encoding="utf-8")
