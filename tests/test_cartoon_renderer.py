@@ -572,6 +572,32 @@ class CartoonRendererTests(unittest.TestCase):
                 draw_background(b,base,"environment",visual_intent=intent)
                 self.assertIsNotNone(ImageChops.difference(a,b).getbbox())
 
+    def test_new_props_are_grounded_and_weather_preserves_determinism(self):
+        from engine.production.cartoon_renderer import _prop_kinds,_scene_props
+        from PIL import ImageDraw
+        self.assertEqual(_prop_kinds(["cup","bottle","desk lamp","backpack","chair"]),
+                         ["table","cup","bottle","lamp","bag","chair"])
+        bounds=(36,480,324,620)
+        base=Image.new("RGB",(360,640),"#ded4c2")
+        for kinds in (["chair"],["bag"],["table","cup","bottle","lamp"],["table","book","chair","bag"]):
+            day=base.copy(); night=base.copy()
+            _scene_props(ImageDraw.Draw(day,"RGBA"),kinds,bounds,lighting="day")
+            _scene_props(ImageDraw.Draw(night,"RGBA"),kinds,bounds,lighting="night")
+            box=ImageChops.difference(base,day).getbbox()
+            self.assertIsNotNone(box)
+            self.assertGreaterEqual(box[0],bounds[0]-2)
+            self.assertGreaterEqual(box[1],bounds[1]-2)
+            self.assertLessEqual(box[2],bounds[2]+2)
+            self.assertLessEqual(box[3],bounds[3]+2)
+            self.assertIsNotNone(ImageChops.difference(day,night).getbbox())
+        from engine.production.cartoon_sets import draw_background
+        a=Image.new("RGB",(360,640)); b=Image.new("RGB",a.size); c=Image.new("RGB",a.size)
+        draw_background(a,"rainy city street","environment")
+        draw_background(b,"rainy city street","environment")
+        draw_background(c,"city street","environment")
+        self.assertEqual(a.tobytes(),b.tobytes())
+        self.assertNotEqual(a.tobytes(),c.tobytes())
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

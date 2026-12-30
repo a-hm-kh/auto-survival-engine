@@ -237,6 +237,24 @@ SCENES = {
         "visual_type":"environment","setting":"A coastal harbor.",
         "visual_intent":"A stone bridge crossing the harbor.","characters":[],"camera":"wide",
     },
+    "43_workshop_objects": {
+        "setting":"A workshop room in daylight.","characters":["Jordan","Mira"],
+        "action":"Jordan points at the box.","camera":"medium",
+        "props":["table","box","book","laptop","cup"],
+    },
+    "44_grounded_chair_and_bag": {
+        "visual_type":"environment","setting":"A quiet office.",
+        "characters":[],"camera":"wide","props":["chair","bag"],
+    },
+    "45_rainy_city_street": {
+        "visual_type":"environment","setting":"A rainy modern city street.",
+        "characters":["Noah"],"action":"Noah walks along the pavement.","camera":"wide",
+        "composition":"character on the left","sample_time":.4,
+    },
+    "46_night_desk_objects": {
+        "visual_type":"environment","setting":"A quiet office at night.",
+        "characters":[],"camera":"wide","props":["table","book","lamp","bottle","cup"],
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

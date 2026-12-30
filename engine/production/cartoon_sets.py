@@ -40,10 +40,21 @@ def sky_palette(words):
         return ("#243651","#51647b","night")
     if any(x in words for x in ("sunset","dusk","evening","twilight")):
         return ("#8584a7","#f2bb8a","dusk")
+    if any(x in words for x in ("rainy","overcast","foggy","misty","stormy")):
+        return ("#a3b0bc","#cdd2ce","day")
     return ("#91b9d1","#e4e6d9","day")
 
 
-def sky(draw,w,h,mode):
+def sky(draw,w,h,mode,weather="clear"):
+    if weather in ("rain","fog"):
+        u=min(w,h)
+        for x,y,s in ((.15,.12,1.1),(.49,.19,.92),(.82,.09,1.25)):
+            a=w*x; b=h*y; z=u*.095*s
+            cloud="#b9c4c8" if weather=="fog" else "#8d9eae"
+            draw.ellipse((a-z*1.6,b-z*.24,a+z*1.6,b+z*.43),fill=cloud)
+            draw.ellipse((a-z*.8,b-z*.64,a+z*.35,b+z*.35),fill=cloud)
+            draw.ellipse((a,b-z*.45,a+z*.94,b+z*.32),fill=cloud)
+        return
     r=min(w,h)*.044
     sx,sy=w*.84,h*.145
     if mode=="night":
@@ -337,15 +348,33 @@ def draw_background(image,setting,visual_type,ground_ratio=None,visual_intent=""
     intent=str(visual_intent).lower()+" "+" ".join(str(x).lower() for x in (suggested_assets or ()))
     kind=setting_kind(words if words.strip() else intent)
     top,bottom,mode=sky_palette(words+" "+intent)
+    weather="rain" if any(x in words+" "+intent for x in ("rainy","raining","stormy")) else (
+        "fog" if any(x in words+" "+intent for x in ("foggy","misty","overcast")) else "clear")
     ground=int(h*((.72 if kind in ("city","coast") else .70) if ground_ratio is None else ground_ratio))
     if kind=="indoor":
         room(image,ground,words or intent,mode)
         return kind
     gradient(image,top,bottom)
     draw=ImageDraw.Draw(image)
-    sky(draw,w,h,mode)
+    sky(draw,w,h,mode,weather)
     if kind=="city": city(draw,w,h,ground,mode,street_mode,words+" "+intent)
     elif kind=="coast": coast(draw,w,h,ground,mode,words+" "+intent)
     else: park(draw,w,h,ground,words or intent,mode)
     landmark(draw,w,h,ground,words+" "+intent,mode,kind)
+    # Atmospheric layers are composed before actors, preserving their legibility.
+    if weather!="clear":
+        mist=ImageDraw.Draw(image,"RGBA")
+        for j in range(10):
+            y=h*(.26+j*.047)
+            mist.rectangle((0,y,w,y+h*.049),fill=(211,223,224,8+j*2 if weather=="fog" else 5+j))
+        if weather=="rain":
+            u=min(w,h)
+            for i in range(66):
+                x=w*((i*41+11)%103)/100; y=h*((i*29+7)%97)/100
+                z=u*(.013+(i%4)*.004)
+                mist.line((x,y,x-z*.26,y+z),fill=(225,236,239,51),width=max(1,round(u*.002)))
+            for i in range(8):
+                x=w*((i*37)%91)/100; y=ground+(h-ground)*(.15+i*.10)
+                z=u*(.024+i*.003)
+                mist.ellipse((x-z,y-z*.22,x+z,y+z*.22),fill=(181,199,202,33))
     return kind

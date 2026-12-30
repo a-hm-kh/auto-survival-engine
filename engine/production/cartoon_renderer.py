@@ -573,7 +573,10 @@ def _prop_kinds(props):
     words=set(re.findall("[a-z]+"," ".join(str(x).lower() for x in (props or []))))
     aliases={"table":("table","desk","counter"),"book":("book","notebook","journal"),
              "phone":("phone","mobile","smartphone"),"laptop":("laptop","computer","monitor"),
-             "box":("box","boxes","crate","carton")}
+             "box":("box","boxes","crate","carton"),
+             "cup":("cup","mug"),"bottle":("bottle","flask"),
+             "lamp":("lamp","desklamp"),"bag":("bag","backpack","satchel"),
+             "chair":("chair","stool")}
     return [kind for kind, terms in aliases.items() if any(
         term in words or term+"s" in words for term in terms)]
 
@@ -699,54 +702,164 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
     return result,prop_bounds
 
 
-def _scene_props(draw,kinds,bounds,interactive=False):
-    """Place explicit objects on a common, grounded support surface."""
+def _scene_props(draw,kinds,bounds,interactive=False,lighting="day"):
+    """Paint grounded furniture and objects in the protected foreground region."""
     if not bounds:
         return
     l,t,r,b=bounds
-    w,h=r-l,b-t
+    total_w,h=r-l,b-t
+    def tone(color):
+        return _shade(color,"#48566e",.26) if lighting=="night" else (
+            _shade(color,"#d6a780",.10) if lighting=="dusk" else color)
+    def shadow(rect):
+        if getattr(draw,"mode","RGB")=="RGBA":
+            draw.ellipse(rect,fill=(34,38,43,37))
+        else:
+            draw.ellipse(rect,fill=tone("#8a8074"))
+    ground_items=[k for k in kinds if k in ("chair","bag")]
+    items=[k for k in kinds if k not in ("table","chair","bag")]
+    needs_table="table" in kinds or bool(items)
+    if ground_items:
+        zone=total_w*(.27 if needs_table else 1)
+        start=r-zone
+        cell=zone/len(ground_items)
+        for i,kind in enumerate(ground_items):
+            cx=start+cell*(i+.5)
+            ow=min(cell*.72,h*.44)
+            base=b-h*.06
+            sw=max(1,round(min(ow,h)*.025))
+            shadow((cx-ow*.50,base-h*.035,cx+ow*.56,b))
+            if kind=="chair":
+                yy=base-h*.35; back=base-h*.76
+                draw.rounded_rectangle((cx-ow*.40,back,cx+ow*.34,yy),
+                                       radius=sw*3,fill=tone("#ad9679"),outline=INK,width=sw)
+                draw.rounded_rectangle((cx-ow*.32,back+h*.045,cx+ow*.26,yy-h*.07),
+                                       radius=sw*3,fill=tone("#d4b98f"),outline=tone("#94795b"),width=sw)
+                draw.polygon([(cx-ow*.44,yy),(cx+ow*.34,yy),(cx+ow*.49,yy+h*.075),
+                              (cx-ow*.34,yy+h*.075)],fill=tone("#c2a17c"),outline=INK)
+                for x in (cx-ow*.30,cx+ow*.32):
+                    draw.rectangle((x-sw,yy+h*.07,x+sw,base),fill=tone("#81674f"),outline=INK,width=sw)
+            else:
+                y=base-h*.46
+                draw.rounded_rectangle((cx-ow*.40,y,cx+ow*.40,base),radius=sw*5,
+                                       fill=tone("#6e8990"),outline=INK,width=sw)
+                draw.rounded_rectangle((cx-ow*.27,y+h*.18,cx+ow*.27,base-h*.025),
+                                       radius=sw*3,fill=tone("#94aab0"),outline=INK,width=sw)
+                draw.arc((cx-ow*.16,y-h*.045,cx+ow*.16,y+h*.065),180,360,
+                         fill=INK,width=max(1,sw*2))
+                draw.line((cx-ow*.19,y+h*.21,cx+ow*.19,y+h*.21),fill=tone("#526b73"),width=sw)
+        if not needs_table:
+            return
+        r=start-total_w*.025
+    w=r-l
     sw=max(1,round(min(w,h)*.016))
-    surface=t+h*(.48 if interactive else .57)
-    detail_h=h*(.72 if interactive else 1)
-    draw.ellipse((l,b-h*.12,r,b),fill="#777269")
+    surface=t+h*(.50 if interactive else .61)
+    detail_h=h*(.72 if interactive else .94)
+    depth=h*.12
+    wood=tone("#c9a274"); edge=tone("#936b4f"); dark=tone("#72523f")
+    shadow((l,b-h*.12,r,b))
+    # Back and front legs use the same perspective corners as the tabletop.
+    for x in (l+w*.11,r-w*.16):
+        draw.polygon([(x-w*.018,surface-depth*.65),(x+w*.022,surface-depth*.65),
+                      (x+w*.018,b-h*.10),(x-w*.012,b-h*.10)],fill=dark,outline=INK)
     for x in (l+w*.12,r-w*.12):
         draw.rounded_rectangle((x-w*.025,surface,x+w*.025,b-h*.04),
-                               radius=sw,fill="#79553d",outline=INK,width=sw)
-    draw.polygon([(l+w*.06,surface-h*.10),(r-w*.06,surface-h*.10),
-                  (r,surface),(l,surface)],fill="#c69a6b",outline=INK)
+                               radius=sw,fill=edge,outline=INK,width=sw)
+        draw.line((x-w*.012,surface+h*.10,x-w*.012,b-h*.065),fill=tone("#bc9973"),width=sw)
+    draw.polygon([(l+w*.055,surface-depth),(r-w*.07,surface-depth),
+                  (r,surface),(l,surface)],fill=wood,outline=INK)
+    for i in range(3):
+        y=surface-depth*(.19+i*.24)
+        draw.line((l+w*.07,y,r-w*.09,y),fill=tone("#b28c63"),width=sw)
     draw.rounded_rectangle((l,surface,r,surface+h*.10),radius=sw*2,
-                           fill="#986746",outline=INK,width=sw)
-    items=[x for x in kinds if x!="table"]
+                           fill=edge,outline=INK,width=sw)
+    draw.line((l+sw*2,surface+h*.018,r-sw*2,surface+h*.018),fill=tone("#dbb686"),width=sw)
     cell=w*.88/max(1,len(items))
     for i,kind in enumerate(items):
         cx=l+w*.06+cell*(i+.5)
         ow=min(cell*.79,detail_h*.76)
         y=surface-detail_h*.045
+        shadow((cx-ow*.48,y-detail_h*.035,cx+ow*.56,y+detail_h*.025))
         if kind=="book":
+            # Cover, page block, spine and individually shaded page faces.
+            draw.polygon([(cx-ow*.53,y-detail_h*.20),(cx,y-detail_h*.13),
+                          (cx+ow*.53,y-detail_h*.20),(cx+ow*.53,y+detail_h*.025),
+                          (cx,y+detail_h*.06),(cx-ow*.53,y+detail_h*.025)],
+                         fill=tone("#8f6c57"),outline=INK)
             draw.polygon([(cx-ow/2,y-detail_h*.20),(cx,y-detail_h*.14),(cx+ow/2,y-detail_h*.20),
                           (cx+ow/2,y),(cx,y+detail_h*.025),(cx-ow/2,y)],
-                         fill="#f3e5bd",outline=INK)
-            _line(draw,[(cx,y-detail_h*.14),(cx,y+detail_h*.025)],"#ad8658",sw)
-            for k in range(3):
-                yy=y-detail_h*(.13-k*.043)
-                _line(draw,[(cx+ow*.10,yy),(cx+ow*.38,yy-detail_h*.025)],"#ad8658",sw)
+                         fill=tone("#f2e5c7"),outline=INK)
+            draw.polygon([(cx,y-detail_h*.14),(cx+ow/2,y-detail_h*.20),(cx+ow/2,y),
+                          (cx,y+detail_h*.025)],fill=tone("#e0d0aa"))
+            _line(draw,[(cx,y-detail_h*.14),(cx,y+detail_h*.025)],tone("#a68560"),sw)
+            for k in range(4):
+                yy=y-detail_h*(.145-k*.038)
+                _line(draw,[(cx+ow*.09,yy),(cx+ow*.40,yy-detail_h*.025)],tone("#b2a17f"),sw)
+                _line(draw,[(cx-ow*.39,yy-detail_h*.025),(cx-ow*.10,yy)],tone("#b2a17f"),sw)
         elif kind=="phone":
-            ow=min(ow,detail_h*.26)
-            draw.rounded_rectangle((cx-ow/2,y-detail_h*.48,cx+ow/2,y),radius=sw*3,
-                                   fill="#344653",outline=INK,width=sw)
+            ow=min(ow,detail_h*.27)
+            draw.rounded_rectangle((cx-ow/2,y-detail_h*.48,cx+ow/2,y),radius=max(1,sw*3),
+                                   fill=tone("#344653"),outline=INK,width=sw)
             draw.rounded_rectangle((cx-ow*.38,y-detail_h*.43,cx+ow*.38,y-detail_h*.07),
-                                   radius=sw,fill="#a9d2df")
+                                   radius=sw,fill=tone("#a9d2df"))
+            for j in range(3):
+                yy=y-detail_h*(.36-j*.08)
+                draw.rounded_rectangle((cx-ow*.29,yy,cx+ow*.21,yy+detail_h*.038),
+                                       radius=sw,fill=tone("#e8f1ef"))
+            draw.line((cx-ow*.12,y-detail_h*.035,cx+ow*.12,y-detail_h*.035),
+                      fill=tone("#b2c1c5"),width=sw)
         elif kind=="laptop":
             draw.rounded_rectangle((cx-ow/2,y-detail_h*.47,cx+ow/2,y-detail_h*.07),
-                                   radius=sw*2,fill="#344653",outline=INK,width=sw)
-            draw.rectangle((cx-ow*.42,y-detail_h*.42,cx+ow*.42,y-detail_h*.13),fill="#a9d2df")
+                                   radius=sw*2,fill=tone("#344653"),outline=INK,width=sw)
+            draw.rectangle((cx-ow*.42,y-detail_h*.42,cx+ow*.42,y-detail_h*.13),
+                           fill=tone("#a9d2df"))
+            draw.rectangle((cx-ow*.39,y-detail_h*.39,cx+ow*.39,y-detail_h*.35),
+                           fill=tone("#eef0e6"))
+            for j in range(3):
+                yy=y-detail_h*(.31-j*.045)
+                draw.line((cx-ow*.35,yy,cx+ow*.18,yy),fill=tone("#7fa1ac"),width=sw)
             draw.polygon([(cx-ow/2,y-detail_h*.07),(cx+ow/2,y-detail_h*.07),
-                          (cx+ow*.56,y),(cx-ow*.56,y)],fill="#657987",outline=INK)
+                          (cx+ow*.56,y),(cx-ow*.56,y)],fill=tone("#798d96"),outline=INK)
+            for j in range(7):
+                xx=cx-ow*.36+j*ow*.12
+                draw.line((xx,y-detail_h*.055,xx,y-detail_h*.035),fill=tone("#344653"),width=sw)
+            draw.rectangle((cx-ow*.13,y-detail_h*.027,cx+ow*.13,y-detail_h*.012),
+                           fill=tone("#a9bbc0"))
         elif kind=="box":
-            draw.rectangle((cx-ow/2,y-detail_h*.34,cx+ow/2,y),fill="#c18d59",outline=INK,width=sw)
-            draw.polygon([(cx-ow/2,y-detail_h*.34),(cx-ow*.34,y-detail_h*.43),
-                          (cx+ow*.5,y-detail_h*.43),(cx+ow/2,y-detail_h*.34)],fill="#e1b580",outline=INK)
-            draw.rectangle((cx-ow*.08,y-detail_h*.34,cx+ow*.08,y),fill="#f3d9a8")
+            depth_x=ow*.17
+            draw.polygon([(cx+ow*.36,y-detail_h*.34),(cx+ow*.53,y-detail_h*.43),
+                          (cx+ow*.53,y-detail_h*.08),(cx+ow*.36,y)],
+                         fill=tone("#9c704e"),outline=INK)
+            draw.rectangle((cx-ow/2,y-detail_h*.34,cx+ow*.36,y),
+                           fill=tone("#c18d59"),outline=INK,width=sw)
+            draw.polygon([(cx-ow/2,y-detail_h*.34),(cx-ow/2+depth_x,y-detail_h*.43),
+                          (cx+ow*.53,y-detail_h*.43),(cx+ow*.36,y-detail_h*.34)],
+                         fill=tone("#e1b580"),outline=INK)
+            draw.polygon([(cx-ow*.09,y-detail_h*.34),(cx+ow*.08,y-detail_h*.34),
+                          (cx+ow*.25,y-detail_h*.43),(cx+ow*.08,y-detail_h*.43)],
+                         fill=tone("#f3d9a8"))
+            draw.rectangle((cx-ow*.09,y-detail_h*.34,cx+ow*.08,y-detail_h*.07),fill=tone("#efd6a2"))
+        elif kind=="cup":
+            z=min(ow*.32,detail_h*.15); yy=y-detail_h*.25
+            draw.ellipse((cx+z*.52,yy+z*.1,cx+z*1.4,y-z*.08),outline=tone("#8c7663"),width=max(1,sw*2))
+            draw.rounded_rectangle((cx-z,yy,cx+z,y),radius=max(1,sw*3),
+                                   fill=tone("#d6b19a"),outline=INK,width=sw)
+            draw.ellipse((cx-z,yy-z*.19,cx+z,yy+z*.19),fill=tone("#eee0c9"),outline=INK,width=sw)
+            draw.ellipse((cx-z*.76,yy-z*.09,cx+z*.76,yy+z*.12),fill=tone("#80614c"))
+        elif kind=="bottle":
+            z=min(ow*.25,detail_h*.10); yy=y-detail_h*.39
+            draw.rounded_rectangle((cx-z,yy,cx+z,y),radius=sw*3,fill=tone("#87a9aa"),outline=INK,width=sw)
+            draw.rectangle((cx-z*.45,yy-detail_h*.04,cx+z*.45,yy+detail_h*.015),
+                           fill=tone("#466e7b"),outline=INK,width=sw)
+            draw.rectangle((cx-z*.85,yy+detail_h*.13,cx+z*.85,yy+detail_h*.23),fill=tone("#e6dfc7"))
+            draw.line((cx-z*.53,yy+detail_h*.04,cx-z*.53,y-detail_h*.04),fill=tone("#c1d2cd"),width=sw)
+        elif kind=="lamp":
+            z=min(ow*.37,detail_h*.16); yy=y-detail_h*.42
+            draw.ellipse((cx-z,y-detail_h*.04,cx+z,y+detail_h*.015),fill=tone("#8b7d6d"),outline=INK,width=sw)
+            draw.line((cx,y-detail_h*.02,cx,yy+detail_h*.10),fill=tone("#69777b"),width=max(1,sw*2))
+            draw.polygon([(cx-z*.55,yy),(cx+z*.55,yy),(cx+z,yy+detail_h*.13),
+                          (cx-z,yy+detail_h*.13)],fill=tone("#e0c89d"),outline=INK)
+            draw.ellipse((cx-z,yy+detail_h*.105,cx+z,yy+detail_h*.14),fill=tone("#edd9a9"))
 
 
 def _caption_layout(draw,caption,max_width,max_height,initial):
@@ -860,7 +973,7 @@ def _render_native(scene, output, width, height, time_seconds):
                         (str(scene.get("action",""))+" "+str(scene.get("motion",""))) if i==active else "breathe",i,
                         facing,actor["held_phone"],actor["point_down"],lighting,
                         look_to=(i!=active and len(actors)>1))
-    _scene_props(draw,props,prop_bounds,interactive=any(a["point_down"] for a in actors))
+    _scene_props(draw,props,prop_bounds,interactive=any(a["point_down"] for a in actors),lighting=lighting)
     if bubble:
         _draw_caption(draw,width,height,bubble)
     path=Path(output)
