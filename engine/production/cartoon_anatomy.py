@@ -50,3 +50,11 @@ def gait(phase):
     # Rounded swing arc avoids a hard corner at the lift transition.
     return [(-1,-33-22*stride,20*max(0,stride)**1.5),
             (1,33-22*stride,20*max(0,-stride)**1.5)]
+
+
+def torso_dimensions(profile,build):
+    """Half widths in authoring coordinates, before the profile's x mapping."""
+    # Deltoids belong to the arms. The chest outline no longer draws a second
+    # swollen shoulder around them.
+    return {"neck":13.5,"joint":38*build,"shoulder":44*build,
+            "chest":42*build,"waist":35*build,"hem":38*build}

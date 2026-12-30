@@ -16,7 +16,7 @@ import tempfile
 from PIL import Image, ImageDraw, ImageFont
 
 from .cartoon_sets import draw_background, sky_palette
-from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait
+from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions
 from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
                               light_background, draw_cast_shadow, add_foreground_layer)
 
@@ -191,6 +191,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     sw = max(1, round(2.6*s))
     top = floor - 390*s
     profile=body_profile(name)
+    dims=torso_dimensions(profile,build)
     part="body"
     motion = str(motion).lower()
     nod = math.sin(phase*math.tau*1.15)*4 if "nod" in motion or "agree" in motion else 0
@@ -303,28 +304,28 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
             line([(end+d-3,375-lift),(end+d+2,377-lift)],"#a4afb2",1.2)
         line([(end-18,381-lift),(end-11,379-lift)],"#697780",1.2)
 
-    shoulder=143-breath
-    left=[(-43*build,shoulder+11),(-65,208),(-61,278)]
-    right=[(43*build,shoulder+11),(65,208),(61,278)]
+    shoulder=147-breath
+    left=[(-dims["joint"],shoulder+11),(-65,208),(-61,278)]
+    right=[(dims["joint"],shoulder+11),(65,208),(61,278)]
     if held_phone:
-        right=[(43*build,shoulder+11),(76,210),(85,178)]
+        right=[(dims["joint"],shoulder+11),(76,210),(85,178)]
     elif gesture=="wave":
         swing=math.sin(phase*math.tau*1.15)*12
-        right=[(43*build,shoulder+11),(79,139),(94+swing,79)]
+        right=[(dims["joint"],shoulder+11),(79,139),(94+swing,79)]
     elif gesture=="point":
-        right=([(43*build,shoulder+11),(79,195),(113,215)] if point_down else
-               [(43*build,shoulder+11),(82,156),(121,141)])
+        right=([(dims["joint"],shoulder+11),(79,195),(113,215)] if point_down else
+               [(dims["joint"],shoulder+11),(82,156),(121,141)])
     elif gesture=="talk":
         beat=math.sin(phase*math.tau*1.35)
-        left=[(-43*build,shoulder+11),(-77,193),(-91,174+11*beat)]
-        right=[(43*build,shoulder+11),(77,190),(93,170-14*beat)]
+        left=[(-dims["joint"],shoulder+11),(-77,193),(-91,174+11*beat)]
+        right=[(dims["joint"],shoulder+11),(77,190),(93,170-14*beat)]
     elif gesture=="walk":
         beat=math.cos(phase*math.tau*1.25)
-        left=[(-43*build,shoulder+11),(-59,196+8*beat),(-57-14*beat,242+13*beat)]
-        right=[(43*build,shoulder+11),(59,196-8*beat),(57-14*beat,242-13*beat)]
+        left=[(-dims["joint"],shoulder+11),(-59,196+8*beat),(-57-14*beat,242+13*beat)]
+        right=[(dims["joint"],shoulder+11),(59,196-8*beat),(57-14*beat,242-13*beat)]
     elif gesture=="think":
-        left=[(-43*build,shoulder+11),(-57,214),(-22,223)]
-        right=[(43*build,shoulder+11),(70,184),(29,120)]
+        left=[(-dims["joint"],shoulder+11),(-57,214),(-22,223)]
+        right=[(dims["joint"],shoulder+11),(70,184),(29,120)]
     for points in (left,right):
         points[0]=(points[0][0]*profile["shoulder"],points[0][1])
         limb(points,skin,19)
@@ -361,31 +362,30 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         line([(x+5,y-3),(x+22,tip)],skin,4)
 
     # Neck overlaps the shoulder seam and sits behind the jaw.
-    draw.rounded_rectangle(box(-17,108+nod,17,150),radius=max(1,round(8*s)),
-                           fill=skin_shadow,outline=INK,width=sw)
+    neck=dims["neck"]
+    path([((-neck,108+nod),(-neck,123),(-neck,134),(-neck-4,142)),
+          ((-neck-4,142),(-10,154),(10,154),(neck+4,142)),
+          ((neck+4,142),(neck,134),(neck,123),(neck,108+nod)),
+          ((neck,108+nod),(7,111),(-7,111),(-neck,108+nod))],skin,INK)
     part="torso"
     b=build
-    path([((-16,135),(-27,135),(-42*b,134),(-54*b,145)),
-          ((-54*b,145),(-65*b,155),(-54*b,173),(-48*b,187)),
-          ((-48*b,187),(-47*b,215),(-44*b,244),(-43*b,265)),
-          ((-43*b,265),(-15,271),(15,271),(43*b,265)),
-          ((43*b,265),(44*b,244),(47*b,215),(48*b,187)),
-          ((48*b,187),(54*b,173),(65*b,155),(54*b,145)),
-          ((54*b,145),(42*b,134),(27,135),(16,135)),
-          ((16,135),(9,153),(-9,153),(-16,135))],shirt)
-    path([((30*b,149),(44*b,155),(48*b,167),(42*b,190)),
-          ((42*b,190),(39*b,217),(40*b,249),(32*b,264)),
-          ((32*b,264),(24*b,266),(17*b,266),(14*b,266)),
-          ((14*b,266),(27*b,230),(26*b,185),(30*b,149))],shirt_shadow,None)
-    line([(-31*b,177),(-29*b,196),(-30*b,216)],shirt_light,2.4)
-    line([(-35*b,246),(-18*b,251),(-8*b,251)],seam,1.8)
-    line([(19*b,236),(30*b,231)],seam,1.6)
-    # A broad reflected-light panel makes fabric read as a solid form.
-    path([((-41*b,167),(-40*b,185),(-36*b,212),(-34*b,237)),
-          ((-34*b,237),(-28*b,239),(-25*b,230),(-25*b,216)),
-          ((-25*b,216),(-28*b,193),(-30*b,174),(-41*b,167))],
-         _shade(shirt,highlight,.09),None)
-    line([(-37*b,258),(-15*b,261),(15*b,261),(37*b,258)],seam,1.6)
+    sh,ch,wa,he=(dims[k] for k in ("shoulder","chest","waist","hem"))
+    path([((-neck,137),(-25*b,139),(-35*b,141),(-sh,151)),
+          ((-sh,151),(-sh-3,160),(-ch,173),(-ch,190)),
+          ((-ch,190),(-ch,215),(-wa,238),(-he,262)),
+          ((-he,262),(-15,266),(15,266),(he,262)),
+          ((he,262),(wa,238),(ch,215),(ch,190)),
+          ((ch,190),(ch,173),(sh+3,160),(sh,151)),
+          ((sh,151),(35*b,141),(25*b,139),(neck,137)),
+          ((neck,137),(8,151),(-8,151),(-neck,137))],shirt)
+    path([((25*b,154),(34*b,156),(38*b,171),(34*b,190)),
+          ((34*b,190),(32*b,217),(29*b,244),(27*b,260)),
+          ((27*b,260),(21*b,261),(15*b,262),(12*b,262)),
+          ((12*b,262),(22*b,230),(23*b,185),(25*b,154))],shirt_shadow,None)
+    line([(-26*b,180),(-25*b,197),(-24*b,213)],shirt_light,1.6)
+    line([(-29*b,246),(-17*b,250),(-8*b,250)],seam,1.4)
+    line([(20*b,236),(27*b,232)],seam,1.2)
+    line([(-30*b,257),(-14*b,260),(14*b,260),(30*b,257)],seam,1.2)
     if outerwear==2:
         # Open jacket with a contrasting inner shirt and lapels.
         poly([(-18,137),(0,154),(18,137),(15,265),(-15,265)],pale)

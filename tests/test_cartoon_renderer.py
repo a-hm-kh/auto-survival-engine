@@ -744,6 +744,17 @@ class CartoonRendererTests(unittest.TestCase):
         self.assertIsNone(ImageChops.difference(im.crop((95,70,270,575)),out.crop((95,70,270,575))).getbbox())
         self.assertIsNone(ImageChops.difference(im,add_foreground_layer(im,"sunny park","day","wide",a,None,"center")).getbbox())
 
+    def test_a1_shoulder_and_torso_measurements_are_bounded(self):
+        from engine.production.cartoon_anatomy import torso_dimensions,body_profile,body_x
+        for n in ("Alex","Ava","Mira","Sam","Noah","Jordan"):
+            p=body_profile(n)
+            for build in (.90,1,1.10):
+                d=torso_dimensions(p,build)
+                self.assertLess(d["joint"],d["shoulder"])
+                self.assertLess(d["waist"],d["chest"])
+                self.assertLess(d["neck"],d["joint"]*.45)
+                self.assertLess(2*body_x(d["shoulder"],151,"torso",p),100)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

@@ -323,6 +323,10 @@ SCENES = {
         "setting":"A quiet office at night.","characters":["Ava"],"action":"Ava waits calmly.",
         "camera":"wide","composition":"foreground framing character centered",
     },
+    "63_A1_shoulders_and_chest": {
+        "setting":"A bright studio room.","characters":["Ava","Alex","Jordan"],
+        "camera":"medium","action":"Ava stands beside Alex and Jordan.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",
