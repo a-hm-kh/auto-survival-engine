@@ -7,7 +7,7 @@ import keyring
 
 SERVICE: Final[str] = "AutoSurvivalEngine"
 PROVIDERS: Final[dict[str, dict[str, str]]] = {
-    "gemini": {"label": "Google Gemini", "purpose": "Research synthesis and script writing", "env": "GEMINI_API_KEY"},
+    "gemini": {"label": "Google Gemini", "purpose": "Direct AI script writing and channel analysis", "env": "GEMINI_API_KEY"},
     "youtube": {"label": "YouTube Data API", "purpose": "Competitor and topic-demand analysis", "env": "YOUTUBE_API_KEY"},
 }
 
