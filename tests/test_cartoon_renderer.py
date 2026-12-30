@@ -559,6 +559,19 @@ class CartoonRendererTests(unittest.TestCase):
         # The modern distant tower occupies this sky region; a low-rise village does not.
         self.assertNotEqual(a.getpixel((100,170)),b.getpixel((100,170)))
 
+    def test_story_specific_landmarks_and_maritime_assets_have_distinct_pixels(self):
+        from engine.production.cartoon_sets import draw_background
+        for base,intent in (("historic town","Eiffel Tower"),
+                            ("mountain hill","castle"),
+                            ("coastal harbor","sailing ship"),
+                            ("coastal harbor","lighthouse"),
+                            ("coastal harbor","stone bridge")):
+            for size in ((360,640),(640,360)):
+                a=Image.new("RGB",size); b=Image.new("RGB",size)
+                draw_background(a,base,"environment")
+                draw_background(b,base,"environment",visual_intent=intent)
+                self.assertIsNotNone(ImageChops.difference(a,b).getbbox())
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

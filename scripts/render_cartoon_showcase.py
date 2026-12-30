@@ -218,6 +218,25 @@ SCENES = {
         "characters":["Mira"],"action":"Mira walks along the path.","camera":"wide",
         "sample_time":.4,
     },
+    "39_eiffel_lattice": {
+        "visual_type":"environment","setting":"A historic town plaza in daylight.",
+        "visual_intent":"The Eiffel Tower.","suggested_assets":["eiffel_tower"],
+        "characters":[],"camera":"wide",
+    },
+    "40_harbor_sailing_ship": {
+        "visual_type":"environment","setting":"A coastal harbor at sunset.",
+        "visual_intent":"A wooden sailing ship beside the quay.","suggested_assets":["ship"],
+        "characters":[],"camera":"wide",
+    },
+    "41_lighthouse_coast": {
+        "visual_type":"environment","setting":"A coastal beach at night.",
+        "visual_intent":"A lighthouse by the shore and a distant boat.",
+        "characters":[],"camera":"wide",
+    },
+    "42_stone_bridge": {
+        "visual_type":"environment","setting":"A coastal harbor.",
+        "visual_intent":"A stone bridge crossing the harbor.","characters":[],"camera":"wide",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

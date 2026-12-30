@@ -6,6 +6,7 @@ import re
 
 from .cartoon_architecture import facade, architecture_style, historical_trim, pitched_roof, street_furniture, traditional_house
 from .cartoon_nature import landscape
+from .cartoon_landmarks import seaside, draw_landmark
 
 
 def mix(a,b,t):
@@ -321,59 +322,12 @@ def park(draw,w,h,ground,words,mode):
     landscape(draw,w,h,ground,words,mode)
 
 
-def coast(draw,w,h,ground,mode):
-    sea="#78a8b7" if mode=="day" else "#596f89" if mode=="dusk" else "#354c65"
-    sea_y=min(h*.46,ground-h*.04)
-    draw.rectangle((0,sea_y,w,ground),fill=sea)
-    draw.polygon([(0,sea_y),(w*.08,sea_y-h*.055),(w*.16,sea_y-h*.075),
-                  (w*.29,sea_y),(w*.40,sea_y),(0,sea_y)],fill="#a4bdc1")
-    for x,y,length in ((.14,.50,.16),(.61,.55,.20),(.29,.62,.20),(.74,.67,.13)):
-        yy=min(ground-h*.025,h*y)
-        draw.line((w*x,yy,w*(x+length),yy),fill="#c9d8d6",width=max(1,round(min(w,h)*.005)))
-    shore=[(0,ground-h*.015),(w*.25,ground+h*.025),(w*.55,ground-h*.012),(w,ground+h*.03)]
-    draw.polygon(shore+[(w,h),(0,h)],fill="#d5bb94" if mode=="day" else "#a99b8c")
-    draw.line(shore,fill="#f3e8cd",width=max(1,round(min(w,h)*.011)),joint="curve")
+def coast(draw,w,h,ground,mode,words=""):
+    seaside(draw,w,h,ground,mode,words)
 
 
-def landmark(draw,w,h,ground,words):
-    words=words.lower(); u=min(w,h); cx=w*.50
-    if "eiffel" in words:
-        top=max(h*.10,ground-h*.47); foot=u*.19; tower="#8c7865"
-        for sign in (-1,1):
-            draw.polygon([(cx+sign*foot,ground),(cx+sign*foot*.59,ground),
-                          (cx+sign*foot*.22,ground-h*.19),(cx+sign*foot*.07,top),
-                          (cx+sign*foot*.17,top),(cx+sign*foot*.46,ground-h*.19)],fill=tower)
-        for dy,half in ((.11,.78),(.20,.47),(.31,.25),(.40,.11)):
-            y=ground-h*dy; d=foot*half
-            draw.rectangle((cx-d,y-u*.006,cx+d,y+u*.006),fill=tower)
-        for dy,half in ((.04,.78),(.15,.55),(.24,.34),(.34,.17)):
-            y=ground-h*dy; d=foot*half
-            draw.line((cx-d,y,cx+d*.65,y-h*.07),fill="#b9a184",width=max(1,round(u*.005)))
-            draw.line((cx+d,y,cx-d*.65,y-h*.07),fill="#b9a184",width=max(1,round(u*.005)))
-        draw.line((cx,top,cx,top-h*.035),fill=tower,width=max(1,round(u*.007)))
-    elif "castle" in words or "fortress" in words:
-        l,r=cx-u*.32,cx+u*.32; top=ground-h*.23; dark="#857b6a"
-        draw.rectangle((l,top,r,ground),fill="#b4a58c",outline=dark,width=max(1,round(u*.004)))
-        for x in (l+u*.04,r-u*.04):
-            a,b=x-u*.07,x+u*.07; tt=top-h*.09
-            draw.rectangle((a,tt,b,ground),fill="#c1b29a",outline=dark,width=max(1,round(u*.004)))
-            for k in range(3):
-                xx=a+k*(b-a)/3
-                draw.rectangle((xx,tt-u*.025,xx+(b-a)*.22,tt),fill="#c1b29a")
-            draw.rounded_rectangle((x-u*.018,tt+h*.055,x+u*.018,tt+h*.11),radius=max(1,round(u*.01)),fill=dark)
-        draw.rounded_rectangle((cx-u*.06,ground-h*.12,cx+u*.06,ground),radius=max(1,round(u*.04)),fill=dark)
-        for k in range(6):
-            x=l+(r-l)*(k+.5)/6
-            draw.rectangle((x-u*.012,top+h*.035,x+u*.012,top+h*.08),fill=dark)
-    elif "bridge" in words:
-        y=ground-h*.13; dark="#7f7467"
-        draw.rectangle((w*.07,y,w*.93,y+u*.04),fill="#9d8a78")
-        for x in (.22,.50,.78):
-            draw.rectangle((w*x-u*.013,y-h*.09,w*x+u*.013,ground),fill=dark)
-        for x in (.22,.50):
-            draw.arc((w*x,y-h*.11,w*(x+.28),y+h*.10),0,180,fill=dark,width=max(1,round(u*.009)))
-        for x in (.28,.36,.44,.56,.64,.72):
-            draw.line((w*x,y,w*x,y-h*.038),fill=dark,width=max(1,round(u*.004)))
+def landmark(draw,w,h,ground,words,mode="day",kind="outdoor"):
+    draw_landmark(draw,w,h,ground,words,mode,kind)
 
 
 def draw_background(image,setting,visual_type,ground_ratio=None,visual_intent="",suggested_assets=(),
@@ -391,7 +345,7 @@ def draw_background(image,setting,visual_type,ground_ratio=None,visual_intent=""
     draw=ImageDraw.Draw(image)
     sky(draw,w,h,mode)
     if kind=="city": city(draw,w,h,ground,mode,street_mode,words+" "+intent)
-    elif kind=="coast": coast(draw,w,h,ground,mode)
+    elif kind=="coast": coast(draw,w,h,ground,mode,words+" "+intent)
     else: park(draw,w,h,ground,words or intent,mode)
-    landmark(draw,w,h,ground,words+" "+intent)
+    landmark(draw,w,h,ground,words+" "+intent,mode,kind)
     return kind
