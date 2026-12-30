@@ -365,12 +365,12 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
 def _prop_kinds(props):
     if isinstance(props,str):
         props=[props]
-    words=" ".join(str(x).lower() for x in (props or []))
+    words=set(re.findall("[a-z]+"," ".join(str(x).lower() for x in (props or []))))
     aliases={"table":("table","desk","counter"),"book":("book","notebook","journal"),
              "phone":("phone","mobile","smartphone"),"laptop":("laptop","computer","monitor"),
-             "box":("box","crate","carton")}
+             "box":("box","boxes","crate","carton")}
     return [kind for kind, terms in aliases.items() if any(
-        re.search(r"\\b"+term+r"s?\\b",words) for term in terms)]
+        term in words or term+"s" in words for term in terms)]
 
 
 def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=False):
