@@ -41,7 +41,7 @@ def _rounded(draw: ImageDraw.ImageDraw, box, fill, outline=INK, width=5, radius=
 
 
 def _character(draw: ImageDraw.ImageDraw, cx: int, floor: int, scale: float,
-               name: str, index: int, mood: str = "neutral", gesture: str = "talk"):
+               name: str, index: int, mood: str = "neutral", gesture: str = "talk", phase: float = 0.0):
     """Draw a complete, reusable cartoon person with separated visual parts."""
     s = scale
     line = max(3, int(6*s))
@@ -66,11 +66,12 @@ def _character(draw: ImageDraw.ImageDraw, cx: int, floor: int, scale: float,
     # Arms use visibly different silhouettes for each planned action.
     arm_width = max(10, int(19*s))
     if gesture == "wave":
+        wave_swing = int(math.sin(phase * math.tau) * 24 * s)
         draw.line((cx-int(28*s), shoulder_y+int(12*s),
-                   cx-int(64*s), shoulder_y-int(48*s)), fill=skin, width=arm_width)
+                   cx-int(64*s)+wave_swing, shoulder_y-int(48*s)), fill=skin, width=arm_width)
         draw.line((cx+int(28*s), shoulder_y+int(12*s),
                    cx+int(66*s), shoulder_y+int(48*s)), fill=skin, width=arm_width)
-        hand_x, hand_y = cx-int(64*s), shoulder_y-int(48*s)
+        hand_x, hand_y = cx-int(64*s)+wave_swing, shoulder_y-int(48*s)
         draw.ellipse((hand_x-int(11*s), hand_y-int(11*s), hand_x+int(11*s), hand_y+int(11*s)),
                      fill=skin, outline=INK, width=max(2,line//2))
         # Three short finger strokes make the raised hand read as a greeting.
@@ -190,7 +191,8 @@ def _city(draw: ImageDraw.ImageDraw, w: int, h: int):
 
 
 def render_cartoon_scene(scene: dict[str, Any], output: str | Path, *,
-                         width: int = 1080, height: int = 1920) -> Path:
+                         width: int = 1080, height: int = 1920,
+                         time_seconds: float = 0.0) -> Path:
     """Render a polished flat 2D cartoon scene, independent of external services."""
     if width < 320 or height < 240:
         raise ValueError("Canvas is too small")
@@ -245,7 +247,9 @@ def render_cartoon_scene(scene: dict[str, Any], output: str | Path, *,
             gesture = "wave"
         else:
             gesture = "talk"
-        _character(draw, cx, floor, scale, name, i, mood if i == 0 else "neutral", gesture)
+        phase = max(0.0, float(time_seconds)) * 1.8
+        _character(draw, cx, floor, scale, name, i, mood if i == 0 else "neutral",
+                   gesture, phase if gesture == "wave" else 0.0)
 
     # Speech bubble for explicit on-screen text only; narration is never copied into art.
     bubble = str(scene.get("on_screen_text", "")).strip()[:70]
