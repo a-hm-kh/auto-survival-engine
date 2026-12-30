@@ -373,6 +373,51 @@ class CartoonRendererTests(unittest.TestCase):
             images.append(im.tobytes())
         self.assertEqual(len(set(images)),len(settings))
 
+    def test_scene_lighting_preserves_identity_and_changes_colours(self):
+        from engine.production.cartoon_renderer import _identity,_lit_palette
+        identity=_identity("Ava")
+        self.assertEqual(identity,_lit_palette(identity,"day"))
+        night=_lit_palette(identity,"night")
+        dusk=_lit_palette(identity,"dusk")
+        for key in ("skin","shirt","hair","pants"):
+            self.assertNotEqual(night[key],identity[key])
+            self.assertNotEqual(dusk[key],identity[key])
+        for key in ("garment","outerwear","hair_length","glasses","face"):
+            self.assertEqual(night[key],identity[key])
+        self.assertEqual(_identity("Ava"),identity)
+
+    def test_caption_wraps_long_text_within_measured_width(self):
+        from engine.production.cartoon_renderer import _caption_layout
+        from PIL import ImageDraw
+        draw=ImageDraw.Draw(Image.new("RGB",(540,960)))
+        for text in ("An unexpected discovery changes the entire course of the story",
+                     "SupercalifragilisticexpialidociousSupercalifragilisticexpialidocious"):
+            rows,font,line_height=_caption_layout(draw,text,380,90,25)
+            self.assertTrue(rows)
+            self.assertLessEqual(len(rows),2)
+            for row in rows:
+                box=draw.textbbox((0,0),row,font=font)
+                self.assertLessEqual(box[2]-box[0],380)
+
+    def test_medium_phone_is_held_without_adding_foreground_table(self):
+        from engine.production.cartoon_renderer import _scene_layout
+        actors,bounds=_scene_layout(540,960,["Sam"],"medium","center","rest",["phone"],
+                                    hold_phone=True)
+        self.assertTrue(actors[0]["held_phone"])
+        self.assertIsNone(bounds)
+        self.assertLess(actors[0]["floor"],960)
+
+    def test_character_variants_render_on_portrait_and_landscape(self):
+        scene={"characters":["Ava","Jordan"],"setting":"A city street at night.",
+               "action":"Jordan talks to Ava.","on_screen_text":"A late conversation"}
+        with tempfile.TemporaryDirectory() as temp:
+            for width,height in ((360,640),(640,360)):
+                path=render_cartoon_scene(scene,Path(temp)/f"{width}.png",width=width,height=height,
+                                          time_seconds=.3)
+                with Image.open(path) as im:
+                    self.assertEqual(im.size,(width,height))
+                    self.assertEqual(im.mode,"RGB")
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from PIL import ImageDraw
+import re
 
 
 def mix(a,b,t):
@@ -18,13 +19,13 @@ def gradient(image,a,b):
 
 
 def setting_kind(words):
-    words=words.lower()
-    if any(x in words for x in ("room","house","home","office","kitchen","restaurant",
-                                 "bedroom","shop","classroom","library","workshop","studio")):
+    words=set(re.findall("[a-z]+",words.lower()))
+    if words.intersection({"room","house","home","office","kitchen","restaurant",
+                           "bedroom","shop","classroom","library","workshop","studio"}):
         return "indoor"
-    if any(x in words for x in ("coast","beach","seaside","ocean","harbor","harbour","port","shore")):
+    if words.intersection({"coast","coastal","beach","seaside","ocean","harbor","harbour","port","shore"}):
         return "coast"
-    if any(x in words for x in ("city","street","urban","eiffel","downtown","town","skyline")):
+    if words.intersection({"city","street","urban","eiffel","downtown","town","skyline"}):
         return "city"
     return "outdoor"
 

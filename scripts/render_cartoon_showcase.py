@@ -127,6 +127,27 @@ SCENES = {
         "characters":["Taylor"],"action":"Taylor points toward the mountains.",
         "camera":"wide","composition":"character on the left",
     },
+    "19_evening_close_up": {
+        "visual_type":"environment","setting":"A city street at night.",
+        "characters":["Ava"],"action":"Ava smiles.","camera":"close_up",
+        "composition":"character centered",
+    },
+    "20_daylight_close_up": {
+        "visual_type":"environment","setting":"A city street in daylight.",
+        "characters":["Ava"],"action":"Ava smiles.","camera":"close_up",
+        "composition":"character centered",
+    },
+    "21_medium_phone": {
+        "setting":"A quiet office.","characters":["Sam"],"props":["phone"],
+        "action":"Sam reads a message and looks worried.","camera":"medium",
+        "composition":"character centered",
+    },
+    "22_long_caption": {
+        "setting":"A warm living room.","characters":["Jordan"],
+        "action":"Jordan explains the unexpected discovery.","camera":"medium",
+        "on_screen_text":"An unexpected discovery changes the entire course of the story",
+        "sample_time":.22,
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

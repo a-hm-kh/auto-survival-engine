@@ -15,7 +15,7 @@ import tempfile
 
 from PIL import Image, ImageDraw, ImageFont
 
-from .cartoon_sets import draw_background
+from .cartoon_sets import draw_background, sky_palette
 
 INK = "#26313b"
 PALETTE = ["#3f7898", "#bd624e", "#63866d", "#8b719e", "#c18a3d", "#477f7b"]
@@ -50,6 +50,10 @@ def _identity(name: str):
         "iris": ("#513b30","#38585c","#44523c")[digest[9] % 3],
         "brow": (.82, 1.0, 1.12)[digest[10] % 3],
         "nose": digest[11] % 3,
+        "hair_length": digest[12] % 3,
+        "glasses": digest[13] % 7 == 0,
+        "outerwear": digest[14] % 4,
+        "freckles": digest[15] % 5 == 0,
     }
 
 
@@ -145,20 +149,35 @@ def scene_has_cartoon_motion(scene):
         x in text for x in ("nod","agree","breath","inhale","exhale"))
 
 
+def _lit_palette(identity,lighting):
+    """Apply scene illumination without changing the persistent identity."""
+    result=dict(identity)
+    if lighting=="night":
+        for key in ("skin","shirt","pants","accent","hair","iris"):
+            result[key]=_shade(identity[key],"#34445e",.30 if key=="skin" else .34)
+    elif lighting=="dusk":
+        for key in ("skin","shirt","pants","accent","hair","iris"):
+            result[key]=_shade(identity[key],"#e0a37c",.15 if key=="skin" else .10)
+    return result
+
+
 def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, index,
-                    facing=1, held_phone=False, point_down=False):
+                    facing=1, held_phone=False, point_down=False, lighting="day", look_to=False):
     """Draw a connected 390-unit silhouette, with a separate head and torso."""
-    ident = _identity(name)
+    ident = _lit_palette(_identity(name),lighting)
     skin, hair, shirt = ident["skin"], ident["hair"], ident["shirt"]
-    skin_shadow = _shade(skin, "#814b43", .25)
+    highlight="#bfd1e7" if lighting=="night" else "#ffe8cd"
+    pale="#ccd5df" if lighting=="night" else "#f1eadc"
+    skin_shadow = _shade(skin, "#51465b" if lighting=="night" else "#814b43", .25)
     shirt_shadow = _shade(shirt, INK, .28)
-    shirt_light = _shade(shirt, "#fff5db", .28)
-    hair_light = _shade(hair, "#e2b58a", .23)
+    shirt_light = _shade(shirt, highlight, .28)
+    hair_light = _shade(hair, "#a9bad0" if lighting=="night" else "#e2b58a", .23)
     build = ident["build"]
     face = (45, 50, 54)[ident["face"]]
     garment = ident["garment"]
-    skin_light = _shade(skin, "#ffe8cd", .28)
+    skin_light = _shade(skin, highlight, .28)
     seam = _shade(shirt, INK, .17)
+    outerwear=ident["outerwear"]
     sw = max(1, round(2.6*s))
     top = floor - 390*s
     motion = str(motion).lower()
@@ -196,7 +215,29 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         line([(x-6,y-4),(x-2,y-7)],skin_light,1.8)
 
     if not held_phone:
-        ellipse(-71,379,71,398,"#6e7466")
+        # Blended contact shadows retain the actual set colour below each foot.
+        if getattr(draw,"mode","RGB")=="RGBA":
+            for rx,ry,alpha in ((77,10,20),(68,7,28),(55,4,36)):
+                ellipse(-rx,389-ry,rx,389+ry,(25,32,40,alpha))
+        else:
+            ellipse(-71,379,71,398,"#6e7466")
+    # A back hair mass is placed behind the body so long hair has a true
+    # silhouette rather than a decoration attached over the face.
+    if ident["hair_length"]==1:
+        path([((0,2+nod),(-55,-7+nod),(-66,35),(-62,84)),
+              ((-62,84),(-64,125),(-72,143),(-64,169)),
+              ((-64,169),(-43,185),(-24,150),(0,139)),
+              ((0,139),(25,151),(43,183),(64,165)),
+              ((64,165),(72,142),(62,120),(62,83)),
+              ((62,83),(66,34),(55,-8+nod),(0,2+nod))],hair)
+        for sign in (-1,1):
+            line([(sign*57,86),(sign*57,120),(sign*62,148)],hair_light,2.4)
+    elif ident["hair_length"]==2:
+        path([((0,4+nod),(-52,3+nod),(-62,41),(-58,83)),
+              ((-58,83),(-55,110),(-42,119),(-28,114)),
+              ((-28,114),(0,102),(28,106),(52,118)),
+              ((52,118),(60,101),(64,62),(57,37)),
+              ((57,37),(50,6),(26,-5+nod),(0,4+nod))],hair)
     # Legs start at the pelvis, not inside the head or shoulders.
     pants = ident["pants"]
     stepping=_walking_pose(phase) if gesture=="walk" else [(-1,-35,0),(1,35,0)]
@@ -249,12 +290,19 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         limb(points,skin,19)
         # Separate sleeve, cuff and forearm; use the actual shoulder-to-elbow axis.
         a,e=points[:2]
-        cuff=(a[0]+(e[0]-a[0])*.58,a[1]+(e[1]-a[1])*.58)
-        dx,dy=e[0]-a[0],e[1]-a[1]
+        if outerwear in (0,2,3):
+            wrist=points[-1]
+            cuff=(e[0]+(wrist[0]-e[0])*.78,e[1]+(wrist[1]-e[1])*.78)
+            limb([a,e,cuff],shirt,21)
+            dx,dy=wrist[0]-e[0],wrist[1]-e[1]
+        else:
+            cuff=(a[0]+(e[0]-a[0])*.58,a[1]+(e[1]-a[1])*.58)
+            dx,dy=e[0]-a[0],e[1]-a[1]
         length=max(1,math.hypot(dx,dy))
         nx,ny=-dy/length*12,dx/length*12
-        poly([(a[0]+nx,a[1]+ny),(cuff[0]+nx,cuff[1]+ny),
-              (cuff[0]-nx,cuff[1]-ny),(a[0]-nx,a[1]-ny)],shirt)
+        if outerwear==1:
+            poly([(a[0]+nx,a[1]+ny),(cuff[0]+nx,cuff[1]+ny),
+                  (cuff[0]-nx,cuff[1]-ny),(a[0]-nx,a[1]-ny)],shirt)
         line([(cuff[0]+nx*.78,cuff[1]+ny*.78),
               (cuff[0]-nx*.78,cuff[1]-ny*.78)],shirt_light,2.4)
         hand(*points[-1])
@@ -287,9 +335,27 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     line([(-31*b,177),(-29*b,196),(-30*b,216)],shirt_light,2.4)
     line([(-35*b,246),(-18*b,251),(-8*b,251)],seam,1.8)
     line([(19*b,236),(30*b,231)],seam,1.6)
-    if garment==0:
-        poly([(-17,137),(0,154),(-14,166),(-25,146)],"#f1eadc")
-        poly([(17,137),(0,154),(14,166),(25,146)],"#f1eadc")
+    if outerwear==2:
+        # Open jacket with a contrasting inner shirt and lapels.
+        poly([(-18,137),(0,154),(18,137),(15,265),(-15,265)],pale)
+        poly([(-18,137),(-30,145),(-15,187),(-4,162)],shirt_light)
+        poly([(18,137),(30,145),(15,187),(4,162)],shirt_light)
+        line([(-33,210),(-20,211),(-20,231)],seam,2.4)
+        line([(33,210),(20,211),(20,231)],seam,2.4)
+    elif outerwear==0:
+        # Pullover hoodie: soft collar, drawstrings and kangaroo pocket.
+        path([((-26,136),(-35,152),(-17,169),(0,171)),
+              ((0,171),(17,169),(35,152),(26,136)),
+              ((26,136),(8,145),(-8,145),(-26,136))],shirt_shadow)
+        line([(-11,155),(-13,179)],pale,2)
+        line([(11,155),(13,176)],pale,2)
+        path([((-29,218),(-22,215),(22,215),(29,218)),
+              ((29,218),(24,230),(24,240),(27,247)),
+              ((27,247),(12,250),(-12,250),(-27,247)),
+              ((-27,247),(-24,240),(-24,230),(-29,218))],shirt_light,seam)
+    elif garment==0:
+        poly([(-17,137),(0,154),(-14,166),(-25,146)],pale)
+        poly([(17,137),(0,154),(14,166),(25,146)],pale)
         for y in (178,202,226):
             ellipse(-2,y,2,y+4,shirt_light)
     elif garment==1:
@@ -322,11 +388,16 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
            ((face-20,25),(8,38),(-8,9),(-face+10,39)),
            ((-face+10,39),(-face+5,43),(-face,55),(-face,54))],hair)
     if style==1:
-        for x in (-32,-12,8,28):
-            ellipse(x-15,-4+nod,x+15,23+nod,hair,INK,max(1,sw//2))
+        for x,y,r in ((-36,10,14),(-19,3,17),(2,6,16),(23,3,17),(39,12,12)):
+            ellipse(x-r,y-r+nod,x+r,y+r+nod,hair,INK,max(1,sw//3))
+            draw.arc(box(x-r*.65,y-r*.60+nod,x+r*.60,y+r*.50+nod),
+                     194,320,fill=hair_light,width=max(1,round(1.3*s)))
     elif style==2:
-        poly([(-face,29+nod),(-37,1+nod),(-22,12+nod),(-7,-8+nod),
-              (7,9+nod),(26,-5+nod),(face,24+nod)],hair)
+        hpath([((-face,34),(-face,9),(-42,-3),(-31,5)),
+               ((-31,5),(-15,17),(-18,-5),(-8,-8)),
+               ((-8,-8),(3,7),(9,9),(16,2)),
+               ((16,2),(31,-9),(44,9),(face,28)),
+               ((face,28),(15,20),(-15,15),(-face,34))],hair)
     elif style==3:
         ellipse(-face-5,20+nod,-face+12,65+nod,hair)
         ellipse(face-12,20+nod,face+5,65+nod,hair)
@@ -337,9 +408,10 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         _line(draw,pts,hair_light,max(1,round(1.7*s)))
 
     eyes=63+nod
+    turn=3 if look_to or held_phone or gesture in ("point","talk") else 0
     blink=2.82 < phase%3.7 < 2.98
     for sign in (-1,1):
-        x=sign*21
+        x=sign*21+turn
         by=eyes-16
         if mood=="surprised":
             by-=7
@@ -352,28 +424,44 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         if blink:
             line([(x-10,eyes),(x+10,eyes)],INK,2.5)
         else:
-            eh=11 if mood=="surprised" else 8
+            eh=11 if mood=="surprised" else 5.5 if mood=="angry" else 8
             path([((x-12,eyes),(x-6,eyes-eh-3),(x+6,eyes-eh-3),(x+12,eyes)),
                   ((x+12,eyes),(x+7,eyes+eh),(x-7,eyes+eh),(x-12,eyes))],
-                 "#fffaf1",INK,max(1,sw//2))
-            gaze=3 if gesture in ("point","talk") else 0
+                 pale,INK,max(1,sw//2))
+            gaze=2.5 if turn else 0
             ellipse(x-5+gaze,eyes-5,x+5+gaze,eyes+6,ident["iris"],INK,max(1,sw//3))
             ellipse(x-2+gaze,eyes-3,x+3+gaze,eyes+4,INK)
             ellipse(x-3+gaze,eyes-4,x+0+gaze,eyes-1,"#ffffff")
             pts=_bezier(p(x-12,eyes),p(x-6,eyes-eh-3),p(x+6,eyes-eh-3),p(x+12,eyes))
             _line(draw,pts,hair,max(1,round(1.5*s)))
         ellipse(x-8,eyes+15,x+8,eyes+20,_shade(skin,"#b65350",.16))
+        if ident["freckles"]:
+            for j in range(3):
+                xx=x-5+j*5; yy=eyes+15+(j%2)*2
+                ellipse(xx-1,yy-1,xx+1,yy+1,skin_shadow)
     n=ident["nose"]
-    line([(1,eyes+4),(-3-n,eyes+15),(3+n,eyes+19)],skin_shadow,1.8)
-    ellipse(1,eyes+16,4+n,eyes+19,skin_shadow)
-    line([(3,eyes+7),(4,eyes+12)],skin_light,1.5)
+    line([(1+turn,eyes+4),(-3-n+turn,eyes+15),(3+n+turn,eyes+19)],skin_shadow,1.8)
+    ellipse(1+turn,eyes+16,4+n+turn,eyes+19,skin_shadow)
+    line([(3+turn,eyes+7),(4+turn,eyes+12)],skin_light,1.5)
+    if ident["glasses"]:
+        frame=_shade(hair,INK,.55)
+        for sign in (-1,1):
+            x=sign*21+turn
+            draw.rounded_rectangle(box(x-15,eyes-13,x+15,eyes+13),
+                                   radius=max(1,round(7*s)),outline=frame,width=max(1,round(2.4*s)))
+        line([(-6+turn,eyes-1),(6+turn,eyes-1)],frame,2.3)
+        line([(-36+turn,eyes-3),(-face,eyes-7)],frame,2)
+        line([(36+turn,eyes-3),(face,eyes-7)],frame,2)
     my=99+nod
     if mood=="happy":
         hpath([((-17,99),(-8,106),(8,106),(17,99)),
                ((17,99),(9,119),(-9,119),(-17,99))],"#733e3c")
-        line([(-12,my+4),(0,my+7),(12,my+4)],"#fff3df",3)
+        line([(-12,my+4),(0,my+7),(12,my+4)],pale,3)
+        ellipse(-6,my+11,6,my+14,"#d18a84")
     elif mood=="surprised" or (gesture=="talk" and math.sin(phase*math.tau*2)>0):
-        ellipse(-8,my-2,8,my+13,"#743e3c",INK,max(1,sw//2))
+        path([((-8,my),(-6,my-7),(7,my-7),(9,my)),
+              ((9,my),(11,my+11),(-8,my+17),(-8,my))],"#743e3c",INK,max(1,sw//2))
+        ellipse(-4,my+6,5,my+10,"#d18a84")
     elif mood=="sad":
         pts=_bezier(p(-13,my+7),p(-6,my-3),p(6,my-3),p(13,my+7))
         _line(draw,pts,INK,max(1,round(2.5*s)))
@@ -449,7 +537,7 @@ def _stage_rows(width,height,ranges,poses,facings,active_index,camera,bubble):
 
 
 def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=False,
-                  interaction=False,active_index=0):
+                  interaction=False,active_index=0,hold_phone=False):
     """Fit pose envelopes; allow a side table between actors when requested.
 
     The interaction surface is contained in the gap between the protected
@@ -458,7 +546,7 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
     count=len(names)
     if count==0:
         return [],(width*.12,height*.67,width*.88,height*.96) if props else None
-    held=(count==1 and camera=="close_up" and props==["phone"])
+    held=(count==1 and (camera=="close_up" or hold_phone) and props==["phone"])
     furniture=bool(props) and not held
     interactive=(interaction and count==2 and camera=="medium" and
                  gesture=="point" and "table" in props and len(props)<=3)
@@ -577,6 +665,58 @@ def _scene_props(draw,kinds,bounds,interactive=False):
             draw.rectangle((cx-ow*.08,y-detail_h*.34,cx+ow*.08,y),fill="#f3d9a8")
 
 
+def _caption_layout(draw,caption,max_width,max_height,initial):
+    """Wrap by measured pixel width, including a long unbroken word."""
+    caption=" ".join(caption.split())
+    def measure(text,font):
+        b=draw.textbbox((0,0),text,font=font)
+        return b[2]-b[0],b[3]-b[1]
+    min_size=max(10,int(initial*.52))
+    font=_font(min_size,True)
+    rows=[]
+    for size in range(max(min_size,initial),min_size-1,-max(1,initial//12)):
+        font=_font(size,True)
+        rows=[]; current=""
+        for word in caption.split():
+            candidate=(current+" "+word).strip()
+            if measure(candidate,font)[0]<=max_width:
+                current=candidate
+                continue
+            if current: rows.append(current)
+            current=""
+            for char in word:
+                if current and measure(current+char,font)[0]>max_width:
+                    rows.append(current); current=""
+                current+=char
+        if current: rows.append(current)
+        line_height=max(1,measure("Ag",font)[1])
+        if len(rows)<=2 and line_height*len(rows)*1.18<=max_height:
+            return rows,font,line_height
+    # At minimum type size, keep two lines and ellipsize without overflow.
+    if not rows: return [],font,0
+    rows=rows[:2]
+    suffix="…"
+    while rows[-1] and measure(rows[-1]+suffix,font)[0]>max_width:
+        rows[-1]=rows[-1][:-1]
+    rows[-1]+=suffix
+    return rows,font,max(1,measure("Ag",font)[1])
+
+
+def _draw_caption(draw,width,height,caption):
+    bx,by=int(width*.075),int(height*.04)
+    bw,bh=int(width*.85),int(height*.12)
+    radius=max(2,int(min(width,height)*.022))
+    draw.rounded_rectangle((bx,by,bx+bw,by+bh),radius=radius,fill="#fffdf7",
+                           outline="#c1b6a5",width=max(1,width//420))
+    rows,font,line_height=_caption_layout(draw,caption,bw-int(width*.12),bh*.75,
+                                          max(14,int(min(width,height)*.043)))
+    leading=line_height*1.18
+    start=by+(bh-leading*len(rows))/2
+    for i,row in enumerate(rows):
+        b=draw.textbbox((0,0),row,font=font)
+        draw.text((bx+(bw-(b[2]-b[0]))/2-b[0],start+i*leading-b[1]),row,font=font,fill=INK)
+
+
 def _render_native(scene, output, width, height, time_seconds):
     image=Image.new("RGB",(width,height),"#fffaf0")
     setting=str(scene.get("setting",""))
@@ -590,8 +730,11 @@ def _render_native(scene, output, width, height, time_seconds):
     composition=str(scene.get("composition","")).lower()
     bubble=str(scene.get("on_screen_text","")).strip()[:70]
     props=_prop_kinds(scene.get("props"))
+    action_words=(str(scene.get("action",""))+" "+str(scene.get("motion",""))).lower()
+    hold_phone=any(x in action_words for x in ("read","message","phone","call","text"))
     actors,prop_bounds=_scene_layout(width,height,names,camera,composition,gesture,props,bool(bubble),
-                                     interaction=(gesture=="point" and "table" in props),active_index=active)
+                                     interaction=(gesture=="point" and "table" in props),
+                                     active_index=active,hold_phone=hold_phone)
     # The ground plane follows the rear rank or camera elevation; depth is
     # composited from back to front without changing cast identity.
     ground_ratio=None
@@ -603,29 +746,22 @@ def _render_native(scene, output, width, height, time_seconds):
         ground_ratio=.81
     _background(image,setting,visual_type,ground_ratio,scene.get("visual_intent",""),
                 scene.get("suggested_assets") or ())
-    draw=ImageDraw.Draw(image)
+    draw=ImageDraw.Draw(image,"RGBA")
+    lighting=sky_palette((setting+" "+str(scene.get("visual_intent",""))).lower())[2]
     for i in sorted(range(len(actors)),key=lambda i:(actors[i]["depth"],actors[i]["floor"])):
         name,actor=names[i],actors[i]
+        facing=actor["facing"]
+        if i!=active:
+            facing=1 if actors[active]["cx"]>actor["cx"] else -1
         _draw_character(draw,actor["cx"],actor["floor"],actor["scale"],name,
                         mood if i==active else "neutral",actor["gesture"],
                         max(0.0,float(time_seconds)),
                         (str(scene.get("action",""))+" "+str(scene.get("motion",""))) if i==active else "",i,
-                        actor["facing"],actor["held_phone"],actor["point_down"])
+                        facing,actor["held_phone"],actor["point_down"],lighting,
+                        look_to=(i!=active and len(actors)>1))
     _scene_props(draw,props,prop_bounds,interactive=any(a["point_down"] for a in actors))
     if bubble:
-        bx,by=int(width*.10),int(height*.035)
-        bw,bh=int(width*.80),int(height*.095)
-        draw.rounded_rectangle((bx,by,bx+bw,by+bh),radius=int(width*.035),
-                               fill="#fffdf7",outline=INK,width=max(3,width//220))
-        draw.polygon([(int(width*.47),by+bh-2),(int(width*.53),by+bh-2),
-                      (int(width*.50),by+bh+int(height*.035))],fill="#fffdf7",outline=INK)
-        font=_font(max(18,int(height*.026)),True)
-        words=re.sub(r"\s+"," ",bubble)
-        while draw.textbbox((0,0),words,font=font)[2] > bw-int(width*.08) and len(words)>8:
-            words=words[:-4].rstrip()+"…"
-        box=draw.textbbox((0,0),words,font=font)
-        draw.text((bx+(bw-(box[2]-box[0]))//2,by+(bh-(box[3]-box[1]))//2),
-                  words,font=font,fill=INK)
+        _draw_caption(draw,width,height,bubble)
     path=Path(output)
     path.parent.mkdir(parents=True,exist_ok=True)
     image.save(path,format="PNG",optimize=True)
