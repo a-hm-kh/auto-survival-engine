@@ -343,6 +343,10 @@ SCENES = {
         "setting":"A bright studio room.","characters":["Ava"],"camera":"medium",
         "action":"Ava points at a sign.",
     },
+    "68_A6_tailored_wardrobe": {
+        "setting":"A bright studio room.","characters":["Noah","Sam","Taylor"],
+        "camera":"medium","action":"Noah stands with Sam and Taylor.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

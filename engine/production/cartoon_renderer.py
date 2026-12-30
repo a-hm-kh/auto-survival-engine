@@ -348,23 +348,28 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     left,right=arm_pose(profile,build,gesture,phase,held_phone,point_down,breath)
     for points in (left,right):
         limb(points,skin,19)
-        # Separate sleeve, cuff and forearm; use the actual shoulder-to-elbow axis.
-        a,e=points[:2]
+        # Fabric follows the same connected rig as the arm. Sleeve thickness
+        # and cuff width are derived from the same radii; no separate bulky
+        # polygons or dark outline across the bent elbow.
+        a,e,wrist=points
         if outerwear in (0,2,3):
-            wrist=points[-1]
-            cuff=(e[0]+(wrist[0]-e[0])*.78,e[1]+(wrist[1]-e[1])*.78)
-            limb([a,e,cuff],shirt,21)
+            t=.88
+            cuff=(e[0]+(wrist[0]-e[0])*t,e[1]+(wrist[1]-e[1])*t)
+            radii=[11.5 if outerwear==0 else 10.8,9.4,6.8]
+            tube([a,e,cuff],radii,shirt,stroke=1.25)
             dx,dy=wrist[0]-e[0],wrist[1]-e[1]
         else:
-            cuff=(a[0]+(e[0]-a[0])*.58,a[1]+(e[1]-a[1])*.58)
+            t=.47
+            cuff=(a[0]+(e[0]-a[0])*t,a[1]+(e[1]-a[1])*t)
+            radii=[10.8,9.1]
+            tube([a,cuff],radii,shirt,stroke=1.25)
             dx,dy=e[0]-a[0],e[1]-a[1]
         length=max(1,math.hypot(dx,dy))
-        nx,ny=-dy/length*12,dx/length*12
-        if outerwear==1:
-            poly([(a[0]+nx,a[1]+ny),(cuff[0]+nx,cuff[1]+ny),
-                  (cuff[0]-nx,cuff[1]-ny),(a[0]-nx,a[1]-ny)],shirt)
-        line([(cuff[0]+nx*.78,cuff[1]+ny*.78),
-              (cuff[0]-nx*.78,cuff[1]-ny*.78)],shirt_light,2.4)
+        nx,ny=-dy/length*radii[-1],dx/length*radii[-1]
+        line([(cuff[0]+nx*.83,cuff[1]+ny*.83),
+              (cuff[0]-nx*.83,cuff[1]-ny*.83)],seam,1.3)
+        line([(cuff[0]+nx*.70-dx/length*2,cuff[1]+ny*.70-dy/length*2),
+              (cuff[0]-nx*.70-dx/length*2,cuff[1]-ny*.70-dy/length*2)],shirt_light,1)
         # Hands are painted after the torso and head so thinking and grip
         # gestures can naturally overlap clothing without disappearing.
 
@@ -395,41 +400,50 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     line([(20*b,236),(27*b,232)],seam,1.2)
     line([(-30*b,257),(-14*b,260),(14*b,260),(30*b,257)],seam,1.2)
     if outerwear==2:
-        # Open jacket with a contrasting inner shirt and lapels.
-        poly([(-18,137),(0,154),(18,137),(15,265),(-15,265)],pale)
-        poly([(-18,137),(-30,145),(-15,187),(-4,162)],shirt_light)
-        poly([(18,137),(30,145),(15,187),(4,162)],shirt_light)
-        line([(-33,210),(-20,211),(-20,231)],seam,2.4)
-        line([(33,210),(20,211),(20,231)],seam,2.4)
-        for yy in (195,220,244):
-            ellipse(20,yy,24,yy+4,_shade(shirt,highlight,.40),seam,max(1,sw//3))
-        line([(-30,150),(-21,171),(-16,186)],_shade(shirt,highlight,.38),1.4)
+        # Fitted open jacket; small lapels are connected to the collar.
+        path([((-neck,137),(-7,145),(7,145),(neck,137)),
+              ((neck,137),(12,180),(11,221),(12,263)),
+              ((12,263),(5,264),(-5,264),(-12,263)),
+              ((-12,263),(-11,221),(-12,180),(-neck,137))],pale,None)
+        for sign in (-1,1):
+            poly([(sign*neck,137),(sign*24*b,144),(sign*13*b,176),
+                  (sign*7,153)],shirt_light,seam)
+            line([(sign*13,174),(sign*13,219),(sign*14,261)],seam,1.4)
+            line([(sign*20,219),(sign*29*b,216)],seam,1.2)
+        for yy in (184,212,241):
+            ellipse(16,yy,19,yy+3,shirt_light)
     elif outerwear==0:
-        # Pullover hoodie: soft collar, drawstrings and kangaroo pocket.
-        path([((-26,136),(-35,152),(-17,169),(0,171)),
-              ((0,171),(17,169),(35,152),(26,136)),
-              ((26,136),(8,145),(-8,145),(-26,136))],shirt_shadow)
-        line([(-11,155),(-13,179)],pale,2)
-        line([(11,155),(13,176)],pale,2)
-        path([((-29,218),(-22,215),(22,215),(29,218)),
-              ((29,218),(24,230),(24,240),(27,247)),
-              ((27,247),(12,250),(-12,250),(-27,247)),
-              ((-27,247),(-24,240),(-24,230),(-29,218))],shirt_light,seam)
-        for xx in range(-32,33,7):
-            line([(xx,258),(xx,264)],_shade(shirt,INK,.10),1.1)
-        for xx in (-13,13):
-            ellipse(xx-2,177,xx+2,181,pale,seam,max(1,sw//3))
+        # A soft hood rim around the neck, with two short drawstrings.
+        path([((-neck-7,138),(-26,146),(-15,158),(0,160)),
+              ((0,160),(15,158),(26,146),(neck+7,138)),
+              ((neck+7,138),(7,151),(-7,151),(-neck-7,138))],shirt_shadow,None)
+        for sign in (-1,1):
+            line([(sign*9,155),(sign*11,174)],pale,1.4)
+            ellipse(sign*11-1,173,sign*11+1,177,seam)
+        path([((-25,222),(-15,220),(15,220),(25,222)),
+              ((25,222),(22,234),(22,239),(24,243)),
+              ((24,243),(12,246),(-12,246),(-24,243)),
+              ((-24,243),(-22,239),(-22,234),(-25,222))],_shade(shirt,highlight,.06),seam,max(1,round(s)))
+        line([(-30*b,257),(-12,259),(12,259),(30*b,257)],seam,1.4)
     elif garment==0:
-        poly([(-17,137),(0,154),(-14,166),(-25,146)],pale)
-        poly([(17,137),(0,154),(14,166),(25,146)],pale)
-        for y in (178,202,226):
-            ellipse(-2,y,2,y+4,shirt_light)
-    elif garment==1:
-        line([(-18,137),(-10,151),(0,155),(10,151),(18,137)],shirt_light,5)
-        line([(-12,257),(12,257)],shirt_light,2)
+        # Fold-down collar with a narrow centre placket.
+        poly([(-neck,137),(-3,151),(-12,160),(-22,143)],pale,seam)
+        poly([(neck,137),(3,151),(12,160),(22,143)],pale,seam)
+        line([(0,153),(0,260)],seam,1.2)
+        for yy in (176,201,227,250):
+            ellipse(-1.5,yy,1.5,yy+3,shirt_light)
     else:
-        line([(0,157),(0,264)],shirt_shadow,3)
-        poly([(-35,204),(-12,204),(-12,225),(-24,230),(-35,225)],shirt_light,None)
+        pts=_bezier(p(-neck-1,138),p(-11,156),p(11,156),p(neck+1,138))
+        _line(draw,pts,shirt_shadow,max(1,round(3*s)))
+        if garment==2:
+            path([((-27,194),(-22,194),(-15,194),(-10,194)),
+                  ((-10,194),(-10,201),(-10,208),(-10,214)),
+                  ((-10,214),(-16,219),(-22,219),(-27,214)),
+                  ((-27,214),(-27,208),(-27,200),(-27,194))],_shade(shirt,highlight,.06),seam,max(1,round(s)))
+    # Local cloth folds taper away from load-bearing seams.
+    for sign in (-1,1):
+        line([(sign*30*b,173),(sign*26*b,180),(sign*25*b,187)],seam,1)
+        line([(sign*27*b,245),(sign*20*b,249),(sign*15*b,249)],shirt_light,1)
 
     # Face contour: distinct widths and jaw shapes, hair on top of the scalp.
     part="head"

@@ -811,6 +811,24 @@ class CartoonRendererTests(unittest.TestCase):
             frames.append(im.tobytes())
         self.assertEqual(len(set(frames)),5)
 
+    def test_a6_wardrobe_variants_stay_inside_pose_envelope(self):
+        from engine.production.cartoon_renderer import _identity,_scene_layout,_draw_character
+        from PIL import ImageDraw
+        names={}
+        for i in range(80):
+            n="Wardrobe "+str(i)
+            names.setdefault(_identity(n)["outerwear"],n)
+        self.assertEqual(len(names),4)
+        bg=Image.new("RGB",(540,960),"#e5dfd3")
+        for n in names.values():
+            a=_scene_layout(540,960,[n],"medium","center","rest",[])[0][0]
+            im=bg.copy()
+            _draw_character(ImageDraw.Draw(im,"RGBA"),a["cx"],a["floor"],a["scale"],n,
+                            "neutral","rest",0,"",0)
+            box=ImageChops.difference(im,bg).getbbox()
+            self.assertGreaterEqual(box[0],a["bounds"][0]-2)
+            self.assertLessEqual(box[2],a["bounds"][2]+2)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
