@@ -9,7 +9,6 @@ SERVICE: Final[str] = "AutoSurvivalEngine"
 PROVIDERS: Final[dict[str, dict[str, str]]] = {
     "gemini": {"label": "Google Gemini", "purpose": "Research synthesis and script writing", "env": "GEMINI_API_KEY"},
     "youtube": {"label": "YouTube Data API", "purpose": "Competitor and topic-demand analysis", "env": "YOUTUBE_API_KEY"},
-    "tavily": {"label": "Tavily Search", "purpose": "Web research and source discovery", "env": "TAVILY_API_KEY"},
 }
 
 
