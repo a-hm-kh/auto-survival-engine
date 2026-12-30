@@ -157,6 +157,10 @@ SCENES = {
         "setting":"A bright studio room.","characters":["Ava"],"camera":"close_up",
         "action":"Ava smiles with delight.","composition":"character centered",
     },
+    "25_hand_and_sleeve_detail": {
+        "setting":"A bright studio room.","characters":["Sam"],"camera":"close_up",
+        "action":"Sam waves hello.","sample_time":.22,
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

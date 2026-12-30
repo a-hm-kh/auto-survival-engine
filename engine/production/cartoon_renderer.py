@@ -210,17 +210,31 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     def path(segments,color,outline=INK,width=sw):
         _path(draw,[tuple(p(*v) for v in seg) for seg in segments],color,outline,width)
     def limb(points,color,width):
-        line(points,INK,width+4)
-        line(points,color,width)
-        x,y=points[-1]
-        ellipse(x-width/2,y-width/2,x+width/2,y+width/2,color)
-    def hand(x,y):
-        path([((x-9,y-9),(x-14,y-2),(x-12,y+8),(x-6,y+11)),
-              ((x-6,y+11),(x+1,y+15),(x+10,y+11),(x+11,y+3)),
-              ((x+11,y+3),(x+13,y-5),(x+8,y-10),(x+4,y-8)),
-              ((x+4,y-8),(x+1,y-14),(x-6,y-13),(x-9,y-9))],skin)
-        line([(x-5,y+2),(x-1,y+5),(x+5,y+4)],skin_shadow,1.3)
+        # Taper the wrist and round the elbow instead of drawing a constant rod.
+        radii=[width*.59,width*.48,width*.36]
+        sides=[]
+        for i,(x,y) in enumerate(points):
+            a=points[max(0,i-1)]; z=points[min(len(points)-1,i+1)]
+            dx,dy=z[0]-a[0],z[1]-a[1]
+            norm=max(1,math.hypot(dx,dy)); r=radii[min(i,2)]
+            sides.append(((x-dy*r/norm,y+dx*r/norm),(x+dy*r/norm,y-dx*r/norm)))
+        poly([q[0] for q in sides]+[q[1] for q in reversed(sides)],color)
+        for i,(x,y) in enumerate(points):
+            r=radii[min(i,2)]
+            ellipse(x-r+1,y-r+1,x+r-1,y+r-1,color)
+        a,e,z=points
+        line([(a[0]+3,a[1]+4),(e[0]+3,e[1]),(z[0]+2,z[1]-2)],_shade(color,highlight,.16),1.4)
+    def hand(x,y,shape="relaxed"):
+        # The palm has a thumb notch and separate knuckle curve.
+        path([((x-8,y-8),(x-13,y-3),(x-12,y+8),(x-6,y+11)),
+              ((x-6,y+11),(x+1,y+14),(x+9,y+10),(x+10,y+5)),
+              ((x+10,y+5),(x+15,y+1),(x+13,y-6),(x+7,y-3)),
+              ((x+7,y-3),(x+6,y-13),(x-3,y-14),(x-8,y-8))],skin)
+        line([(x-6,y+2),(x-1,y+5),(x+4,y+4)],skin_shadow,1.3)
         line([(x-6,y-4),(x-2,y-7)],skin_light,1.8)
+        if shape=="open":
+            for j in range(3):
+                line([(x-5+j*4,y+5),(x-4+j*4,y+9)],skin_shadow,1.0)
 
     # The shadow follows visible feet even when the actor holds a phone.
     # In a close-up the off-frame feet and shadow are naturally clipped.
@@ -264,6 +278,8 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         line([(x-10,278),(knee-5,315-lift*.5),(end-7,ankle-19)],
              _shade(leg_fill,"#a9b5b4",.25),1.8)
         line([(end-8,ankle-15),(end+6,ankle-17)],_shade(leg_fill,INK,.22),1.6)
+        line([(knee-9,316-lift*.5),(knee+2,320-lift*.5),(knee+7,318-lift*.5)],
+             _shade(leg_fill,INK,.17),1.3)
         path([((end-14,366-lift),(end-21,368-lift),(end-23,373-lift),(end-24,379-lift)),
               ((end-24,379-lift),(end-25,388-lift),(end-19,390-lift),(end-10,390-lift)),
               ((end-10,390-lift),(end+6,390-lift),(end+20,390-lift),(end+23,386-lift)),
@@ -271,6 +287,9 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
               ((end+9,367-lift),(end+1,364-lift),(end-8,364-lift),(end-14,366-lift))],"#303944")
         line([(end-21,384-lift),(end-9,386-lift),(end+19,385-lift)],"#a0a9a9",2.4)
         line([(end-8,372-lift),(end+5,372-lift)],"#788a94",1.8)
+        for d in (-4,1,6):
+            line([(end+d-3,375-lift),(end+d+2,377-lift)],"#a4afb2",1.2)
+        line([(end-18,381-lift),(end-11,379-lift)],"#697780",1.2)
 
     shoulder=143-breath
     left=[(-43*build,shoulder+11),(-65,198),(-64,249)]
@@ -313,11 +332,15 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
                   (cuff[0]-nx,cuff[1]-ny),(a[0]-nx,a[1]-ny)],shirt)
         line([(cuff[0]+nx*.78,cuff[1]+ny*.78),
               (cuff[0]-nx*.78,cuff[1]-ny*.78)],shirt_light,2.4)
-        hand(*points[-1])
+        hand(*points[-1],shape="open" if gesture in ("wave","talk") else "relaxed")
     if gesture=="wave" and not held_phone:
         x,y=right[-1]
-        for j in range(4):
-            line([(x-7+j*5,y-7),(x-9+j*6,y-19)],skin,5)
+        for j,length in enumerate((12,18,20,15)):
+            a=x-7+j*5
+            line([(a,y-7),(a-1,y-length)],INK,5.4)
+            line([(a,y-7),(a-1,y-length)],skin,3.7)
+        line([(x-9,y),(x-14,y-7)],INK,6)
+        line([(x-9,y),(x-14,y-7)],skin,4)
     elif gesture=="point" and not held_phone:
         x,y=right[-1]
         tip=y+12 if point_down else y-5

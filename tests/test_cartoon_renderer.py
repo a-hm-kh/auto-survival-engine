@@ -477,6 +477,15 @@ class CartoonRendererTests(unittest.TestCase):
             self.assertGreater(len({i[key] for i in identities}),1)
         self.assertEqual(_identity("Alex"),identities[0])
 
+    def test_tapered_limbs_and_wave_hands_have_visible_motion(self):
+        scene={"characters":["Ava"],"setting":"A bright studio room.",
+               "action":"Ava waves hello.","camera":"medium"}
+        with tempfile.TemporaryDirectory() as temp:
+            a=render_cartoon_scene(scene,Path(temp)/"a.png",width=360,height=640,time_seconds=0)
+            b=render_cartoon_scene(scene,Path(temp)/"b.png",width=360,height=640,time_seconds=.22)
+            with Image.open(a) as first,Image.open(b) as second:
+                self.assertIsNotNone(ImageChops.difference(first,second).getbbox())
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
