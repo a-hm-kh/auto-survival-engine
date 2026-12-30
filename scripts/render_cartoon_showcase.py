@@ -277,6 +277,18 @@ SCENES = {
         "action":"Mira talks to Alex and Noah.","camera":"medium",
         "composition":"foreground and background","sample_time":.22,
     },
+    "52_cinematic_close_portrait": {
+        "setting":"A quiet office at sunset.","characters":["Ava"],"camera":"close_up",
+        "action":"Ava looks worried.","composition":"character centered",
+    },
+    "53_medium_close_conversation": {
+        "setting":"A quiet cafe room.","characters":["Jordan"],"camera":"medium_close_up",
+        "action":"Jordan explains the news.","sample_time":.2,
+    },
+    "54_extreme_close_emotion": {
+        "setting":"A bright studio room.","characters":["Mira"],"camera":"extreme_close_up",
+        "action":"Mira smiles after discovering a secret.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

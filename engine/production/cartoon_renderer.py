@@ -652,7 +652,7 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
     count=len(names)
     if count==0:
         return [],(width*.12,height*.67,width*.88,height*.96) if props else None
-    held=(count==1 and (camera=="close_up" or hold_phone) and props==["phone"])
+    held=(count==1 and (camera in ("close_up","medium_close_up","extreme_close_up") or hold_phone) and props==["phone"])
     furniture=bool(props) and not held
     # Furniture interaction remains at a common conservative staging scale.
     statures=[1.0]*count if furniture or count==1 else stature_factors(names)
@@ -693,11 +693,17 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
         if staged is not None:
             return staged,None
     spans=[(hi-lo)*factor for (lo,hi),factor in zip(ranges,statures)]
-    close=(camera=="close_up" and count==1 and not furniture)
+    close=(camera in ("close_up","medium_close_up","extreme_close_up") and count==1 and not furniture)
     target_height=(bottom-top)*(.73 if camera=="wide" else .87 if camera in ("high_angle","overhead") else 1)
-    if close:
-        target_height=height*1.18
     scale=min((width-2*margin-gap*(count-1))/sum(spans),target_height/(ACTOR_TOP*max(statures)))
+    if close:
+        # Compose around the visible upper-body envelope rather than fitting
+        # offscreen shoes and the complete arm swing into a portrait close-up.
+        zoom={"medium_close_up":1.40,"close_up":2.05,"extreme_close_up":3.1}[camera]
+        if held:
+            zoom=min(zoom,1.78)
+        visible_width=174 if held else 150 if gesture=="wave" else 125
+        scale=min(width*.94/visible_width,height*zoom/390)
     group=sum(spans)*scale+gap*(count-1)
     spare=width-2*margin-group
     start=margin+max(0,spare)*align
@@ -705,6 +711,12 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
     if close:
         floor=max(floor,height*1.08)
         floor=min(floor,height*.40+390*scale)
+        lo,hi=ranges[0]
+        # Maintain readable eyes and protect the held object within the crop.
+        cx=width*(.44+.12*align)
+        if held:
+            cx=min(width-103*scale-width*.025,cx) if facings[0]==1 else max(103*scale+width*.025,cx)
+        start=cx+lo*scale
     result=[]
     for i,((lo,hi),span) in enumerate(zip(ranges,spans)):
         actor_scale=scale*statures[i]

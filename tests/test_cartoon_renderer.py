@@ -683,6 +683,20 @@ class CartoonRendererTests(unittest.TestCase):
             g=camera_geometry(w,h,actors,"medium")
             self.assertLess(g["base"],min(a["floor"] for a in actors))
 
+    def test_close_lenses_frame_face_more_prominently_than_medium(self):
+        from engine.production.cartoon_renderer import _scene_layout
+        from engine.production.cartoon_cinema import camera_name
+        self.assertEqual(camera_name("Close-up"),"close_up")
+        for w,h in ((540,960),(960,540)):
+            medium,_=_scene_layout(w,h,["Ava"],"medium","center","rest",[])
+            close,_=_scene_layout(w,h,["Ava"],"close_up","center","rest",[])
+            extreme,_=_scene_layout(w,h,["Ava"],"extreme_close_up","center","rest",[])
+            self.assertGreater(close[0]["scale"],medium[0]["scale"])
+            self.assertGreaterEqual(extreme[0]["scale"],close[0]["scale"])
+            self.assertGreater(close[0]["floor"],h)
+            self.assertGreaterEqual(close[0]["bounds"][1],0)
+            self.assertLess(close[0]["floor"]-300*close[0]["scale"],h*.8)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
