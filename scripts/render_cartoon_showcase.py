@@ -178,6 +178,19 @@ SCENES = {
         "visual_intent":"Modern architecture, glass offices and stone storefronts.",
         "characters":[],"camera":"wide",
     },
+    "30_historic_old_town": {
+        "visual_type":"environment","setting":"A historic old town street in daylight.",
+        "characters":["Mira"],"action":"Mira walks through the old town.","camera":"wide",
+        "composition":"character on the left","sample_time":.2,
+    },
+    "31_residential_village": {
+        "visual_type":"environment","setting":"A residential village at sunset.",
+        "characters":[],"camera":"wide",
+    },
+    "32_industrial_warehouse": {
+        "visual_type":"environment","setting":"An industrial warehouse district.",
+        "characters":[],"camera":"wide",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

@@ -81,3 +81,79 @@ def facade(draw,left,top,right,base,depth,color,mode,style="stone"):
         draw.line(((x0+x1)/2,ground+bh*.050,(x0+x1)/2,base-bh*.048),fill=trim,width=sw)
     draw.line((left,base-1,right,base-1),fill=dark,width=sw)
     return geo
+
+
+def architecture_style(words):
+    words=words.lower()
+    if any(x in words for x in ("old town","historic town","medieval","historic street","old city")):
+        return "historic"
+    if any(x in words for x in ("residential","suburb","village","neighborhood","neighbourhood")):
+        return "residential"
+    if any(x in words for x in ("industrial","warehouse","factory district")):
+        return "industrial"
+    return "modern"
+
+
+def pitched_roof(draw,left,top,right,depth,height,color):
+    center=(left+right)/2
+    peak=(center,top-height)
+    back=(center+depth,top-height-depth*.35)
+    draw.polygon([(left,top),peak,(right,top)],fill=tint(color,"#ead5bd",.16))
+    draw.polygon([peak,back,(right+depth,top-depth*.35),(right,top)],
+                 fill=tint(color,"#344454",.32))
+    draw.line((left,top,peak[0],peak[1],right,top),fill=tint(color,"#ede3cd",.25),
+              width=max(1,round((right-left)*.017)),joint="curve")
+    for k in (.27,.52,.76):
+        y=top-height*k
+        x1=left+(center-left)*k; x2=right-(right-center)*k
+        draw.line((x1,y,x2,y),fill=tint(color,"#4a4950",.24),
+                  width=max(1,round((right-left)*.007)))
+
+
+def historical_trim(draw,left,top,right,base,mode,color):
+    bw=right-left; bh=base-top; sw=max(1,round(bw*.011))
+    roof_color=tint("#986752","#3a4963",.36) if mode=="night" else "#986752"
+    pitched_roof(draw,left,top,right,bw*.16,bw*.33,roof_color)
+    stone=tint(color,"#e4d5b9",.32)
+    for i in range(6):
+        y=top+bh*i/6
+        draw.rectangle((left,y,left+bw*.05,y+bh*.065),fill=stone)
+        draw.rectangle((right-bw*.05,y,right,y+bh*.065),fill=stone)
+    # Balcony projection and thin railings attach directly to the facade.
+    y=top+bh*.51
+    l=left+bw*.25; r=right-bw*.25
+    draw.polygon([(l,y),(r,y),(r+bw*.04,y+bh*.02),(l-bw*.04,y+bh*.02)],fill=stone)
+    rail=tint(color,"#4c4c4e",.58)
+    draw.line((l,y-bh*.07,r,y-bh*.07),fill=rail,width=sw*2)
+    for k in range(6):
+        x=l+(r-l)*k/5
+        draw.line((x,y-bh*.07,x,y),fill=rail,width=sw)
+
+
+def street_furniture(draw,w,h,ground,mode,street_mode,style):
+    """Small scale cues anchored to the curb, always behind actor layers."""
+    u=min(w,h)
+    dark="#51636a" if mode=="day" else "#344459"
+    for x,depth in ((.10,.055),(.90,.085)):
+        base=ground+(h-ground)*depth
+        pole_height=u*(.19 if depth<.07 else .23)
+        a=w*x; top=base-pole_height
+        draw.ellipse((a-u*.026,base-u*.009,a+u*.036,base+u*.012),
+                     fill="#a49f94" if mode=="day" else "#686e79")
+        draw.line((a,base,a,top,a+u*.035,top-u*.018),fill=dark,
+                  width=max(2,round(u*.008)),joint="curve")
+        draw.rounded_rectangle((a+u*.015,top-u*.030,a+u*.061,top-u*.006),
+                               radius=max(1,round(u*.007)),fill="#f3dca1" if mode!="day" else "#b5c5c4",
+                               outline=dark,width=max(1,round(u*.003)))
+        draw.rectangle((a-u*.012,base-u*.018,a+u*.012,base),fill=dark)
+    if style in ("historic","residential") or street_mode=="plaza":
+        # Low planter with foliage, not an object floating in front of people.
+        x=w*.77; base=ground+(h-ground)*.13
+        l=x-u*.06; r=x+u*.06
+        draw.ellipse((l,base-u*.012,r+u*.025,base+u*.013),fill="#9b978c" if mode=="day" else "#686e79")
+        draw.polygon([(l,base-u*.055),(r,base-u*.055),(r-u*.012,base),(l+u*.012,base)],
+                     fill="#b99778" if mode=="day" else "#776f76")
+        draw.ellipse((l,base-u*.066,r,base-u*.043),fill="#756f63")
+        for ox,oy,rad in ((-.032,-.086,.034),(0,-.112,.045),(.035,-.085,.031)):
+            cx=x+u*ox; cy=base+u*oy; z=u*rad
+            draw.ellipse((cx-z,cy-z,cx+z,cy+z),fill="#72967e" if mode=="day" else "#4e716e")

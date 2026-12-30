@@ -4,7 +4,7 @@ from __future__ import annotations
 from PIL import ImageDraw
 import re
 
-from .cartoon_architecture import facade
+from .cartoon_architecture import facade, architecture_style, historical_trim, pitched_roof, street_furniture
 
 
 def mix(a,b,t):
@@ -27,7 +27,8 @@ def setting_kind(words):
         return "indoor"
     if words.intersection({"coast","coastal","beach","seaside","ocean","harbor","harbour","port","shore"}):
         return "coast"
-    if words.intersection({"city","street","urban","eiffel","downtown","town","skyline"}):
+    if words.intersection({"city","street","urban","eiffel","downtown","town","skyline","village",
+                           "suburb","residential","neighborhood","neighbourhood","warehouse","industrial"}):
         return "city"
     return "outdoor"
 
@@ -151,21 +152,47 @@ def room(image,floor,words,mode):
         rr(.72,.76,.81,.84,"#a9b5b4",None,.016)
 
 
-def city(draw,w,h,horizon,mode,street_mode="road"):
+def city(draw,w,h,horizon,mode,street_mode="road",words=""):
     u=min(w,h)
+    district=architecture_style(words)
     distant="#a5bec7" if mode=="day" else "#737e91"
     for x,bw,bh in ((.04,.11,.63),(.25,.12,.69),(.46,.13,.56),(.73,.12,.72),(.91,.10,.62)):
         draw.rectangle((w*x,horizon*(1-bh),w*(x+bw),horizon),fill=distant)
     buildings=[(.00,.29,.46,"#aeb9b7","stone"),(.18,.22,.54,"#93aeb7","glass"),
                (.38,.25,.48,"#c2b49b","stone"),(.61,.20,.60,"#91a7b0","glass"),
                (.80,.23,.46,"#b6a99a","stone")]
+    if district=="historic":
+        buildings=[(.00,.24,.45,"#d2b38b","stone"),(.20,.23,.54,"#c79c83","stone"),
+                   (.40,.22,.43,"#d9c5a5","stone"),(.60,.25,.56,"#a7b3a0","stone"),
+                   (.82,.23,.46,"#c4a28b","stone")]
+    elif district=="residential":
+        buildings=[(.02,.29,.31,"#d8c2a4","stone"),(.35,.29,.37,"#b3bdac","stone"),
+                   (.70,.28,.32,"#d3a99a","stone")]
+    elif district=="industrial":
+        buildings=[(.00,.34,.29,"#ac9e90","stone"),(.30,.43,.36,"#9da9af","glass"),
+                   (.73,.26,.46,"#b2a698","stone")]
     masts=[]
     for index,(x,bw,bh,color,style) in enumerate(buildings):
         left,right=int(w*x),int(w*(x+bw)); top=int(horizon*(1-bh))
         if mode!="day": color=mix(color,"#33455d",.52 if mode=="night" else .23)
         depth=w*(.035+.009*(index%2))
         facade(draw,left,top,right,horizon,depth,color,mode,style)
-        if index in (1,3): masts.append(((left+right)//2,top))
+        if district=="historic":
+            historical_trim(draw,left,top,right,horizon,mode,color)
+        elif district=="residential":
+            pitched_roof(draw,left,top,right,depth,(right-left)*.37,
+                         "#946c62" if mode=="day" else "#665e70")
+        elif district=="industrial":
+            # Roof vents and large roller doors attach to industrial volumes.
+            draw.rectangle((left+bw*w*.20,top-h*.025,left+bw*w*.28,top),fill="#6e7e83")
+            gy=horizon-(horizon-top)*.29
+            l=left+(right-left)*.28; r=right-(right-left)*.28
+            draw.rectangle((l,gy,r,horizon),fill="#839297",outline="#65767c",width=max(1,w//350))
+            for j in range(6):
+                y=gy+(horizon-gy)*j/6
+                draw.line((l,y,r,y),fill="#718085",width=max(1,w//450))
+        elif index in (1,3):
+            masts.append(((left+right)//2,top))
     for xx,top in masts:
         antenna_top=top-int(h*.055)
         draw.line((xx,antenna_top,xx,top+max(2,w//200)),fill="#718992",width=max(1,w//300))
@@ -182,6 +209,7 @@ def city(draw,w,h,horizon,mode,street_mode="road"):
             draw.line((0,y,w,y),fill=seam,width=max(1,w//350))
         for x in (-.6,-.10,.23,.50,.77,1.10,1.6):
             draw.line((w*.54,horizon,w*x,h),fill=seam,width=max(1,w//350))
+        street_furniture(draw,w,h,horizon,mode,street_mode,district)
         return
     edges={"road":(.45,.62,.29,.82),
            "road_right":(.64,.81,.58,1.03),
@@ -200,6 +228,7 @@ def city(draw,w,h,horizon,mode,street_mode="road"):
         left=w*(a+(c-a)*t); right=w*(b+(d-b)*t)
         draw.line((0,y,left,y),fill="#979890",width=max(1,w//350))
         draw.line((right,y,w,y),fill="#979890",width=max(1,w//350))
+    street_furniture(draw,w,h,horizon,mode,street_mode,district)
 
 
 def pine(draw,x,y,height,fill):
@@ -316,7 +345,7 @@ def draw_background(image,setting,visual_type,ground_ratio=None,visual_intent=""
     gradient(image,top,bottom)
     draw=ImageDraw.Draw(image)
     sky(draw,w,h,mode)
-    if kind=="city": city(draw,w,h,ground,mode,street_mode)
+    if kind=="city": city(draw,w,h,ground,mode,street_mode,words+" "+intent)
     elif kind=="coast": coast(draw,w,h,ground,mode)
     else: park(draw,w,h,ground,words or intent,mode)
     landmark(draw,w,h,ground,words+" "+intent)

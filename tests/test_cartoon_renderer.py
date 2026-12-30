@@ -513,6 +513,20 @@ class CartoonRendererTests(unittest.TestCase):
         self.assertGreater(geo["side"][1][0],geo["front"][1][0])
         self.assertLess(geo["roof"][1][1],geo["front"][0][1])
 
+    def test_architecture_styles_produce_distinct_building_artwork(self):
+        from engine.production.cartoon_architecture import architecture_style
+        from engine.production.cartoon_sets import draw_background
+        scenes=("modern city street","historic old town street","residential village",
+                "industrial warehouse district")
+        self.assertEqual([architecture_style(s) for s in scenes],
+                         ["modern","historic","residential","industrial"])
+        frames=[]
+        for s in scenes:
+            im=Image.new("RGB",(360,640))
+            self.assertEqual(draw_background(im,s,"environment"),"city")
+            frames.append(im.tobytes())
+        self.assertEqual(len(set(frames)),len(scenes))
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
