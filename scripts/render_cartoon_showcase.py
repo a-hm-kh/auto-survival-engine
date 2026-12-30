@@ -6,6 +6,13 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
+import sys
+
+# Running this file directly puts scripts/ on sys.path, not the repository root.
+# Add the project root so the engine package is importable in CI and local runs.
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 from engine.production.cartoon_renderer import render_cartoon_scene
 
