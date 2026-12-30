@@ -16,6 +16,10 @@ class IntegrationStorageTests(unittest.TestCase):
         self.assertNotIn("api_key", entry)
         self.assertNotIn("abcdefghijklmnop", str(entry))
 
+    def test_tavily_is_no_longer_a_supported_integration(self):
+        with self.assertRaises(ValueError):
+            integrations.save_api_key("tavily", "abcdefghijklmnop")
+
     def test_rejects_unknown_provider(self):
         with self.assertRaises(ValueError):
             integrations.save_api_key("unknown", "abcdefghijklmnop")
