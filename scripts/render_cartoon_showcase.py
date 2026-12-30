@@ -148,6 +148,11 @@ SCENES = {
         "on_screen_text":"An unexpected discovery changes the entire course of the story",
         "sample_time":.22,
     },
+    "23_right_pavement": {
+        "visual_type":"environment","setting":"A sunny city street.",
+        "characters":["Noah"],"action":"Noah walks along the right pavement.",
+        "camera":"wide","composition":"character on the right","sample_time":.4,
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

@@ -149,7 +149,7 @@ def room(image,floor,words,mode):
         rr(.72,.76,.81,.84,"#a9b5b4",None,.016)
 
 
-def city(draw,w,h,horizon,mode):
+def city(draw,w,h,horizon,mode,street_mode="road"):
     u=min(w,h)
     distant="#a5bec7" if mode=="day" else "#737e91"
     for x,bw,bh in ((.04,.11,.63),(.25,.12,.69),(.46,.13,.56),(.73,.12,.72),(.91,.10,.62)):
@@ -179,16 +179,33 @@ def city(draw,w,h,horizon,mode):
         draw.line((xx,antenna_top,xx,top+max(2,w//200)),fill="#718992",width=max(1,w//300))
         cross_y=antenna_top+int(h*.012)
         draw.line((xx-int(w*.025),cross_y,xx+int(w*.025),cross_y),fill="#718992",width=max(1,w//350))
-    draw.rectangle((0,horizon,w,h),fill="#b1ada0" if mode=="day" else "#777c83")
-    draw.polygon([(w*.45,horizon),(w*.62,horizon),(w*.82,h),(w*.29,h)],fill="#656d73")
-    for a,b in ((.45,.29),(.62,.82)):
-        draw.line((w*a,horizon,w*b,h),fill="#dcd1b9",width=max(2,w//180))
+    paving="#b1ada0" if mode=="day" else "#777c83"
+    draw.rectangle((0,horizon,w,h),fill=paving)
+    if street_mode=="plaza":
+        # A pedestrian plaza preserves ground contact for ensemble shots
+        # and large subjects without putting them in a traffic lane.
+        seam=mix(paving,"#656d73",.27)
+        for t in (.11,.26,.45,.69,.91):
+            y=horizon+(h-horizon)*t
+            draw.line((0,y,w,y),fill=seam,width=max(1,w//350))
+        for x in (-.6,-.10,.23,.50,.77,1.10,1.6):
+            draw.line((w*.54,horizon,w*x,h),fill=seam,width=max(1,w//350))
+        return
+    edges={"road":(.45,.62,.29,.82),
+           "road_right":(.64,.81,.58,1.03),
+           "road_left":(.19,.36,-.03,.42)}
+    a,b,c,d=edges.get(street_mode,edges["road"])
+    draw.polygon([(w*a,horizon),(w*b,horizon),(w*d,h),(w*c,h)],fill="#656d73")
+    for x,y in ((a,c),(b,d)):
+        draw.line((w*x,horizon,w*y,h),fill="#dcd1b9",width=max(2,w//180))
     for t in (.12,.34,.65):
         y=horizon+(h-horizon)*t
-        draw.line((w*.535,y,w*.535,y+h*.035*(1+t)),fill="#e8dcb9",width=max(1,int(w*.006*t)))
+        x=w*((a+b)/2+((c+d-a-b)/2)*t)
+        draw.line((x,y,x+w*(c+d-a-b)*.018,y+h*.035*(1+t)),
+                  fill="#e8dcb9",width=max(1,int(w*.006*t)))
     for t in (.15,.38,.70):
         y=horizon+(h-horizon)*t
-        left=w*(.45-(.45-.29)*t); right=w*(.62+(.82-.62)*t)
+        left=w*(a+(c-a)*t); right=w*(b+(d-b)*t)
         draw.line((0,y,left,y),fill="#979890",width=max(1,w//350))
         draw.line((right,y,w,y),fill="#979890",width=max(1,w//350))
 
@@ -293,7 +310,8 @@ def landmark(draw,w,h,ground,words):
             draw.line((w*x,y,w*x,y-h*.038),fill=dark,width=max(1,round(u*.004)))
 
 
-def draw_background(image,setting,visual_type,ground_ratio=None,visual_intent="",suggested_assets=()):
+def draw_background(image,setting,visual_type,ground_ratio=None,visual_intent="",suggested_assets=(),
+                    street_mode="road"):
     w,h=image.size
     words=str(setting).lower()
     intent=str(visual_intent).lower()+" "+" ".join(str(x).lower() for x in (suggested_assets or ()))
@@ -306,7 +324,7 @@ def draw_background(image,setting,visual_type,ground_ratio=None,visual_intent=""
     gradient(image,top,bottom)
     draw=ImageDraw.Draw(image)
     sky(draw,w,h,mode)
-    if kind=="city": city(draw,w,h,ground,mode)
+    if kind=="city": city(draw,w,h,ground,mode,street_mode)
     elif kind=="coast": coast(draw,w,h,ground,mode)
     else: park(draw,w,h,ground,words or intent,mode)
     landmark(draw,w,h,ground,words+" "+intent)

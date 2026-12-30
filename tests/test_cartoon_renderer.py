@@ -418,6 +418,58 @@ class CartoonRendererTests(unittest.TestCase):
                     self.assertEqual(im.size,(width,height))
                     self.assertEqual(im.mode,"RGB")
 
+    def test_actual_actor_pixels_fit_pose_envelopes(self):
+        from engine.production.cartoon_renderer import _scene_layout,_draw_character
+        from PIL import ImageDraw
+        width,height=360,640
+        background=Image.new("RGB",(width,height),"#ece3cd")
+        for name in ("Alex","Jordan","Ava","Noah","Sam","Taylor"):
+            for pose in ("rest","wave","point","talk","walk","think"):
+                actors,_=_scene_layout(width,height,[name],"medium","center",pose,[])
+                actor=actors[0]
+                for phase in (0,.22,.4,2.9):
+                    image=background.copy()
+                    draw=ImageDraw.Draw(image,"RGBA")
+                    _draw_character(draw,actor["cx"],actor["floor"],actor["scale"],
+                                    name,"happy",pose,phase,"nod and breathe",0,
+                                    actor["facing"],False,False,"day",True)
+                    box=ImageChops.difference(background,image).getbbox()
+                    self.assertIsNotNone(box)
+                    expected=actor["bounds"]
+                    self.assertGreaterEqual(box[0],expected[0]-2,(name,pose,phase,box,expected))
+                    self.assertGreaterEqual(box[1],expected[1]-2,(name,pose,phase,box,expected))
+                    self.assertLessEqual(box[2],expected[2]+2,(name,pose,phase,box,expected))
+                    self.assertLessEqual(box[3],expected[3]+2,(name,pose,phase,box,expected))
+
+    def test_city_uses_plaza_or_pavement_for_actual_foot_sweep(self):
+        from engine.production.cartoon_renderer import _scene_layout,_city_ground_mode
+        width,height=540,960
+        self.assertEqual(_city_ground_mode([],width),"road")
+        for side in ("left","right"):
+            actors,_=_scene_layout(width,height,["A"],"wide",side,"walk",[])
+            mode=_city_ground_mode(actors,width)
+            self.assertIn(mode,("road_right" if side=="left" else "road_left","plaza"))
+            a=actors[0]
+            if mode=="road_right":
+                self.assertLessEqual(a["cx"]+82*a["scale"],width*.58)
+            elif mode=="road_left":
+                self.assertGreaterEqual(a["cx"]-82*a["scale"],width*.42)
+        group,_=_scene_layout(width,height,["A","B","C","D"],"wide","center","wave",[])
+        self.assertEqual(_city_ground_mode(group,width),"plaza")
+
+    def test_phone_pose_has_ground_contact_shadow(self):
+        from engine.production.cartoon_renderer import _scene_layout,_draw_character
+        from PIL import ImageDraw
+        w,h=540,960
+        actors,_=_scene_layout(w,h,["Sam"],"medium","center","rest",["phone"],hold_phone=True)
+        a=actors[0]
+        background=Image.new("RGB",(w,h),"#d2b798")
+        im=background.copy()
+        _draw_character(ImageDraw.Draw(im,"RGBA"),a["cx"],a["floor"],a["scale"],
+                        "Sam","neutral","rest",0,"",0,a["facing"],True)
+        x=round(a["cx"]); y=round(a["floor"]+5*a["scale"])
+        self.assertNotEqual(im.getpixel((x,y)),background.getpixel((x,y)))
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

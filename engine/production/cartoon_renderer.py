@@ -22,6 +22,9 @@ PALETTE = ["#3f7898", "#bd624e", "#63866d", "#8b719e", "#c18a3d", "#477f7b"]
 SKINS = ["#f1c5a2", "#dca27f", "#bd8061", "#efb894", "#9b654d", "#e7b18d"]
 HAIRS = ["#302d2b", "#59392e", "#252a35", "#79543a", "#3d302b", "#a36a3c"]
 OUTLINES = "#28333c"
+# Bounds include hair, head animation, stroke width and blended contact shadow.
+ACTOR_TOP = 412
+ACTOR_BOTTOM = 11
 
 
 def _font(size: int, bold: bool = False):
@@ -94,8 +97,10 @@ def _gradient(image, top, bottom):
         draw.line((0, y, w, y), fill=color)
 
 
-def _background(image, setting, visual_type, ground_ratio=None, visual_intent="", suggested_assets=()):
-    return draw_background(image,setting,visual_type,ground_ratio,visual_intent,suggested_assets)
+def _background(image, setting, visual_type, ground_ratio=None, visual_intent="", suggested_assets=(),
+                street_mode="road"):
+    return draw_background(image,setting,visual_type,ground_ratio,visual_intent,suggested_assets,
+                           street_mode)
 
 
 def _shade(color, target, amount):
@@ -214,13 +219,13 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         line([(x-5,y+2),(x-1,y+5),(x+5,y+4)],skin_shadow,1.3)
         line([(x-6,y-4),(x-2,y-7)],skin_light,1.8)
 
-    if not held_phone:
-        # Blended contact shadows retain the actual set colour below each foot.
-        if getattr(draw,"mode","RGB")=="RGBA":
-            for rx,ry,alpha in ((77,10,20),(68,7,28),(55,4,36)):
-                ellipse(-rx,389-ry,rx,389+ry,(25,32,40,alpha))
-        else:
-            ellipse(-71,379,71,398,"#6e7466")
+    # The shadow follows visible feet even when the actor holds a phone.
+    # In a close-up the off-frame feet and shadow are naturally clipped.
+    if getattr(draw,"mode","RGB")=="RGBA":
+        for rx,ry,alpha in ((77,10,20),(68,7,28),(55,4,36)):
+            ellipse(-rx,389-ry,rx,389+ry,(25,32,40,alpha))
+    else:
+        ellipse(-71,379,71,398,"#6e7466")
     # A back hair mass is placed behind the body so long hair has a true
     # silhouette rather than a decoration attached over the face.
     if ident["hair_length"]==1:
@@ -508,7 +513,7 @@ def _stage_rows(width,height,ranges,poses,facings,active_index,camera,bubble):
     top=height*(.24 if bubble else .095)
     def fit(indices,max_height):
         spans=sum(ranges[i][1]-ranges[i][0] for i in indices)
-        return min((width-2*margin-gap*(len(indices)-1))/spans,max_height/403)
+        return min((width-2*margin-gap*(len(indices)-1))/spans,max_height/ACTOR_TOP)
     # Reserve the foreground width budget first so a crowded lead rank
     # never forces the rear rank to appear larger or collapse the layout.
     front_width_scale=fit(front,height*.60)
@@ -531,7 +536,7 @@ def _stage_rows(width,height,ranges,poses,facings,active_index,camera,bubble):
             cx=start-lo*scale
             result[i]={"cx":cx,"floor":floor,"scale":scale,"gesture":poses[i],
                        "facing":facings[i],"held_phone":False,"point_down":False,
-                       "depth":depth,"bounds":(start,floor-403*scale,start+span,floor+9*scale)}
+                       "depth":depth,"bounds":(start,floor-ACTOR_TOP*scale,start+span,floor+ACTOR_BOTTOM*scale)}
             start+=span+gap
     return result
 
@@ -584,11 +589,11 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
     target_height=(bottom-top)*(.73 if camera=="wide" else .87 if camera in ("high_angle","overhead") else 1)
     if close:
         target_height=height*1.18
-    scale=min((width-2*margin-gap*(count-1))/sum(spans),target_height/405)
+    scale=min((width-2*margin-gap*(count-1))/sum(spans),target_height/ACTOR_TOP)
     group=sum(spans)*scale+gap*(count-1)
     spare=width-2*margin-group
     start=margin+max(0,spare)*align
-    floor=(top+403*scale if close else bottom)
+    floor=(top+ACTOR_TOP*scale if close else bottom)
     if close:
         floor=max(floor,height*1.08)
         floor=min(floor,height*.40+390*scale)
@@ -598,7 +603,7 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
         result.append({"cx":cx,"floor":floor,"scale":scale,"gesture":poses[i],
                        "facing":facings[i],"held_phone":held,
                        "point_down":(interactive or group_table) and i==active_index,
-                       "depth":0,"bounds":(start,floor-403*scale,start+span*scale,floor+9*scale)})
+                       "depth":0,"bounds":(start,floor-ACTOR_TOP*scale,start+span*scale,floor+ACTOR_BOTTOM*scale)})
         start+=span*scale+gap
     prop_bounds=(width*.10,height*.76,width*.90,height*.97) if furniture else None
     if interactive:
@@ -717,6 +722,22 @@ def _draw_caption(draw,width,height,caption):
         draw.text((bx+(bw-(b[2]-b[0]))/2-b[0],start+i*leading-b[1]),row,font=font,fill=INK)
 
 
+def _city_ground_mode(actors,width):
+    """Keep character foot envelopes on paving, not in a vehicle lane."""
+    if not actors:
+        return "road"
+    if len(actors)>1:
+        return "plaza"
+    actor=actors[0]
+    cx,s=actor["cx"],actor["scale"]
+    # Foot sweep includes the furthest walking position and the shoe.
+    if cx+82*s<=width*.58:
+        return "road_right"
+    if cx-82*s>=width*.42:
+        return "road_left"
+    return "plaza"
+
+
 def _render_native(scene, output, width, height, time_seconds):
     image=Image.new("RGB",(width,height),"#fffaf0")
     setting=str(scene.get("setting",""))
@@ -745,7 +766,7 @@ def _render_native(scene, output, width, height, time_seconds):
     elif camera=="low_angle":
         ground_ratio=.81
     _background(image,setting,visual_type,ground_ratio,scene.get("visual_intent",""),
-                scene.get("suggested_assets") or ())
+                scene.get("suggested_assets") or (),_city_ground_mode(actors,width))
     draw=ImageDraw.Draw(image,"RGBA")
     lighting=sky_palette((setting+" "+str(scene.get("visual_intent",""))).lower())[2]
     for i in sorted(range(len(actors)),key=lambda i:(actors[i]["depth"],actors[i]["floor"])):
