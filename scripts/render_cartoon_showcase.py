@@ -93,6 +93,21 @@ SCENES = {
         "action": "Jordan thinks about the news and looks worried.",
         "camera": "close_up", "composition": "character centered",
     },
+    "12_high_angle": {
+        "setting":"A sunny park.", "characters":["Mira","Noah"],
+        "action":"Mira talks to Noah.", "camera":"high_angle",
+        "composition":"two characters facing each other", "sample_time":.22,
+    },
+    "13_low_angle": {
+        "visual_type":"environment", "setting":"A modern city street.",
+        "characters":["Alex"], "action":"Alex points toward the skyline.",
+        "camera":"low_angle", "composition":"character centered",
+    },
+    "14_six_character_ensemble": {
+        "setting":"A warm living room.", "characters":["Alex","Mira","Noah","Jordan","Taylor","Kim"],
+        "action":"Taylor talks to the group and smiles.", "camera":"medium",
+        "composition":"group centered", "sample_time":.22,
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

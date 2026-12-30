@@ -307,6 +307,43 @@ class CartoonRendererTests(unittest.TestCase):
                 self.assertIsNotNone(ImageChops.difference(first,second).getbbox())
                 self.assertIsNone(ImageChops.difference(first,preview).getbbox())
 
+    def test_portrait_ensemble_separates_faces_and_keeps_lead_in_front(self):
+        from engine.production.cartoon_renderer import _scene_layout
+        for count in (4,5,6):
+            for width,height in ((360,640),(540,960),(1080,1920)):
+                actors,props=_scene_layout(width,height,["A"]*count,"medium","center",
+                                           "talk",[],active_index=count-1)
+                self.assertIsNone(props)
+                self.assertEqual(len(actors),count)
+                rear=[a for a in actors if a["depth"]==0]
+                front=[a for a in actors if a["depth"]==1]
+                self.assertTrue(rear and front)
+                self.assertEqual(actors[-1]["depth"],1)
+                self.assertGreater(min(a["bounds"][1] for a in front),
+                                   max(a["floor"]-266*a["scale"] for a in rear))
+                for row in (rear,front):
+                    ordered=sorted(row,key=lambda a:a["bounds"][0])
+                    for left,right in zip(ordered,ordered[1:]):
+                        self.assertLessEqual(left["bounds"][2],right["bounds"][0])
+
+    def test_group_table_is_grounded_below_faces_and_hands(self):
+        from engine.production.cartoon_renderer import _scene_layout
+        for width,height in ((540,960),(960,540)):
+            actors,bounds=_scene_layout(width,height,["A","B","C"],"medium","center",
+                                        "point",["table","book","laptop","box"],interaction=True)
+            active=actors[0]
+            self.assertTrue(active["point_down"])
+            self.assertGreater(bounds[1],active["floor"]-170*active["scale"])
+            self.assertGreater(bounds[1],max(a["floor"]-240*a["scale"] for a in actors))
+            self.assertLessEqual(bounds[3],height)
+
+    def test_camera_elevation_moves_ground_plane(self):
+        from engine.production.cartoon_renderer import _scene_layout
+        high,_=_scene_layout(540,960,["A"],"high_angle","center","rest",[])
+        low,_=_scene_layout(540,960,["A"],"low_angle","center","rest",[])
+        self.assertGreater(low[0]["floor"],high[0]["floor"])
+        self.assertGreater(low[0]["scale"],high[0]["scale"])
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

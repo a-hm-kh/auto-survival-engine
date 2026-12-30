@@ -88,7 +88,7 @@ def _gradient(image, top, bottom):
         draw.line((0, y, w, y), fill=color)
 
 
-def _background(image, setting, visual_type):
+def _background(image, setting, visual_type, ground_ratio=None):
     draw = ImageDraw.Draw(image)
     w, h = image.size
     words = setting.lower()
@@ -98,7 +98,7 @@ def _background(image, setting, visual_type):
     if indoor:
         _gradient(image, "#e9d8c6", "#f7e9d8")
         draw = ImageDraw.Draw(image)
-        floor_y = int(h*.70)
+        floor_y = int(h*(.70 if ground_ratio is None else ground_ratio))
         draw.rectangle((0, floor_y, w, h), fill="#b98c6b")
         # Warm wall panels, skirting and floorboard perspective.
         draw.rectangle((0, int(h*.08), w, int(h*.11)), fill="#d7bda4")
@@ -139,7 +139,7 @@ def _background(image, setting, visual_type):
         _gradient(image, "#a9c8d8", "#e7e6dc")
         draw = ImageDraw.Draw(image)
         # Distant skyline with muted atmospheric contrast.
-        horizon = int(h*.72)
+        horizon = int(h*(.72 if ground_ratio is None else ground_ratio))
         buildings = [
             (.00,.29,.38,"#8da6b2"),(.18,.22,.54,"#9cafb8"),(.38,.25,.43,"#839ba8"),
             (.61,.20,.60,"#91a7b0"),(.80,.23,.46,"#9aadb3")
@@ -188,7 +188,8 @@ def _background(image, setting, visual_type):
     draw.ellipse((sx-rr,sy-rr,sx+rr,sy+rr),fill="#f5d58b")
     draw.ellipse((-int(w*.18),int(h*.43),int(w*.53),int(h*.91)),fill="#9db99b")
     draw.ellipse((int(w*.39),int(h*.45),int(w*1.14),int(h*.91)),fill="#7fa58b")
-    draw.rectangle((0,int(h*.70),w,h),fill="#8fae7f")
+    ground=.70 if ground_ratio is None else ground_ratio
+    draw.rectangle((0,int(h*ground),w,h),fill="#8fae7f")
     draw.polygon([(0,int(h*.83)),(int(w*.18),int(h*.75)),(int(w*.45),int(h*.83)),
                   (int(w*.7),int(h*.74)),(w,int(h*.82)),(w,h),(0,h)],fill="#789b70")
     # The path widens toward the camera, grounding subjects in the park.
@@ -521,6 +522,44 @@ def _prop_kinds(props):
         term in words or term+"s" in words for term in terms)]
 
 
+def _stage_rows(width,height,ranges,poses,facings,active_index,camera,bubble):
+    """Portrait ensemble: foreground and rear ranks with protected faces."""
+    count=len(ranges)
+    remaining=[i for i in range(count) if i!=active_index]
+    rear=remaining[:(count+1)//2]
+    front=sorted([active_index]+remaining[(count+1)//2:])
+    # Keep the lead in front and establish a separate ground contact for each rank.
+    margin=width*.06
+    gap=width*.025
+    front_floor=height*.94
+    rear_floor=height*.70
+    top=height*(.24 if bubble else .095)
+    def fit(indices,max_height):
+        spans=sum(ranges[i][1]-ranges[i][0] for i in indices)
+        return min((width-2*margin-gap*(len(indices)-1))/spans,max_height/403)
+    rear_scale=fit(rear,min(rear_floor-top,height*(.43 if camera=="wide" else .48)))
+    rear_face_bottom=rear_floor-266*rear_scale
+    front_scale=fit(front,min(height*.60,front_floor-rear_face_bottom-height*.025))
+    # Do not fake depth when there is too little separation for readable faces.
+    if front_scale<rear_scale*.92:
+        return None
+    result=[None]*count
+    for indices,scale,floor,depth in ((rear,rear_scale,rear_floor,0),
+                                      (front,front_scale,front_floor,1)):
+        occupied=sum((ranges[i][1]-ranges[i][0])*scale for i in indices)+gap*(len(indices)-1)
+        spare=max(0,width-2*margin-occupied)
+        start=margin+spare*(.38 if depth==0 else .62)
+        for i in indices:
+            lo,hi=ranges[i]
+            span=(hi-lo)*scale
+            cx=start-lo*scale
+            result[i]={"cx":cx,"floor":floor,"scale":scale,"gesture":poses[i],
+                       "facing":facings[i],"held_phone":False,"point_down":False,
+                       "depth":depth,"bounds":(start,floor-403*scale,start+span,floor+9*scale)}
+            start+=span+gap
+    return result
+
+
 def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=False,
                   interaction=False,active_index=0):
     """Fit pose envelopes; allow a side table between actors when requested.
@@ -533,8 +572,11 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
     furniture=bool(props) and not held
     interactive=(interaction and count==2 and camera=="medium" and
                  gesture=="point" and "table" in props and len(props)<=3)
+    group_table=(interaction and 3<=count<=4 and camera=="medium" and
+                 gesture=="point" and "table" in props)
     top=height*(.24 if bubble else .095)
-    bottom=height*(.82 if interactive else .73 if furniture else
+    bottom=height*(.84 if group_table else .82 if interactive else .73 if furniture else
+                   .93 if camera=="low_angle" else .79 if camera in ("high_angle","overhead") else
                    .83 if camera=="wide" else .88)
     margin=width*.06
     gap=width*.025
@@ -555,9 +597,13 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
     for pose,facing in zip(poses,facings):
         lo,hi=(-86,115) if held else extents[pose]
         ranges.append((lo,hi) if facing==1 else (-hi,-lo))
+    if width<height and 4<=count<=6 and not furniture and camera in ("medium","wide"):
+        staged=_stage_rows(width,height,ranges,poses,facings,active_index,camera,bubble)
+        if staged is not None:
+            return staged,None
     spans=[hi-lo for lo,hi in ranges]
     close=(camera=="close_up" and count==1 and not furniture)
-    target_height=(bottom-top)*(.73 if camera=="wide" else 1)
+    target_height=(bottom-top)*(.73 if camera=="wide" else .87 if camera in ("high_angle","overhead") else 1)
     if close:
         target_height=height*1.18
     scale=min((width-2*margin-gap*(count-1))/sum(spans),target_height/405)
@@ -573,8 +619,8 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
         cx=start-lo*scale
         result.append({"cx":cx,"floor":floor,"scale":scale,"gesture":poses[i],
                        "facing":facings[i],"held_phone":held,
-                       "point_down":interactive and i==active_index,
-                       "bounds":(start,floor-403*scale,start+span*scale,floor+9*scale)})
+                       "point_down":(interactive or group_table) and i==active_index,
+                       "depth":0,"bounds":(start,floor-403*scale,start+span*scale,floor+9*scale)})
         start+=span*scale+gap
     prop_bounds=(width*.10,height*.76,width*.90,height*.97) if furniture else None
     if interactive:
@@ -584,6 +630,10 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
         right=result[1]["cx"]-67*scale
         inset=max(1,width*.004)
         prop_bounds=(left+inset,floor-180*scale,right-inset,floor+8*scale)
+    elif group_table:
+        # Deliberate foreground furniture: legs may be occluded, but faces,
+        # chests and acting hands stay clear of the support and its objects.
+        prop_bounds=(width*.10,floor-165*scale,width*.90,min(height*.97,floor+16*scale))
     return result,prop_bounds
 
 
@@ -641,8 +691,6 @@ def _render_native(scene, output, width, height, time_seconds):
     image=Image.new("RGB",(width,height),"#fffaf0")
     setting=str(scene.get("setting",""))
     visual_type=str(scene.get("visual_type","illustration")).lower()
-    environment=_background(image,setting,visual_type)
-    draw=ImageDraw.Draw(image)
     names=scene.get("characters") or ["Main character"]
     if isinstance(names,str):
         names=[names]
@@ -654,7 +702,19 @@ def _render_native(scene, output, width, height, time_seconds):
     props=_prop_kinds(scene.get("props"))
     actors,prop_bounds=_scene_layout(width,height,names,camera,composition,gesture,props,bool(bubble),
                                      interaction=(gesture=="point" and "table" in props),active_index=active)
-    for i,(name,actor) in enumerate(zip(names,actors)):
+    # The ground plane follows the rear rank or camera elevation; depth is
+    # composited from back to front without changing cast identity.
+    ground_ratio=None
+    if any(a["depth"] for a in actors):
+        ground_ratio=min(a["floor"] for a in actors)/height-.055
+    elif camera in ("high_angle","overhead"):
+        ground_ratio=.54
+    elif camera=="low_angle":
+        ground_ratio=.81
+    _background(image,setting,visual_type,ground_ratio)
+    draw=ImageDraw.Draw(image)
+    for i in sorted(range(len(actors)),key=lambda i:(actors[i]["depth"],actors[i]["floor"])):
+        name,actor=names[i],actors[i]
         _draw_character(draw,actor["cx"],actor["floor"],actor["scale"],name,
                         mood if i==active else "neutral",actor["gesture"],
                         max(0.0,float(time_seconds)),
