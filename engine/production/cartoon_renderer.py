@@ -366,6 +366,12 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     line([(-31*b,177),(-29*b,196),(-30*b,216)],shirt_light,2.4)
     line([(-35*b,246),(-18*b,251),(-8*b,251)],seam,1.8)
     line([(19*b,236),(30*b,231)],seam,1.6)
+    # A broad reflected-light panel makes fabric read as a solid form.
+    path([((-41*b,167),(-40*b,185),(-36*b,212),(-34*b,237)),
+          ((-34*b,237),(-28*b,239),(-25*b,230),(-25*b,216)),
+          ((-25*b,216),(-28*b,193),(-30*b,174),(-41*b,167))],
+         _shade(shirt,highlight,.09),None)
+    line([(-37*b,258),(-15*b,261),(15*b,261),(37*b,258)],seam,1.6)
     if outerwear==2:
         # Open jacket with a contrasting inner shirt and lapels.
         poly([(-18,137),(0,154),(18,137),(15,265),(-15,265)],pale)
@@ -373,6 +379,9 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         poly([(18,137),(30,145),(15,187),(4,162)],shirt_light)
         line([(-33,210),(-20,211),(-20,231)],seam,2.4)
         line([(33,210),(20,211),(20,231)],seam,2.4)
+        for yy in (195,220,244):
+            ellipse(20,yy,24,yy+4,_shade(shirt,highlight,.40),seam,max(1,sw//3))
+        line([(-30,150),(-21,171),(-16,186)],_shade(shirt,highlight,.38),1.4)
     elif outerwear==0:
         # Pullover hoodie: soft collar, drawstrings and kangaroo pocket.
         path([((-26,136),(-35,152),(-17,169),(0,171)),
@@ -384,6 +393,10 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
               ((29,218),(24,230),(24,240),(27,247)),
               ((27,247),(12,250),(-12,250),(-27,247)),
               ((-27,247),(-24,240),(-24,230),(-29,218))],shirt_light,seam)
+        for xx in range(-32,33,7):
+            line([(xx,258),(xx,264)],_shade(shirt,INK,.10),1.1)
+        for xx in (-13,13):
+            ellipse(xx-2,177,xx+2,181,pale,seam,max(1,sw//3))
     elif garment==0:
         poly([(-17,137),(0,154),(-14,166),(-25,146)],pale)
         poly([(17,137),(0,154),(14,166),(25,146)],pale)
@@ -443,11 +456,22 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     elif style==3:
         ellipse(-face-5,20+nod,-face+12,65+nod,hair)
         ellipse(face-12,20+nod,face+5,65+nod,hair)
-    # Curved highlights follow the hair mass instead of zig-zag markings.
-    for j in range(3):
-        x=-31+j*19
-        pts=_bezier(p(x-7,18+nod),p(x+1,8+nod),p(x+13,5+nod),p(x+23,12+nod))
-        _line(draw,pts,hair_light,max(1,round(1.7*s)))
+    # Flowing strands use broad highlights and restrained fine lines.
+    if style!=1:
+        hpath([((-face*.77,19),(-face*.35,3),(face*.25,1),(face*.70,13)),
+               ((face*.70,13),(face*.32,10),(-face*.30,13),(-face*.77,22)),
+               ((-face*.77,22),(-face*.81,21),(-face*.81,20),(-face*.77,19))],
+              _shade(hair,highlight,.12),None)
+        for j in range(4):
+            x=-30+j*17
+            pts=_bezier(p(x-5,19+nod),p(x+1,10+nod),p(x+10,6+nod),p(x+17,13+nod))
+            _line(draw,pts,hair_light,max(1,round(1.2*s)))
+    if ident["hair_length"]==1:
+        for side in (-1,1):
+            for off in (0,5):
+                pts=_bezier(p(side*min(60,face+2+off),72+nod),p(side*min(60,face+4+off),104),
+                            p(side*min(60,face+4+off),137),p(side*min(60,face+2+off),155))
+                _line(draw,pts,hair_light,max(1,round(1.0*s)))
 
     eyes=63+nod
     turn=3 if look_to or held_phone or gesture in ("point","talk") else 0

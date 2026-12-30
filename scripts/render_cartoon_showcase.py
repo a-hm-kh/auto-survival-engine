@@ -161,6 +161,10 @@ SCENES = {
         "setting":"A bright studio room.","characters":["Sam"],"camera":"close_up",
         "action":"Sam waves hello.","sample_time":.22,
     },
+    "26_clothing_and_hair_cast": {
+        "setting":"A quiet studio room.","characters":["Ava","Jordan","Taylor"],
+        "action":"Taylor talks to Ava.","camera":"medium","sample_time":.22,
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

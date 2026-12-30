@@ -486,6 +486,15 @@ class CartoonRendererTests(unittest.TestCase):
             with Image.open(a) as first,Image.open(b) as second:
                 self.assertIsNotNone(ImageChops.difference(first,second).getbbox())
 
+    def test_wardrobe_and_hair_are_stable_across_lighting(self):
+        from engine.production.cartoon_renderer import _identity,_lit_palette
+        for name in ("Ava","Sam","Jordan","Taylor","Mira","Alex"):
+            identity=_identity(name)
+            for lighting in ("day","dusk","night"):
+                lit=_lit_palette(identity,lighting)
+                for key in ("outerwear","hair_length","hair_style","eye_shape","jaw_shape"):
+                    self.assertEqual(lit[key],identity[key])
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
