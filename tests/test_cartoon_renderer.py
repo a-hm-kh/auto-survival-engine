@@ -189,5 +189,53 @@ class CartoonRendererTests(unittest.TestCase):
                 self.assertIsNotNone(ImageChops.difference(a, b).getbbox())
 
 
+    def test_layout_keeps_pose_envelopes_separate_from_foreground(self):
+        from engine.production.cartoon_renderer import _scene_layout
+        for width, height in ((540,960),(960,540),(320,240)):
+            for count in (1,2,3,4,8):
+                for camera in ("wide","medium","close_up"):
+                    for gesture in ("rest","wave","point","talk"):
+                        actors, props = _scene_layout(width,height,["A"]*count,camera,
+                                                     "left",gesture,["table","box"],True)
+                        self.assertEqual(len(actors),count)
+                        last=0
+                        for actor in actors:
+                            x0,y0,x1,y1=actor["bounds"]
+                            self.assertGreaterEqual(x0,last)
+                            self.assertLessEqual(x1,width)
+                            self.assertGreaterEqual(y0,0)
+                            self.assertLess(y1,props[1])
+                            last=x1
+
+    def test_close_reaction_holds_phone_and_frames_upper_body(self):
+        from engine.production.cartoon_renderer import _scene_layout
+        actors, props = _scene_layout(540,960,["Jordan"],"close_up","right",
+                                      "rest",["phone"])
+        self.assertIsNone(props)
+        self.assertTrue(actors[0]["held_phone"])
+        self.assertGreater(actors[0]["floor"],960)
+        self.assertGreaterEqual(actors[0]["bounds"][1],0)
+
+    def test_box_and_book_are_rendered_only_in_foreground_region(self):
+        from engine.production.cartoon_renderer import _scene_layout
+        scene={"characters":["Mira","Noah"],"action":"Mira points at the box.",
+               "setting":"A warm room.","camera":"medium","props":["table","box"]}
+        with tempfile.TemporaryDirectory() as temp:
+            a=render_cartoon_scene(scene,Path(temp)/"box.png",width=360,height=640)
+            b=render_cartoon_scene({**scene,"props":["table","book"]},
+                                   Path(temp)/"book.png",width=360,height=640)
+            with Image.open(a) as first, Image.open(b) as second:
+                diff=ImageChops.difference(first,second).getbbox()
+                self.assertIsNotNone(diff)
+                _,bounds=_scene_layout(360,640,scene["characters"],"medium","",
+                                       "point",["table","box"])
+                self.assertGreaterEqual(diff[1],int(bounds[1])-3)
+
+    def test_prop_aliases_do_not_match_unrelated_words(self):
+        from engine.production.cartoon_renderer import _prop_kinds
+        self.assertEqual(_prop_kinds("cardboard box"),["box"])
+        self.assertEqual(_prop_kinds(["notebook","smartphone","desk"]),["table","book","phone"])
+        self.assertEqual(_prop_kinds(["vegetable","desktop"]),[])
+
 if __name__ == "__main__":
     unittest.main()

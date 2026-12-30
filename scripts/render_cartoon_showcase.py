@@ -61,6 +61,23 @@ SCENES = {
         "camera": "wide",
         "composition": "character on the left",
     },
+    "05_three_characters_workshop": {
+        "setting": "A workshop room with a large window.",
+        "characters": ["Mira", "Noah", "Jordan"],
+        "action": "Mira points to the box while the others listen.",
+        "props": ["table", "box", "laptop", "book"],
+        "camera": "medium", "composition": "group facing each other",
+    },
+    "06_close_up_emotion": {
+        "setting": "A sunny park.", "characters": ["Alex"],
+        "action": "Alex is sad and regrets the decision.",
+        "camera": "close_up", "composition": "character centered",
+    },
+    "07_wide_group": {
+        "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
+        "action": "Alex waves hello to the group.",
+        "camera": "wide", "composition": "group centered",
+    }
 }
 
 

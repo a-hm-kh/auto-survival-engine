@@ -170,181 +170,302 @@ def _background(image, setting, visual_type):
     return "outdoor"
 
 
-def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, index):
+def _shade(color, target, amount):
+    a = tuple(int(color[i:i+2], 16) for i in (1, 3, 5))
+    b = tuple(int(target[i:i+2], 16) for i in (1, 3, 5))
+    return "#" + "".join(f"{round(x+(y-x)*amount):02x}" for x,y in zip(a,b))
+
+
+def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, index,
+                    facing=1, held_phone=False):
+    """Draw a connected 390-unit silhouette, with a separate head and torso."""
     ident = _identity(name)
-    ink, skin, hair, shirt = OUTLINES, ident["skin"], ident["hair"], ident["shirt"]
-    sw = max(3, int(5*s))
-    def P(x,y): return (int(cx+x*s),int(y*s))
-    # Character proportions: full silhouette, tapered limbs and soft contact shadow.
-    motion_text = str(motion).lower()
-    head_shift = int(math.sin(phase*math.tau*1.15)*5*s) if any(
-        x in motion_text for x in ("nod", "nodding", "agree", "yes")) else 0
-    body_shift = int((math.sin(phase*math.tau*.55)+1)*1.5*s) if any(
-        x in motion_text for x in ("breathe", "breathing", "inhale", "exhale")) else 0
-    head_top = floor - int(330*s) + head_shift
-    head_w, head_h = int(57*s), int(68*s)
-    shoulder = floor-int(238*s)-body_shift
-    hip = floor-int(118*s)
-    draw.ellipse((cx-int(92*s),floor-int(12*s),cx+int(92*s),floor+int(12*s)),fill="#5d625b")
-    # Shoes and legs, with separate trouser shapes and seam highlights.
-    leg_color = "#344653" if ident["face"] != 1 else "#4b4650"
-    _path(draw,[ (P(-23,hip/s),P(-39,hip/s+25),P(-38,floor/s-37),P(-45,floor/s-13)),
-                 (P(-45,floor/s-13),P(-49,floor/s-5),P(-32,floor/s+1),P(-17,floor/s-7)),
-                 (P(-17,floor/s-7),P(-12,floor/s-48),P(-8,hip/s+22),P(-5,hip/s)) ],leg_color,ink,sw)
-    _path(draw,[ (P(5,hip/s),P(8,hip/s+28),P(16,floor/s-43),P(18,floor/s-13)),
-                 (P(18,floor/s-13),P(24,floor/s-4),P(46,floor/s+1),P(54,floor/s-7)),
-                 (P(54,floor/s-7),P(47,floor/s-48),P(39,hip/s+22),P(27,hip/s)) ],leg_color,ink,sw)
-    draw.rounded_rectangle((cx-int(53*s),floor-int(16*s),cx-int(8*s),floor+int(5*s)),
-                           radius=int(9*s),fill="#303943",outline=ink,width=sw)
-    draw.rounded_rectangle((cx+int(8*s),floor-int(16*s),cx+int(59*s),floor+int(5*s)),
-                           radius=int(9*s),fill="#303943",outline=ink,width=sw)
-    draw.line((cx-int(43*s),floor-int(9*s),cx-int(19*s),floor-int(9*s)),fill="#71808a",width=max(2,int(3*s)))
-    draw.line((cx+int(18*s),floor-int(9*s),cx+int(46*s),floor-int(9*s)),fill="#71808a",width=max(2,int(3*s)))
+    skin, hair, shirt = ident["skin"], ident["hair"], ident["shirt"]
+    skin_shadow = _shade(skin, "#814b43", .25)
+    shirt_shadow = _shade(shirt, INK, .28)
+    shirt_light = _shade(shirt, "#fff5db", .28)
+    hair_light = _shade(hair, "#e2b58a", .23)
+    digest = hashlib.sha256(name.encode("utf-8")).digest()
+    build = (.88, 1.0, 1.12)[digest[6] % 3]
+    face = (45, 50, 54)[ident["face"]]
+    garment = digest[7] % 3
+    sw = max(1, round(2.6*s))
+    top = floor - 390*s
+    motion = str(motion).lower()
+    nod = math.sin(phase*math.tau*1.15)*4 if "nod" in motion or "agree" in motion else 0
+    breath = (math.sin(phase*math.tau*.55)+1)*2 if any(
+        x in motion for x in ("breath", "inhale", "exhale")) else 0
 
-    # Arms are drawn behind the torso and have rounded elbows and hands.
-    armw=max(12,int(25*s))
-    shoulder_y=shoulder
-    if gesture=="wave":
-        swing=int(math.sin(phase*math.tau*1.15)*12*s)
-        left_end=P(-74,shoulder_y/s+65)
-        right_elbow=P(68,shoulder_y/s-42+swing)
-        right_hand=P(91,shoulder_y/s-94+swing)
-        _line(draw,[P(-29,shoulder_y/s+20),left_end],skin,armw)
-        _line(draw,[P(29,shoulder_y/s+20),right_elbow,right_hand],skin,armw)
-        hx,hy=right_hand
-        draw.ellipse((hx-int(13*s),hy-int(13*s),hx+int(13*s),hy+int(13*s)),fill=skin,outline=ink,width=sw)
-        for f in range(4):
-            fx=hx-int(9*s)+f*int(6*s)
-            draw.line((fx,hy-int(7*s),fx-int(2*s),hy-int(25*s)),fill=skin,width=max(3,int(6*s)))
-    elif gesture=="point":
-        hand=P(-108,shoulder_y/s-17)
-        _line(draw,[P(-29,shoulder_y/s+18),P(-72,shoulder_y/s-5),hand],skin,armw)
-        _line(draw,[P(29,shoulder_y/s+18),P(67,shoulder_y/s+70)],skin,armw)
-        hx,hy=hand
-        draw.ellipse((hx-int(12*s),hy-int(12*s),hx+int(12*s),hy+int(12*s)),fill=skin,outline=ink,width=sw)
-        draw.line((hx,hy,hx-int(30*s),hy-int(7*s)),fill=skin,width=max(4,int(8*s)))
-    elif gesture=="talk":
-        _line(draw,[P(-29,shoulder_y/s+20),P(-68,shoulder_y/s+4),P(-82,shoulder_y/s+36)],skin,armw)
-        _line(draw,[P(29,shoulder_y/s+20),P(68,shoulder_y/s+2),P(79,shoulder_y/s+29)],skin,armw)
-        for hx,hy in (P(-82,shoulder_y/s+36),P(79,shoulder_y/s+29)):
-            draw.ellipse((hx-int(11*s),hy-int(11*s),hx+int(11*s),hy+int(11*s)),fill=skin,outline=ink,width=max(2,sw-1))
-    else:
-        _line(draw,[P(-29,shoulder_y/s+20),P(-70,shoulder_y/s+75)],skin,armw)
-        _line(draw,[P(29,shoulder_y/s+20),P(70,shoulder_y/s+75)],skin,armw)
+    def p(x,y):
+        return (round(cx+facing*x*s), round(top+y*s))
+    def box(x0,y0,x1,y1):
+        a,b=p(x0,y0),p(x1,y1)
+        return (min(a[0],b[0]),min(a[1],b[1]),max(a[0],b[0]),max(a[1],b[1]))
+    def ellipse(x0,y0,x1,y1,color,outline=None,width=sw):
+        draw.ellipse(box(x0,y0,x1,y1),fill=color,outline=outline,width=width)
+    def line(points,color=INK,width=2):
+        _line(draw,[p(*v) for v in points],color,max(1,round(width*s)))
+    def poly(points,color,outline=INK):
+        pts=[p(*v) for v in points]
+        draw.polygon(pts,fill=color)
+        if outline:
+            _line(draw,pts+[pts[0]],outline,sw)
+    def path(segments,color,outline=INK,width=sw):
+        _path(draw,[tuple(p(*v) for v in seg) for seg in segments],color,outline,width)
+    def limb(points,color,width):
+        line(points,INK,width+4)
+        line(points,color,width)
+        x,y=points[-1]
+        ellipse(x-width/2,y-width/2,x+width/2,y+width/2,color)
+    def hand(x,y):
+        ellipse(x-11,y-13,x+11,y+12,skin,INK)
+        line([(x-4,y+2),(x+3,y+4)],skin_shadow,1.3)
 
-    # Torso: softly tapered silhouette, colored side shadow and fabric highlights.
-    body_top=shoulder_y-int(4*s)
-    body_bottom=hip+int(18*s)
-    torso=[P(-39,body_top/s),P(-55,body_top/s+30),P(-48,body_bottom/s-8),P(-35,body_bottom/s),
-           P(35,body_bottom/s),P(48,body_bottom/s-8),P(55,body_top/s+30),P(39,body_top/s)]
-    draw.polygon(torso,fill=shirt)
-    draw.line(torso+[torso[0]],fill=ink,width=sw,joint="curve")
-    draw.polygon([P(27,body_top/s+10),P(48,body_top/s+30),P(42,body_bottom/s-8),
-                  P(31,body_bottom/s-3)],fill="#000000" if shirt=="#302d2b" else "#26313b")
-    draw.line([P(-28,body_top/s+31),P(-23,body_bottom/s-18)],fill="#ffffff",width=max(2,int(4*s)))
-    draw.line([P(26,body_top/s+42),P(21,body_bottom/s-20)],fill="#ffffff",width=max(1,int(2*s)))
-    # Neck and neck shadow.
-    draw.rounded_rectangle((cx-int(17*s),head_top+int(91*s),cx+int(17*s),head_top+int(139*s)),
-                           radius=int(9*s),fill=skin,outline=ink,width=max(2,sw-1))
-    draw.ellipse((cx-int(18*s),head_top+int(111*s),cx+int(18*s),head_top+int(143*s)),fill="#a96f58")
-
-    # Head, ears and jaw: an oval with a slightly tapered chin.
-    hy=head_top+int(55*s)
-    hw,hh=int(55*s),int(69*s)
-    for ex in (cx-hw-int(5*s),cx+hw-int(5*s)):
-        draw.ellipse((ex,hy+int(37*s),ex+int(19*s),hy+int(65*s)),fill=skin,outline=ink,width=max(2,sw-1))
-    face_box=(cx-hw,hy,cx+hw,hy+2*hh)
-    draw.ellipse(face_box,fill=skin,outline=ink,width=sw)
-    # Jaw shading and cheek warmth.
-    draw.arc((cx-int(40*s),hy+int(65*s),cx+int(40*s),hy+int(125*s)),5,175,fill="#c98e70",width=max(2,int(3*s)))
-    for ex in (cx-int(35*s),cx+int(25*s)):
-        draw.ellipse((ex,hy+int(79*s),ex+int(13*s),hy+int(87*s)),fill="#d98f7c")
-    # Hair cap with individual silhouette variants.
-    style=ident["hair_style"]
-    draw.pieslice((cx-hw-int(5*s),hy-int(15*s),cx+hw+int(5*s),hy+int(78*s)),
-                  180,360,fill=hair,outline=ink,width=max(2,sw-1))
-    if style==0:
-        _path(draw,[(P(-54,hy/s+30),P(-38,hy/s-30),P(12,hy/s-29),P(49,hy/s+6)),
-                    (P(49,hy/s+6),P(28,hy/s-4),P(18,hy/s+8),P(8,hy/s+22)),
-                    (P(8,hy/s+22),P(-12,hy/s+4),P(-27,hy/s+18),P(-54,hy/s+30))],hair,ink,max(2,sw-1))
-    elif style==1:
-        for xx in (-42,-22,0,22):
-            draw.ellipse((cx+int(xx*s),hy-int(12*s),cx+int((xx+35)*s),hy+int(34*s)),fill=hair,outline=ink,width=max(1,sw//2))
-    elif style==2:
-        draw.polygon([P(-55,hy/s+34),P(-47,hy/s-6),P(-25,hy/s-20),P(-8,hy/s-8),
-                      P(8,hy/s-24),P(35,hy/s-8),P(52,hy/s+25),P(25,hy/s+12),
-                      P(5,hy/s+30),P(-16,hy/s+15)],fill=hair,outline=ink)
-    else:
-        draw.arc((cx-int(45*s),hy-int(22*s),cx+int(48*s),hy+int(47*s)),185,350,fill="#a77a56",width=max(3,int(7*s)))
-        draw.ellipse((cx-int(49*s),hy+int(4*s),cx-int(29*s),hy+int(70*s)),fill=hair)
-
-    # Facial features are scaled for mobile viewing, not tiny decorative marks.
-    eye_y=hy+int(66*s)
-    eye_dx=int(21*s)
-    brow_y=eye_y-int(18*s)
-    if mood=="surprised":
-        brow_y-=int(8*s)
-    elif mood=="sad":
-        brow_y+=int(4*s)
+    if not held_phone:
+        ellipse(-71,379,71,398,"#6e7466")
+    # Legs start at the pelvis, not inside the head or shoulders.
+    pants = ("#344957","#4e495c","#3a5152")[digest[8]%3]
     for sign in (-1,1):
-        ex=cx+sign*eye_dx
-        draw.arc((ex-int(11*s),brow_y-int(5*s),ex+int(11*s),brow_y+int(13*s)),
-                 190,345,fill=hair,width=max(2,int(4*s)))
-    blink=(phase%3.7) > 2.82 and (phase%3.7) < 2.98
-    for ex in (cx-eye_dx,cx+eye_dx):
-        if blink:
-            _line(draw,[(ex-int(8*s),eye_y),(ex+int(8*s),eye_y)],ink,max(3,int(4*s)))
-        else:
-            draw.ellipse((ex-int(7*s),eye_y-int(7*s),ex+int(7*s),eye_y+int(8*s)),fill="#fffdf7",outline=ink,width=max(1,int(2*s)))
-            draw.ellipse((ex-int(3*s),eye_y-int(3*s),ex+int(4*s),eye_y+int(5*s)),fill="#26313b")
-            draw.ellipse((ex-int(1*s),eye_y-int(2*s),ex+int(1*s),eye_y),fill="#ffffff")
-    # Nose bridge and nostril.
-    _line(draw,[(cx+int(2*s),eye_y+int(5*s)),(cx-int(1*s),eye_y+int(22*s)),
-                (cx+int(6*s),eye_y+int(25*s))], "#a96f58",max(2,int(3*s)))
-    mouth_y=eye_y+int(43*s)
-    if mood=="happy":
-        draw.arc((cx-int(20*s),mouth_y-int(10*s),cx+int(20*s),mouth_y+int(17*s)),5,175,fill=ink,width=max(3,int(5*s)))
-        draw.arc((cx-int(13*s),mouth_y-int(3*s),cx+int(13*s),mouth_y+int(11*s)),5,175,fill="#fff4e8",width=max(2,int(3*s)))
-    elif mood=="surprised":
-        draw.ellipse((cx-int(7*s),mouth_y-int(4*s),cx+int(7*s),mouth_y+int(13*s)),fill="#773f3b",outline=ink,width=max(2,int(3*s)))
-    elif mood=="sad":
-        draw.arc((cx-int(19*s),mouth_y,cx+int(19*s),mouth_y+int(24*s)),185,350,fill=ink,width=max(3,int(5*s)))
+        x=sign*25*build
+        end=sign*35
+        poly([(x-19,252),(x+19,252),(end+13,372),(end-13,372)],pants)
+        line([(x+7,274),(end+5,351)],_shade(pants,"#a9b5b4",.3),2)
+        draw.rounded_rectangle(box(end-24,365,end+24,390),radius=max(1,round(8*s)),
+                               fill="#303944",outline=INK,width=sw)
+        line([(end-15,373),(end+12,373)],"#82909a",2)
+
+    shoulder=143-breath
+    left=[(-43*build,shoulder+11),(-65,198),(-64,249)]
+    right=[(43*build,shoulder+11),(65,198),(64,249)]
+    if held_phone:
+        right=[(43*build,shoulder+11),(79,210),(91,172)]
+    elif gesture=="wave":
+        swing=math.sin(phase*math.tau*1.15)*12
+        right=[(43*build,shoulder+11),(79,139),(94+swing,79)]
+    elif gesture=="point":
+        right=[(43*build,shoulder+11),(82,156),(121,141)]
+    elif gesture=="talk":
+        left=[(-43*build,shoulder+11),(-77,193),(-91,174)]
+        right=[(43*build,shoulder+11),(77,190),(93,170)]
+    for points in (left,right):
+        limb(points,skin,19)
+        hand(*points[-1])
+    if gesture=="wave" and not held_phone:
+        x,y=right[-1]
+        for j in range(4):
+            line([(x-7+j*5,y-7),(x-9+j*6,y-19)],skin,5)
+    elif gesture=="point" and not held_phone:
+        x,y=right[-1]
+        line([(x+5,y-3),(x+22,y-5)],INK,7)
+        line([(x+5,y-3),(x+22,y-5)],skin,4)
+
+    # Neck overlaps the shoulder seam and sits behind the jaw.
+    draw.rounded_rectangle(box(-17,108+nod,17,150),radius=max(1,round(8*s)),
+                           fill=skin_shadow,outline=INK,width=sw)
+    b=build
+    path([((-16,135),(-27,135),(-42*b,134),(-54*b,145)),
+          ((-54*b,145),(-65*b,155),(-54*b,173),(-48*b,187)),
+          ((-48*b,187),(-47*b,215),(-44*b,244),(-43*b,265)),
+          ((-43*b,265),(-15,271),(15,271),(43*b,265)),
+          ((43*b,265),(44*b,244),(47*b,215),(48*b,187)),
+          ((48*b,187),(54*b,173),(65*b,155),(54*b,145)),
+          ((54*b,145),(42*b,134),(27,135),(16,135)),
+          ((16,135),(9,153),(-9,153),(-16,135))],shirt)
+    poly([(30*b,149),(48*b,159),(43*b,250),(32*b,264),(22*b,264)],shirt_shadow,None)
+    line([(-31*b,177),(-29*b,216),(-33*b,247)],shirt_light,2.4)
+    if garment==0:
+        poly([(-17,137),(0,154),(-14,166),(-25,146)],"#f1eadc")
+        poly([(17,137),(0,154),(14,166),(25,146)],"#f1eadc")
+        for y in (178,202,226):
+            ellipse(-2,y,2,y+4,shirt_light)
+    elif garment==1:
+        line([(-18,137),(-10,151),(0,155),(10,151),(18,137)],shirt_light,5)
+        line([(-12,257),(12,257)],shirt_light,2)
     else:
-        _line(draw,[(cx-int(13*s),mouth_y+int(4*s)),(cx+int(13*s),mouth_y+int(4*s))],ink,max(3,int(4*s)))
-    # Collar and garment accents.
-    draw.polygon([P(-18,body_top/s+2),P(0,body_top/s+29),P(18,body_top/s+2),
-                  P(9,body_top/s-5),P(-9,body_top/s-5)],fill="#f3eee4",outline=ink)
-    draw.ellipse((cx-int(3*s),body_top+int(44*s),cx+int(3*s),body_top+int(50*s)),fill="#f3eee4")
+        line([(0,157),(0,264)],shirt_shadow,3)
+        poly([(-35,204),(-12,204),(-12,225),(-24,230),(-35,225)],shirt_light,None)
+
+    # Face contour: distinct widths and jaw shapes, hair on top of the scalp.
+    def hp(x,y): return (x,y+nod)
+    def hpath(segments,color,outline=INK,width=sw):
+        path([tuple(hp(*v) for v in seg) for seg in segments],color,outline,width)
+    for sign in (-1,1):
+        x=sign*face
+        ellipse(x-10,52+nod,x+10,79+nod,skin,INK)
+        ellipse(x-4,59+nod,x+4,73+nod,skin_shadow)
+    jaw=face*(.65 if ident["face"]==0 else .84)
+    hpath([((0,5),(-face,2),(-face-3,26),(-face,60)),
+           ((-face,60),(-face,90),(-jaw,116),(0,124)),
+           ((0,124),(jaw,116),(face,90),(face,60)),
+           ((face,60),(face+3,26),(face,2),(0,5))],skin)
+    hpath([((face-3,51),(face-4,85),(jaw,112),(0,122)),
+           ((0,122),(22,112),(34,88),(face-3,51))],skin_shadow,None)
+    style=ident["hair_style"]
+    hpath([((-face,54),(-face-10,27),(-face-4,-3),(0,0)),
+           ((0,0),(face+10,-6),(face+9,27),(face,54)),
+           ((face,54),(face-7,33),(face-13,23),(face-20,25)),
+           ((face-20,25),(8,38),(-8,9),(-face+10,39)),
+           ((-face+10,39),(-face+5,43),(-face,55),(-face,54))],hair)
+    if style==1:
+        for x in (-32,-12,8,28):
+            ellipse(x-15,-4+nod,x+15,23+nod,hair,INK,max(1,sw//2))
+    elif style==2:
+        poly([(-face,29+nod),(-37,1+nod),(-22,12+nod),(-7,-8+nod),
+              (7,9+nod),(26,-5+nod),(face,24+nod)],hair)
+    elif style==3:
+        ellipse(-face-5,20+nod,-face+12,65+nod,hair)
+        ellipse(face-12,20+nod,face+5,65+nod,hair)
+    for x in (-25,-9,7):
+        line([(x-8,13+nod),(x,8+nod),(x+12,10+nod)],hair_light,1.8)
+
+    eyes=63+nod
+    blink=2.82 < phase%3.7 < 2.98
+    for sign in (-1,1):
+        x=sign*21
+        by=eyes-16
+        if mood=="surprised":
+            by-=7
+        tilt=sign*5 if mood in ("sad","angry") else 0
+        if mood=="angry":
+            tilt=-tilt
+        line([(x-12,by-tilt),(x,by-2),(x+12,by+tilt)],hair,3.8)
+        if blink:
+            line([(x-10,eyes),(x+10,eyes)],INK,2.5)
+        else:
+            eh=12 if mood=="surprised" else 8
+            ellipse(x-11,eyes-eh,x+11,eyes+eh,"#fffaf1",INK,max(1,sw//2))
+            gaze=2 if gesture in ("point","talk") else 0
+            ellipse(x-5+gaze,eyes-5,x+6+gaze,eyes+7,"#35434a")
+            ellipse(x-2+gaze,eyes-4,x+1+gaze,eyes-1,"#ffffff")
+        ellipse(x-8,eyes+15,x+8,eyes+21,_shade(skin,"#b65350",.22))
+    line([(1,eyes+4),(-3,eyes+18),(5,eyes+20)],skin_shadow,2)
+    my=99+nod
+    if mood=="happy":
+        hpath([((-17,99),(-8,106),(8,106),(17,99)),
+               ((17,99),(9,119),(-9,119),(-17,99))],"#733e3c")
+        line([(-12,my+4),(0,my+7),(12,my+4)],"#fff3df",3)
+    elif mood=="surprised" or (gesture=="talk" and math.sin(phase*math.tau*2)>0):
+        ellipse(-8,my-2,8,my+13,"#743e3c",INK,max(1,sw//2))
+    elif mood=="sad":
+        line([(-13,my+7),(0,my),(13,my+7)],INK,2.5)
+    elif mood=="angry":
+        line([(-12,my+3),(0,my),(12,my+3)],INK,3)
+    else:
+        line([(-12,my),(0,my+3),(12,my)],INK,2.4)
+    if held_phone:
+        # The phone is held at chest height, never floating across the face.
+        draw.rounded_rectangle(box(77,139,105,185),radius=max(1,round(5*s)),
+                               fill="#293d4c",outline=INK,width=sw)
+        draw.rounded_rectangle(box(81,144,101,176),radius=max(1,round(2*s)),fill="#a9d2df")
+        line([(85,152),(97,152)],"#f0f8fa",2)
+        line([(85,159),(95,159)],"#f0f8fa",2)
+        ellipse(83,174,94,186,skin,INK,max(1,sw//2))
 
 
-def _scene_props(draw, props, w, h):
-    props=" ".join(str(x).lower() for x in (props or []))
-    if not props:
+def _prop_kinds(props):
+    if isinstance(props,str):
+        props=[props]
+    words=" ".join(str(x).lower() for x in (props or []))
+    aliases={"table":("table","desk","counter"),"book":("book","notebook","journal"),
+             "phone":("phone","mobile","smartphone"),"laptop":("laptop","computer","monitor"),
+             "box":("box","crate","carton")}
+    return [kind for kind, terms in aliases.items() if any(
+        re.search(r"\\b"+term+r"s?\\b",words) for term in terms)]
+
+
+def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=False):
+    """Return pose envelopes and an independent foreground region in pixels.
+
+    The first character acts; others listen. Bounds include motion extrema and
+    hands. Only an explicit single-subject close shot may crop below the waist.
+    """
+    count=len(names)
+    held=(count==1 and camera=="close_up" and props==["phone"])
+    furniture=bool(props) and not held
+    top=height*(.24 if bubble else .095)
+    bottom=height*(.73 if furniture else .88)
+    margin=width*.06
+    gap=width*.025
+    # Width budgets are symmetric and include all animated gestures.
+    half={"point":150,"wave":125,"talk":110,"rest":86}
+    poses=[gesture]+["rest"]*(count-1)
+    if held:
+        poses=["rest"]
+    spans=[2*(120 if held else half[p]) for p in poses]
+    close=(camera=="close_up" and count==1 and not furniture)
+    target_height=(bottom-top)*(.73 if camera=="wide" else 1)
+    if close:
+        target_height=height*1.18
+    scale=min((width-2*margin-gap*(count-1))/sum(spans),target_height/405)
+    group=sum(spans)*scale+gap*(count-1)
+    spare=width-2*margin-group
+    align=.18 if "left" in composition and "right" not in composition else (
+        .82 if "right" in composition and "left" not in composition else .5)
+    start=margin+max(0,spare)*align
+    floor=(top+400*scale if close else bottom)
+    if close:
+        floor=max(floor,height*1.08)
+        # Keep the head in frame even when the width is the limiting axis.
+        floor=min(floor,height*.40+390*scale)
+    result=[]
+    for i,span in enumerate(spans):
+        cx=start+span*scale/2
+        facing=(-1 if (i>0 or (count==1 and align>.5)) else 1)
+        result.append({"cx":cx,"floor":floor,"scale":scale,"gesture":poses[i],
+                       "facing":facing,"held_phone":held,
+                       "bounds":(start,floor-400*scale,start+span*scale,floor+9*scale)})
+        start+=span*scale+gap
+    prop_bounds=(width*.13,height*.79,width*.87,height*.96) if furniture else None
+    return result,prop_bounds
+
+
+def _scene_props(draw,kinds,bounds):
+    """Place explicit objects on a common, grounded support surface."""
+    if not bounds:
         return
-    ink=INK
-    if any(x in props for x in ("table","desk","counter")):
-        x,y=int(w*.07),int(h*.68)
-        draw.rounded_rectangle((x,y,x+int(w*.34),y+int(h*.035)),radius=10,fill="#986746",outline=ink,width=max(3,w//260))
-        draw.line((x+int(w*.04),y+int(h*.035),x+int(w*.04),y+int(h*.13)),fill="#714b36",width=max(5,w//180))
-        draw.line((x+int(w*.30),y+int(h*.035),x+int(w*.30),y+int(h*.13)),fill="#714b36",width=max(5,w//180))
-    if any(x in props for x in ("book","notebook","journal")):
-        x,y=int(w*.58),int(h*.62)
-        draw.rounded_rectangle((x,y,x+int(w*.20),y+int(h*.075)),radius=5,fill="#d5a45f",outline=ink,width=max(3,w//300))
-        draw.line((x+int(w*.10),y+5,x+int(w*.10),y+int(h*.07)),fill="#fff1d4",width=max(2,w//300))
-        for n in range(3):
-            yy=y+int(h*(.02+.015*n))
-            draw.line((x+int(w*.12),yy,x+int(w*.18),yy),fill="#8f6d4e",width=max(1,w//500))
-    if any(x in props for x in ("phone","mobile","smartphone")):
-        x,y=int(w*.78),int(h*.60)
-        draw.rounded_rectangle((x,y,x+int(w*.07),y+int(h*.13)),radius=12,fill="#344653",outline=ink,width=max(3,w//300))
-        draw.rounded_rectangle((x+int(w*.008),y+int(h*.012),x+int(w*.062),y+int(h*.105)),radius=4,fill="#a9d2df")
-        draw.ellipse((x+int(w*.031),y+int(h*.112),x+int(w*.039),y+int(h*.12)),fill="#e8edf0")
-    if any(x in props for x in ("laptop","computer","monitor")):
-        x,y=int(w*.07),int(h*.54)
-        draw.rounded_rectangle((x,y,x+int(w*.23),y+int(h*.12)),radius=8,fill="#344653",outline=ink,width=max(3,w//300))
-        draw.rectangle((x+int(w*.012),y+int(h*.012),x+int(w*.218),y+int(h*.095)),fill="#a9d2df")
-        draw.polygon([(x-int(w*.012),y+int(h*.12)),(x+int(w*.24),y+int(h*.12)),
-                      (x+int(w*.21),y+int(h*.14)),(x+int(w*.02),y+int(h*.14))],fill="#657987")
+    l,t,r,b=bounds
+    w,h=r-l,b-t
+    sw=max(1,round(min(w,h)*.016))
+    surface=t+h*.64
+    draw.ellipse((l,b-h*.12,r,b),fill="#777269")
+    for x in (l+w*.12,r-w*.12):
+        draw.rounded_rectangle((x-w*.025,surface,x+w*.025,b-h*.04),
+                               radius=sw,fill="#79553d",outline=INK,width=sw)
+    draw.polygon([(l+w*.06,surface-h*.10),(r-w*.06,surface-h*.10),
+                  (r,surface),(l,surface)],fill="#c69a6b",outline=INK)
+    draw.rounded_rectangle((l,surface,r,surface+h*.10),radius=sw*2,
+                           fill="#986746",outline=INK,width=sw)
+    items=[x for x in kinds if x!="table"]
+    cell=w*.88/max(1,len(items))
+    for i,kind in enumerate(items):
+        cx=l+w*.06+cell*(i+.5)
+        ow=min(cell*.79,h*.76)
+        y=surface-h*.045
+        if kind=="book":
+            draw.polygon([(cx-ow/2,y-h*.20),(cx,y-h*.14),(cx+ow/2,y-h*.20),
+                          (cx+ow/2,y),(cx,y+h*.025),(cx-ow/2,y)],
+                         fill="#f3e5bd",outline=INK)
+            _line(draw,[(cx,y-h*.14),(cx,y+h*.025)],"#ad8658",sw)
+            for k in range(3):
+                yy=y-h*(.13-k*.043)
+                _line(draw,[(cx+ow*.10,yy),(cx+ow*.38,yy-h*.025)],"#ad8658",sw)
+        elif kind=="phone":
+            ow=min(ow,h*.26)
+            draw.rounded_rectangle((cx-ow/2,y-h*.48,cx+ow/2,y),radius=sw*3,
+                                   fill="#344653",outline=INK,width=sw)
+            draw.rounded_rectangle((cx-ow*.38,y-h*.43,cx+ow*.38,y-h*.07),
+                                   radius=sw,fill="#a9d2df")
+        elif kind=="laptop":
+            draw.rounded_rectangle((cx-ow/2,y-h*.47,cx+ow/2,y-h*.07),
+                                   radius=sw*2,fill="#344653",outline=INK,width=sw)
+            draw.rectangle((cx-ow*.42,y-h*.42,cx+ow*.42,y-h*.13),fill="#a9d2df")
+            draw.polygon([(cx-ow/2,y-h*.07),(cx+ow/2,y-h*.07),
+                          (cx+ow*.56,y),(cx-ow*.56,y)],fill="#657987",outline=INK)
+        elif kind=="box":
+            draw.rectangle((cx-ow/2,y-h*.34,cx+ow/2,y),fill="#c18d59",outline=INK,width=sw)
+            draw.polygon([(cx-ow/2,y-h*.34),(cx-ow*.34,y-h*.43),
+                          (cx+ow*.5,y-h*.43),(cx+ow/2,y-h*.34)],fill="#e1b580",outline=INK)
+            draw.rectangle((cx-ow*.08,y-h*.34,cx+ow*.08,y),fill="#f3d9a8")
 
 
 def _render_native(scene, output, width, height, time_seconds):
@@ -356,36 +477,29 @@ def _render_native(scene, output, width, height, time_seconds):
     names=scene.get("characters") or ["Main character"]
     if isinstance(names,str):
         names=[names]
-    names=[str(x) for x in names[:3]] or ["Main character"]
+    names=[str(x) for x in names[:8]] or ["Main character"]
     action=(str(scene.get("action",""))+" "+str(scene.get("motion",""))).lower()
     mood=("surprised" if any(x in action for x in ("surpris","shock","discover","realiz")) else
           "happy" if any(x in action for x in ("smil","laugh","celebrat","happy","cheer")) else
-          "sad" if any(x in action for x in ("sad","cry","regret","lose")) else "neutral")
+          "sad" if any(x in action for x in ("sad","cry","regret","lose")) else
+          "angry" if any(x in action for x in ("angry","furious","frustrat")) else "neutral")
     gesture=("point" if any(x in action for x in ("point","show","explain","indicate","present","reach toward")) else
              "wave" if any(x in action for x in ("wave","greet","hello","raise a hand")) else
              "talk" if any(x in action for x in ("talk","speak","discuss","say","explain")) else "rest")
     camera=str(scene.get("camera","medium")).lower()
     composition=str(scene.get("composition","")).lower()
-    centers=({1:[.50],2:[.35,.67],3:[.23,.50,.77]}[len(names)])
-    if len(names)==1 and "left" in composition:
-        centers=[.34]
-    elif len(names)==1 and "right" in composition:
-        centers=[.66]
-    scale=min(width/1080,height/1920)*1.62
-    if camera=="wide":
-        scale*=.78
-    elif camera=="close_up":
-        scale*=1.28
-    floor=int(height*(.87 if camera!="close_up" else .99))
-    for i,(name,center) in enumerate(zip(names,centers)):
-        _draw_character(draw,int(width*center),floor,scale,name,
-                        mood if i==0 else "neutral",gesture,
-                        max(0.0,float(time_seconds)),str(scene.get("motion","")),i)
-    _scene_props(draw,scene.get("props"),width,height)
     bubble=str(scene.get("on_screen_text","")).strip()[:70]
+    props=_prop_kinds(scene.get("props"))
+    actors,prop_bounds=_scene_layout(width,height,names,camera,composition,gesture,props,bool(bubble))
+    for i,(name,actor) in enumerate(zip(names,actors)):
+        _draw_character(draw,actor["cx"],actor["floor"],actor["scale"],name,
+                        mood if i==0 else "neutral",actor["gesture"],
+                        max(0.0,float(time_seconds)),str(scene.get("motion","")) if i==0 else "",i,
+                        actor["facing"],actor["held_phone"])
+    _scene_props(draw,props,prop_bounds)
     if bubble:
-        bx,by=int(width*.10),int(height*.105)
-        bw,bh=int(width*.80),int(height*.105)
+        bx,by=int(width*.10),int(height*.035)
+        bw,bh=int(width*.80),int(height*.095)
         draw.rounded_rectangle((bx,by,bx+bw,by+bh),radius=int(width*.035),
                                fill="#fffdf7",outline=INK,width=max(3,width//220))
         draw.polygon([(int(width*.47),by+bh-2),(int(width*.53),by+bh-2),
