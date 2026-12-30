@@ -1,4 +1,4 @@
-"""Research workflows backed by Tavily, Gemini and YouTube Data API."""
+"""Gemini scriptwriting and YouTube intelligence workflows."""
 from __future__ import annotations
 
 import json
@@ -12,111 +12,6 @@ from engine.production.competitor_thumbnail_analysis import analyze_public_thumb
 
 TIMEOUT = 35.0
 GEMINI_MODEL = "gemini-3.8-flash"
-
-
-def web_search(query: str, max_results: int = 8) -> list[dict[str, Any]]:
-    key = get_api_key("tavily")
-    response = httpx.post(
-        "https://api.tavily.com/search",
-        headers={"Authorization": f"Bearer {key}"},
-        json={"query": query, "search_depth": "advanced",
-              "max_results": max_results, "include_answer": False},
-        timeout=TIMEOUT,
-    )
-    response.raise_for_status()
-    payload = response.json()
-    return [{"title": item.get("title", ""), "url": item.get("url", ""),
-             "content": item.get("content", ""), "score": item.get("score")}
-            for item in payload.get("results", [])]
-
-
-def _gemini_post_with_retry(url: str, key: str, payload: dict[str, Any]) -> httpx.Response:
-    """Retry transient Gemini failures briefly; never retry permanent 4xx errors."""
-    last_error: Exception | None = None
-    for attempt, delay in enumerate((0, 1, 2), start=1):
-        if delay:
-            import time
-            time.sleep(delay)
-        try:
-            response = httpx.post(
-                url, headers={"x-goog-api-key": key}, json=payload,
-                timeout=httpx.Timeout(TIMEOUT, connect=10),
-            )
-            if response.status_code not in (408, 429, 500, 502, 503, 504):
-                response.raise_for_status()
-                return response
-            last_error = RuntimeError(
-                f"Gemini HTTP {response.status_code}: {response.text[:500]}"
-            )
-        except httpx.HTTPStatusError as exc:
-            if exc.response.status_code not in (408, 429, 500, 502, 503, 504):
-                raise
-            last_error = exc
-        except (httpx.TimeoutException, httpx.TransportError) as exc:
-            last_error = exc
-    assert last_error is not None
-    raise last_error
-
-
-def gemini_text(prompt: str) -> str:
-    """Use Interactions API, then fall back to the mature generateContent API.
-
-    A 5xx/timeout from the beta Interactions endpoint must not prevent channel
-    learning when the same model is reachable through generateContent.
-    """
-    key = get_api_key("gemini")
-    headers_payload = {"model": GEMINI_MODEL, "input": prompt, "store": False}
-    interactions_error: Exception | None = None
-    try:
-        response = _gemini_post_with_retry(
-            "https://generativelanguage.googleapis.com/v1beta/interactions",
-            key, headers_payload,
-        )
-        data = response.json()
-        chunks = []
-        for step in data.get("steps", []):
-            if step.get("type") == "model_output":
-                chunks.extend(item.get("text", "") for item in step.get("content", [])
-                              if item.get("type") == "text")
-        if chunks:
-            return "".join(chunks)
-        interactions_error = RuntimeError("Gemini Interactions API returned no text output")
-    except (httpx.HTTPError, RuntimeError) as exc:
-        interactions_error = exc
-
-    # Fallback to the standard content-generation endpoint on transient
-    # Interactions API failures or an empty beta response.
-    try:
-        response = _gemini_post_with_retry(
-            f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent",
-            key,
-            {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
-             "generationConfig": {"temperature": 0.2}},
-        )
-        data = response.json()
-        chunks = [
-            part.get("text", "")
-            for candidate in data.get("candidates", [])
-            for part in candidate.get("content", {}).get("parts", [])
-            if part.get("text")
-        ]
-        if chunks:
-            return "".join(chunks)
-        raise RuntimeError("Gemini generateContent returned no text output")
-    except (httpx.HTTPError, RuntimeError) as fallback_error:
-        raise RuntimeError(
-            "Gemini analysis failed on both API endpoints. "
-            f"Interactions API: {interactions_error}. "
-            f"generateContent fallback: {fallback_error}"
-        ) from fallback_error
-
-
-def _youtube_get(endpoint: str, params: dict[str, Any]) -> dict[str, Any]:
-    key = get_api_key("youtube")
-    response = httpx.get(f"https://www.googleapis.com/youtube/v3/{endpoint}",
-                          params=params, headers={"x-goog-api-key": key}, timeout=TIMEOUT)
-    response.raise_for_status()
-    return response.json()
 
 
 def competitor_analysis(query: str, max_videos: int = 25) -> dict[str, Any]:
@@ -233,39 +128,21 @@ def topic_demand(query: str, max_videos: int = 25, include_ideas: bool = True) -
             "limitations": "A ranked YouTube sample, not total search volume or guaranteed future demand."}
 
 
-def research_topic(topic: str) -> dict[str, Any]:
-    sources = web_search(topic, 10)
-    prompt = (
-        "You are a careful documentary fact-checking researcher. Analyze the topic using ONLY "
-        "the supplied source records. Return concise JSON with keys: overview, claims (array of "
-        "{claim, status, source_urls, caveat}), disagreements, missing_evidence, and research_questions. "
-        "Status must be supported, partially_supported, disputed, or unsupported. Never invent citations. "
-        "A source URL may only be copied from the supplied records.\n\n"
-        + json.dumps(sources, ensure_ascii=False)
-    )
-    analysis = gemini_text(prompt)
-    return {"topic": topic, "sources": sources, "analysis": analysis,
-            "source_count": len(sources), "verification_note":
-            "AI-assisted assessment, not a guarantee of truth. Open primary sources and verify important claims."}
-
-
-def write_script(topic: str, research: dict[str, Any], format: str = "short",
+def write_script(topic: str, format: str = "short",
                  target_minutes: int = 1, tone: str = "curious, cinematic, clear") -> str:
+    """Generate a script directly from the user's idea with Gemini; no web research step."""
     if format not in {"short", "long"}:
         raise ValueError("Format must be short or long")
     duration = "45–60 seconds" if format == "short" else f"approximately {target_minutes} minutes"
     prompt = (
-        "Write an original, high-retention English YouTube documentary/storytelling script. "
-        f"Topic: {topic}. Format: {format}; target duration: {duration}; tone: {tone}. "
-        "Structure: powerful non-misleading hook, clear narrative progression, vivid but concise "
-        "visual beats, smooth transitions, satisfying ending and optional CTA. Avoid filler, "
-        "fabricated dialogue, invented facts and sensational claims. Only state factual claims "
-        "supported by the supplied research; add inline [Source: URL] markers immediately after "
-        "supported factual passages. If evidence is weak, qualify the wording or omit the claim. "
-        "After the script, add a separate 'SOURCE NOTES' section listing the URLs actually used "
-        "and a 'FACTS TO REVIEW' section for unresolved points. Do not claim that a fact is verified "
-        "merely because an AI summary says so.\n\nRESEARCH PACKAGE:\n"
-        + json.dumps(research, ensure_ascii=False)
+        "Write an original, engaging English YouTube documentary/storytelling script. "
+        f"Topic or idea: {topic}. Format: {format}; target duration: {duration}; tone: {tone}. "
+        "Structure: powerful but non-misleading hook, clear narrative progression, vivid concise "
+        "visual beats, smooth transitions, satisfying ending and optional CTA. Use natural spoken "
+        "English. Do not invent quotations, dates, statistics, named sources, or pretend you have "
+        "checked sources. If a detail is uncertain or disputed, qualify it or mark it [VERIFY]. "
+        "Finish with a short FACT-CHECK NOTES section listing factual claims the creator should "
+        "verify before publication. Keep the narration separate from production notes."
     )
     return gemini_text(prompt)
 
