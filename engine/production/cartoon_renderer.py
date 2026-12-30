@@ -73,14 +73,13 @@ def _path(draw, segments, fill, outline=INK, width=5):
 
 def _gradient(image, top, bottom):
     w, h = image.size
-    pix = image.load()
+    draw = ImageDraw.Draw(image)
     a = tuple(int(top[i:i+2], 16) for i in (1, 3, 5))
     b = tuple(int(bottom[i:i+2], 16) for i in (1, 3, 5))
     for y in range(h):
         t = y / max(1, h - 1)
         color = tuple(round(a[k]*(1-t) + b[k]*t) for k in range(3))
-        for x in range(w):
-            pix[x, y] = color
+        draw.line((0, y, w, y), fill=color)
 
 
 def _background(image, setting, visual_type):
