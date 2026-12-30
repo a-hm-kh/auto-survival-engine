@@ -657,6 +657,14 @@ class CartoonRendererTests(unittest.TestCase):
             for a,b in zip(actors,actors[1:]):
                 self.assertLessEqual(a["bounds"][2],b["bounds"][0]+.001)
 
+    def test_gait_keeps_foot_contact_after_anatomical_projection(self):
+        from engine.production.cartoon_anatomy import anatomical_y,gait
+        for i in range(80):
+            pose=gait(i/100)
+            soles=[anatomical_y(390-lift) for _,_,lift in pose]
+            self.assertEqual(max(soles),390)
+            self.assertTrue(all(360<y<=390 for y in soles))
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

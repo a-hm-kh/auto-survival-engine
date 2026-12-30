@@ -16,7 +16,7 @@ import tempfile
 from PIL import Image, ImageDraw, ImageFont
 
 from .cartoon_sets import draw_background, sky_palette
-from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors
+from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait
 
 INK = "#26313b"
 PALETTE = ["#3f7898", "#bd624e", "#63866d", "#8b719e", "#c18a3d", "#477f7b"]
@@ -115,9 +115,7 @@ def _shade(color, target, amount):
 
 def _walking_pose(phase):
     """Alternating steps with one foot planted throughout the cycle."""
-    stride=math.cos(phase*math.tau*1.25)
-    return [(-1,-33-22*stride,max(0,stride)*20),
-            (1,33-22*stride,max(0,-stride)*20)]
+    return gait(phase)
 
 
 def _scene_performance(scene,names):
@@ -307,7 +305,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     left=[(-43*build,shoulder+11),(-65,208),(-61,278)]
     right=[(43*build,shoulder+11),(65,208),(61,278)]
     if held_phone:
-        right=[(43*build,shoulder+11),(79,210),(91,172)]
+        right=[(43*build,shoulder+11),(76,210),(85,178)]
     elif gesture=="wave":
         swing=math.sin(phase*math.tau*1.15)*12
         right=[(43*build,shoulder+11),(79,139),(94+swing,79)]
@@ -324,7 +322,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         right=[(43*build,shoulder+11),(59,196-8*beat),(57-14*beat,242-13*beat)]
     elif gesture=="think":
         left=[(-43*build,shoulder+11),(-57,214),(-22,223)]
-        right=[(43*build,shoulder+11),(70,184),(51,113)]
+        right=[(43*build,shoulder+11),(70,184),(29,120)]
     for points in (left,right):
         points[0]=(points[0][0]*profile["shoulder"],points[0][1])
         limb(points,skin,19)
@@ -574,12 +572,12 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     part="body"
     if held_phone:
         # The phone is held at chest height, never floating across the face.
-        draw.rounded_rectangle(box(77,139,105,185),radius=max(1,round(5*s)),
+        draw.rounded_rectangle(box(73,144,99,188),radius=max(1,round(5*s)),
                                fill="#293d4c",outline=INK,width=sw)
-        draw.rounded_rectangle(box(81,144,101,176),radius=max(1,round(2*s)),fill="#a9d2df")
-        line([(85,152),(97,152)],"#f0f8fa",2)
-        line([(85,159),(95,159)],"#f0f8fa",2)
-        ellipse(83,174,94,186,skin,INK,max(1,sw//2))
+        draw.rounded_rectangle(box(77,149,95,179),radius=max(1,round(2*s)),fill="#a9d2df")
+        line([(80,157),(92,157)],"#f0f8fa",2)
+        line([(80,164),(90,164)],"#f0f8fa",2)
+        ellipse(77,176,87,188,skin,INK,max(1,sw//2))
 
 
 def _prop_kinds(props):

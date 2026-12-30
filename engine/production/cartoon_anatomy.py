@@ -40,3 +40,13 @@ def body_x(x,y,part,profile):
         weight=max(0,min(1,(y-165)/78))
         return x*(profile["shoulder"]*(1-weight)+profile["waist"]*weight)
     return x
+
+
+def gait(phase):
+    """Continuous alternating gait, with at least one grounded foot."""
+    import math
+    angle=phase*math.tau*1.25
+    stride=math.cos(angle)
+    # Rounded swing arc avoids a hard corner at the lift transition.
+    return [(-1,-33-22*stride,20*max(0,stride)**1.5),
+            (1,33-22*stride,20*max(0,-stride)**1.5)]

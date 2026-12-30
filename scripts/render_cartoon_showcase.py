@@ -267,6 +267,11 @@ SCENES = {
         "setting":"A quiet office.","characters":["Alex","Ava","Mira"],
         "camera":"medium","action":"Ava talks to Alex and Mira.",
     },
+    "50_anatomical_walk": {
+        "visual_type":"environment","setting":"A sunny city street.","characters":["Alex"],
+        "action":"Alex walks on the pavement.","camera":"medium","composition":"character on the left",
+        "sample_time":.18,
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",
