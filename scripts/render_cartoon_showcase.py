@@ -259,6 +259,10 @@ SCENES = {
         "setting":"A bright studio room.","characters":["Ava"],"camera":"medium",
         "action":"Ava stands calmly.","composition":"character centered",
     },
+    "48_body_build_cast": {
+        "setting":"A bright studio room.","characters":["Alex","Mira","Jordan"],
+        "camera":"medium","action":"Alex stands beside Mira and Jordan.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

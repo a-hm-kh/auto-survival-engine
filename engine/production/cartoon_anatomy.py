@@ -21,4 +21,17 @@ def body_profile(name):
     d=hashlib.sha256(str(name).encode("utf8")).digest()
     return {"head_ratio":(.59,.62,.65)[d[19]%3],
             "head_width":(.72,.76,.80)[d[20]%3],
-            "hip":(205,211,217)[d[21]%3]}
+            "hip":(205,211,217)[d[21]%3],
+            "waist":(.82,.94,1.0)[d[22]%3],
+            "shoulder":(.89,.95,1.0)[d[23]%3],
+            "leg_width":(.83,.94,1.0)[d[24]%3],
+            "stance":(.88,.95,1.0)[d[25]%3]}
+
+
+def body_x(x,y,part,profile):
+    if part=="head":
+        return x*profile["head_width"]
+    if part=="torso":
+        weight=max(0,min(1,(y-165)/78))
+        return x*(profile["shoulder"]*(1-weight)+profile["waist"]*weight)
+    return x

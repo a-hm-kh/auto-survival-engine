@@ -632,6 +632,16 @@ class CartoonRendererTests(unittest.TestCase):
             self.assertTrue(all(f(y)<f(y+1) for y in range(-20,410)))
             self.assertLess(f(124),f(150))
 
+    def test_body_profiles_change_widths_without_expanding_collision_envelopes(self):
+        from engine.production.cartoon_anatomy import body_profile,body_x
+        profiles=[body_profile(n) for n in ("Alex","Ava","Noah","Sam","Mira","Jordan","Taylor")]
+        for key in ("waist","shoulder","leg_width","stance"):
+            self.assertGreater(len({p[key] for p in profiles}),1)
+        for p in profiles:
+            for x in (-80,80):
+                for y in (150,200,252):
+                    self.assertLessEqual(abs(body_x(x,y,"torso",p)),abs(x))
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

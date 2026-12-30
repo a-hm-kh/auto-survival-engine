@@ -16,7 +16,7 @@ import tempfile
 from PIL import Image, ImageDraw, ImageFont
 
 from .cartoon_sets import draw_background, sky_palette
-from .cartoon_anatomy import anatomical_y, body_profile
+from .cartoon_anatomy import anatomical_y, body_profile, body_x
 
 INK = "#26313b"
 PALETTE = ["#3f7898", "#bd624e", "#63866d", "#8b719e", "#c18a3d", "#477f7b"]
@@ -199,9 +199,8 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
 
     def p(x,y):
         # Hair and facial coordinates shrink together, not independently.
-        if part=="head":
-            x*=profile["head_width"]
-        return (round(cx+facing*x*s),
+        from_x=body_x(x,y,part,profile)
+        return (round(cx+facing*from_x*s),
                 round(top+anatomical_y(y,profile["head_ratio"],profile["hip"])*s))
     def box(x0,y0,x1,y1):
         a,b=p(x0,y0),p(x1,y1)
@@ -275,15 +274,18 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     stepping=_walking_pose(phase) if gesture=="walk" else [(-1,-35,0),(1,35,0)]
     # Paint the raised foot first; one sole always remains on the ground.
     for sign,end,lift in sorted(stepping,key=lambda item:-item[2]):
-        x=sign*25*build
+        x=sign*25*build*profile["waist"]
+        end*=profile["stance"]
         knee=(x+end)*.5+(sign*lift*.5)
+        leg_width=profile["leg_width"]
         ankle=372-lift
         leg_fill=_shade(pants,INK,.12) if lift>0 else pants
-        path([((x-19,252),(x-21,285),(knee-16,320-lift*.5),(end-13,ankle)),
-              ((end-13,ankle),(end-7,ankle+5),(end+6,ankle+5),(end+13,ankle)),
-              ((end+13,ankle),(knee+15,326-lift*.5),(x+21,284),(x+19,252)),
-              ((x+19,252),(x+5,250),(x-4,250),(x-19,252))],leg_fill)
-        poly([(x+6,264),(x+17,263),(end+12,ankle-3),(end+3,ankle)],
+        a=19*leg_width; b_leg=21*leg_width; k=16*leg_width; foot=13*leg_width
+        path([((x-a,252),(x-b_leg,285),(knee-k,320-lift*.5),(end-foot,ankle)),
+              ((end-foot,ankle),(end-7,ankle+5),(end+6,ankle+5),(end+foot,ankle)),
+              ((end+foot,ankle),(knee+k,326-lift*.5),(x+b_leg,284),(x+a,252)),
+              ((x+a,252),(x+5,250),(x-4,250),(x-a,252))],leg_fill)
+        poly([(x+6*leg_width,264),(x+17*leg_width,263),(end+11*leg_width,ankle-3),(end+3,ankle)],
              _shade(leg_fill,INK,.30),None)
         line([(x-10,278),(knee-5,315-lift*.5),(end-7,ankle-19)],
              _shade(leg_fill,"#a9b5b4",.25),1.8)
@@ -302,8 +304,8 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         line([(end-18,381-lift),(end-11,379-lift)],"#697780",1.2)
 
     shoulder=143-breath
-    left=[(-43*build,shoulder+11),(-65,198),(-64,249)]
-    right=[(43*build,shoulder+11),(65,198),(64,249)]
+    left=[(-43*build,shoulder+11),(-65,208),(-61,278)]
+    right=[(43*build,shoulder+11),(65,208),(61,278)]
     if held_phone:
         right=[(43*build,shoulder+11),(79,210),(91,172)]
     elif gesture=="wave":
@@ -324,6 +326,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         left=[(-43*build,shoulder+11),(-57,214),(-22,223)]
         right=[(43*build,shoulder+11),(70,184),(51,113)]
     for points in (left,right):
+        points[0]=(points[0][0]*profile["shoulder"],points[0][1])
         limb(points,skin,19)
         # Separate sleeve, cuff and forearm; use the actual shoulder-to-elbow axis.
         a,e=points[:2]
@@ -360,6 +363,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     # Neck overlaps the shoulder seam and sits behind the jaw.
     draw.rounded_rectangle(box(-17,108+nod,17,150),radius=max(1,round(8*s)),
                            fill=skin_shadow,outline=INK,width=sw)
+    part="torso"
     b=build
     path([((-16,135),(-27,135),(-42*b,134),(-54*b,145)),
           ((-54*b,145),(-65*b,155),(-54*b,173),(-48*b,187)),
