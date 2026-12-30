@@ -198,12 +198,32 @@ def render_cartoon_scene(scene: dict[str, Any], output: str | Path, *,
         2: [int(width*.36), int(width*.68)],
         3: [int(width*.25), int(width*.5), int(width*.75)],
     }[len(names)]
-    scale = min(width/1080, height/1920) * (1.45 if height > width else 1.0)
     action = str(scene.get("action", "")).lower()
-    mood = "surprised" if any(x in action for x in ("surpris", "shock", "discover")) else (
-        "happy" if any(x in action for x in ("smil", "laugh", "celebrat", "happy")) else "neutral")
+    camera = str(scene.get("camera", "medium")).lower()
+    composition = str(scene.get("composition", "")).lower()
+    # Respect the storyboard camera: close-ups enlarge the character; wide shots
+    # leave room for the environment and props instead of using one fixed layout.
+    camera_scale = 1.28 if camera == "close_up" else (0.78 if camera == "wide" else 1.0)
+    scale = min(width/1080, height/1920) * (1.45 if height > width else 1.0) * camera_scale
+    if camera == "close_up":
+        floors = [int(height*.91)] * len(names)
+    elif camera == "wide":
+        floors = [int(height*.88)] * len(names)
+    centers = list(centers)
+    if "left" in composition and len(centers) == 1:
+        centers[0] = int(width*.34)
+    elif "right" in composition and len(centers) == 1:
+        centers[0] = int(width*.66)
+    mood = "surprised" if any(x in action for x in ("surpris", "shock", "discover", "realiz")) else (
+        "happy" if any(x in action for x in ("smil", "laugh", "celebrat", "happy", "cheer")) else (
+        "sad" if any(x in action for x in ("sad", "cry", "regret", "lose")) else "neutral"))
     for i, (name, cx, floor) in enumerate(zip(names, centers, floors)):
-        gesture = "point" if i == 0 and any(x in action for x in ("point", "show", "explain", "indicate")) else "talk"
+        if any(x in action for x in ("point", "show", "explain", "indicate", "present")):
+            gesture = "point"
+        elif any(x in action for x in ("wave", "greet", "hello")):
+            gesture = "wave"
+        else:
+            gesture = "talk"
         _character(draw, cx, floor, scale, name, i, mood if i == 0 else "neutral", gesture)
 
     # Speech bubble for explicit on-screen text only; narration is never copied into art.
@@ -224,13 +244,29 @@ def render_cartoon_scene(scene: dict[str, Any], output: str | Path, *,
                   words, font=font, fill=INK)
 
     # Small grounding props, selected from explicit scene props.
-    props = " ".join(str(x) for x in (scene.get("props") or [])).lower()
+    prop_names = [str(x).lower() for x in (scene.get("props") or [])]
+    props = " ".join(prop_names)
+    # Props are placed in the lower middle ground so they remain visible
+    # without obscuring faces. Their shapes are deliberately simple and legible.
+    py = int(height*.69)
     if any(x in props for x in ("table", "desk", "counter")):
-        y = int(height*.76)
-        _rounded(draw,(int(width*.12),y,int(width*.34),y+int(height*.035)),
-                 "#9b6b4c",width=max(3,width//260),radius=8)
-        draw.line((int(width*.15),y,int(width*.15),y+int(height*.08)),fill=INK,width=max(4,width//220))
-        draw.line((int(width*.31),y,int(width*.31),y+int(height*.08)),fill=INK,width=max(4,width//220))
+        px = int(width*.08); pw = int(width*.34); ph = int(height*.035)
+        _rounded(draw,(px,py,px+pw,py+ph),"#9b6b4c",width=max(3,width//260),radius=8)
+        for leg_x in (px+int(pw*.12), px+int(pw*.88)):
+            draw.line((leg_x,py+ph,leg_x,py+ph+int(height*.07)),fill=INK,width=max(4,width//220))
+    if any(x in props for x in ("book", "notebook", "journal")):
+        bx, by = int(width*.58), py-int(height*.075)
+        _rounded(draw,(bx,by,bx+int(width*.20),by+int(height*.07)),"#d6a45e",width=max(3,width//300),radius=5)
+        draw.line((bx+int(width*.10),by+5,bx+int(width*.10),by+int(height*.065)),fill="#fff2d6",width=max(2,width//300))
+    if any(x in props for x in ("phone", "mobile", "smartphone")):
+        bx, by = int(width*.76), py-int(height*.09)
+        _rounded(draw,(bx,by,bx+int(width*.075),by+int(height*.13)),"#394957",width=max(3,width//300),radius=12)
+        draw.rectangle((bx+int(width*.009),by+int(height*.015),bx+int(width*.066),by+int(height*.105)),fill="#a9d2df")
+    if any(x in props for x in ("laptop", "computer", "monitor")):
+        bx, by = int(width*.08), py-int(height*.12)
+        _rounded(draw,(bx,by,bx+int(width*.22),by+int(height*.11)),"#465967",width=max(3,width//300),radius=8)
+        draw.rectangle((bx+int(width*.012),by+int(height*.012),bx+int(width*.208),by+int(height*.085)),fill="#a8d1df")
+        draw.polygon([(bx-int(width*.015),by+int(height*.11)),(bx+int(width*.235),by+int(height*.11)),(bx+int(width*.21),by+int(height*.125)),(bx+int(width*.01),by+int(height*.125))],fill="#657987")
 
     path = Path(output)
     path.parent.mkdir(parents=True, exist_ok=True)
