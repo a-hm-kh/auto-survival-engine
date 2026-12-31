@@ -889,6 +889,15 @@ class CartoonRendererTests(unittest.TestCase):
                 self.assertLess(eye_layout(face,shape,"angry")[0][2],left[2])
                 self.assertGreater(nose_curve(shape,60,0)[-1][1],60)
 
+    def test_b3_speech_mouth_changes_continuously_without_excess_opening(self):
+        from engine.production.cartoon_face import mouth_expression
+        values=[mouth_expression("neutral","talk",i/100,15) for i in range(100)]
+        self.assertGreater(len(set(values)),50)
+        self.assertTrue(all(.5<=x[2]<=9 for x in values))
+        self.assertTrue(all(abs(a[2]-b[2])<1 for a,b in zip(values,values[1:])))
+        self.assertLess(mouth_expression("happy","rest",0,15)[1],0)
+        self.assertGreater(mouth_expression("sad","rest",0,15)[1],0)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

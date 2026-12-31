@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .cartoon_sets import draw_background, sky_palette
 from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments, hand_point, leg_pose, balance_shift
-from .cartoon_face import head_contour, facial_outline, eye_layout, nose_curve
+from .cartoon_face import head_contour, facial_outline, eye_layout, nose_curve, mouth_expression
 from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
                               light_background, draw_cast_shadow, add_foreground_layer)
 
@@ -562,32 +562,33 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         line([(left_x+eye_data[0][1]+3,eyes-1),(right_x-eye_data[1][1]-3,eyes-1)],frame,1.6)
         line([(left_x-eye_data[0][1]-3,eyes-2),(-face,eyes-6)],frame,1.5)
         line([(right_x+eye_data[1][1]+3,eyes-2),(face,eyes-6)],frame,1.5)
-    my=99+nod
-    mouth=ident["mouth_width"]
-    if mood=="happy":
-        hpath([((-mouth,99),(-8,103),(8,103),(mouth,99)),
-               ((mouth,99),(9,117),(-9,117),(-mouth,99))],"#733e3c")
-        line([(-mouth*.72,my+3),(0,my+5),(mouth*.72,my+3)],pale,3)
-        ellipse(-5,my+9,5,my+12,"#d18a84")
-        for side in (-1,1):
-            line([(side*(mouth+1),my),(side*(mouth+3),my-2)],skin_shadow,1.3)
-    elif mood=="surprised" or (gesture=="talk" and mood=="neutral" and math.sin(phase*math.tau*2)>0):
-        path([((-8,my),(-6,my-7),(7,my-7),(9,my)),
-              ((9,my),(11,my+11),(-8,my+17),(-8,my))],"#743e3c",INK,max(1,sw//2))
-        ellipse(-4,my+6,5,my+10,"#d18a84")
-    elif mood=="sad":
-        pts=_bezier(p(-13,my+7),p(-6,my-3),p(6,my-3),p(13,my+7))
-        _line(draw,pts,INK,max(1,round(2.5*s)))
-        line([(-5,my+10),(5,my+10)],skin_shadow,1.5)
-    elif mood=="angry":
-        hpath([((-12,100),(-5,94),(5,94),(12,100)),
-               ((12,100),(5,105),(-5,105),(-12,100))],"#693f3b")
-        line([(-8,my),(0,my-1),(8,my)],pale,2.2)
-    elif mood=="worried":
-        path([((-11,my+3),(-6,my-7),(5,my-7),(11,my+3)),
-              ((11,my+3),(4,my+6),(-4,my+6),(-11,my+3))],"#743e3c",INK,max(1,sw//2))
+    my=98+nod
+    mw,corner,opening=mouth_expression(mood,gesture,phase,ident["mouth_width"])
+    center=turn*.62
+    # Mouth corners curve gently into the cheeks. Opening height is bounded
+    # below the nose and above the jaw, even when speaking or surprised.
+    lip_dark=_shade(skin,"#623d3c",.68)
+    upper=((center-mw,my+corner),(center-mw*.34,my-opening*.55),
+           (center+mw*.34,my-opening*.55),(center+mw,my+corner))
+    lower=((center+mw,my+corner),(center+mw*.42,my+opening),
+           (center-mw*.42,my+opening),(center-mw,my+corner))
+    if opening>2:
+        path([upper,lower],lip_dark,None)
+        if mood=="happy" or (gesture=="talk" and opening>4):
+            path([((center-mw*.73,my+corner+.7),(center-mw*.25,my-opening*.16),
+                   (center+mw*.25,my-opening*.16),(center+mw*.73,my+corner+.7)),
+                  ((center+mw*.73,my+corner+.7),(center+mw*.28,my+opening*.37),
+                   (center-mw*.28,my+opening*.37),(center-mw*.73,my+corner+.7))],
+                 "#eae0d5",None)
+        if mood=="surprised":
+            ellipse(center-mw*.33,my+opening*.40,center+mw*.33,my+opening*.66,
+                    _shade(skin,"#a94f52",.48))
     else:
-        line([(-12,my),(0,my+3),(12,my)],INK,2.4)
+        _line(draw,_bezier(*(p(*v) for v in upper)),lip_dark,max(1,round(1.55*s)))
+    if mood in ("happy","neutral","worried"):
+        _line(draw,_bezier(p(center-mw*.36,my+opening+3),p(center-mw*.12,my+opening+3.7),
+                           p(center+mw*.12,my+opening+3.7),p(center+mw*.36,my+opening+3)),
+              _shade(skin,skin_shadow,.40),max(1,round(.85*s)))
     part="rig"
     for sign,points in ((-1,left),(1,right)):
         shape=("grip" if held_phone and sign==1 else "wave" if gesture=="wave" and sign==1 else

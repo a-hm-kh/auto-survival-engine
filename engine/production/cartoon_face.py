@@ -44,3 +44,22 @@ def nose_curve(shape,eyes,turn):
     width=(3.1,4.0,4.8)[shape]
     return ((turn+1,eyes+4),(turn-1,eyes+length*.55),
             (turn-width,eyes+length),(turn+width*.72,eyes+length+1))
+
+
+def mouth_expression(mood,gesture,phase,width):
+    """Corners and opening vary continuously for speaking; no binary mouth switch."""
+    width=width*.88
+    if mood=="happy":
+        return width,-3.5,5.0
+    if mood=="surprised":
+        return width*.57,0,9.0
+    if mood=="sad":
+        return width*.78,3.8,.9
+    if mood=="angry":
+        return width*.84,1.3,1.7
+    if mood=="worried":
+        return width*.72,2.0,3.0
+    if gesture=="talk":
+        pulse=(.5+.5*math.sin(phase*math.tau*2.1))**1.4
+        return width*(.72+.19*pulse),-.5,.8+6.3*pulse
+    return width,-.5,.65
