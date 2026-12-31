@@ -169,3 +169,42 @@ def paint_plane(image,points,color,key=-1,mode="day",material="stone"):
     ImageDraw.Draw(mask).polygon([(x-l,y-t) for x,y in points],fill=255)
     tile=_sample_tile(plane_tile(color,key,mode,material),full,box)
     image.paste(tile,(l,t),mask)
+
+
+def _shadow_shape(image,points,color,opacity,blur):
+    full,box=_extent(image,points,max(3,round(blur*4)))
+    if box is None:
+        return
+    l,t,r,b=box
+    mask=Image.new("L",(r-l,b-t))
+    ImageDraw.Draw(mask).polygon([(x-l,y-t) for x,y in points],fill=opacity)
+    mask=mask.filter(ImageFilter.GaussianBlur(max(.6,blur)))
+    image.paste(color,(l,t,r,b),mask)
+
+
+def _oval(cx,cy,rx,ry):
+    return [(cx+rx*math.cos(i*math.tau/40),cy+ry*math.sin(i*math.tau/40))
+            for i in range(40)]
+
+
+def soft_cast_shadow(image,actor,key,mode,name="",phase=0.):
+    """A contact shadow follows each foot; a wider penumbra follows the key."""
+    from .cartoon_anatomy import body_profile,gait
+    s=actor["scale"]; x=actor["cx"]; floor=actor["floor"]
+    if not image.height*.18<floor<image.height*1.02 or s<=0:
+        return
+    reach=s*(108 if mode=="dusk" else 69 if mode=="night" else 82)
+    dx=-key*reach
+    dy=s*(25 if mode=="dusk" else 17)
+    ink=(43,46,61) if mode=="night" else (66,58,53)
+    pts=[(x-s*43,floor-s*2),(x+s*43,floor-s*2),
+         (x+dx+s*24,floor+dy),(x+dx-s*18,floor+dy+s*8)]
+    _shadow_shape(image,pts,ink,65 if mode=="dusk" else 47,max(.7,s*7.2))
+    _shadow_shape(image,_oval(x,floor+s*3,s*54,s*7),ink,52,max(.6,s*3.6))
+    profile=body_profile(name)
+    stepping=gait(phase) if actor.get("gesture")=="walk" else [(-1,-32,0),(1,32,0)]
+    for sign,end,lift in stepping:
+        foot=x+actor.get("facing",1)*end*profile["stance"]*s
+        opacity=round(83*(1-clamp(lift/18)))
+        _shadow_shape(image,_oval(foot,floor+s*1.5,s*18,s*3.4),ink,opacity,
+                      max(.65,s*(1.5+lift*.17)))

@@ -1089,6 +1089,20 @@ class CartoonRendererTests(unittest.TestCase):
         self.assertEqual(im.getpixel((0,0)),(255,255,255))
         self.assertGreater(len(set(im.getdata())),100)
 
+    def test_volume_09_soft_shadows_follow_light_and_keep_feet_grounded(self):
+        from engine.production.cartoon_volume import soft_cast_shadow
+        base=Image.new("RGB",(360,640),"#ddc6a4")
+        a=base.copy(); b=base.copy()
+        actor={"cx":180,"floor":510,"scale":1.1,"gesture":"rest","facing":1}
+        soft_cast_shadow(a,actor,-1,"day","Mira")
+        soft_cast_shadow(b,actor,1,"day","Mira")
+        left=ImageChops.difference(base,a).getbbox()
+        right=ImageChops.difference(base,b).getbbox()
+        self.assertGreater(left[2],right[2])
+        self.assertNotEqual(a.getpixel((180,511)),base.getpixel((180,511)))
+        self.assertEqual(a.getpixel((180,200)),base.getpixel((180,200)))
+        self.assertGreater(len(set(a.getdata())),20)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

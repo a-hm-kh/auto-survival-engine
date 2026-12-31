@@ -496,6 +496,14 @@ SCENES = {
         "setting":"A mountain forest at sunset.","characters":["Taylor"],"camera":"wide",
         "composition":"foreground framing, deep focus","action":"Taylor points toward the mountain.",
     },
+    "106_V09_contact_shadows": {
+        "setting":"A warm living room at sunset.","characters":["Mira","Noah"],
+        "camera":"medium","composition":"light from the right","action":"Mira talks to Noah.","sample_time":.22,
+    },
+    "107_V09_city_shadows": {
+        "setting":"A sunny residential city street at sunset.","characters":["Alex"],
+        "camera":"wide","composition":"character on the left, light from the right","action":"Alex walks along the pavement.","sample_time":.4,
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

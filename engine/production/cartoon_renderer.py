@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 from .cartoon_sets import draw_background, sky_palette, setting_kind
 from .cartoon_metric import metric_stage, metric_projection, pixels_per_metre, street_axis, metric_room_projection, TABLE
 from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments, hand_point, leg_pose, balance_shift
-from .cartoon_volume import paint_polygon, paint_ellipse, paint_tube
+from .cartoon_volume import paint_polygon, paint_ellipse, paint_tube, soft_cast_shadow
 from .cartoon_face import head_contour, facial_outline, eye_layout, nose_curve, mouth_expression, hairline_segments, feature_profile, face_turn, turned_eyes, view_yaw, projected_head, view_eyes
 from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
                               light_background, draw_cast_shadow, add_foreground_layer, light_direction)
@@ -325,11 +325,12 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
 
     # The shadow follows visible feet even when the actor holds a phone.
     # In a close-up the off-frame feet and shadow are naturally clipped.
-    if getattr(draw,"mode","RGB")=="RGBA":
-        for rx,ry,alpha in ((77,10,20),(68,7,28),(55,4,36)):
-            ellipse(-rx,389-ry,rx,389+ry,(25,32,40,alpha))
-    else:
-        ellipse(-71,379,71,398,"#6e7466")
+    if surface_image is None:
+        if getattr(draw,"mode","RGB")=="RGBA":
+            for rx,ry,alpha in ((77,10,20),(68,7,28),(55,4,36)):
+                ellipse(-rx,389-ry,rx,389+ry,(25,32,40,alpha))
+        else:
+            ellipse(-71,379,71,398,"#6e7466")
     # A back hair mass is placed behind the body so long hair has a true
     # silhouette rather than a decoration attached over the face.
     part="head"
@@ -1119,8 +1120,9 @@ def _render_native(scene, output, width, height, time_seconds):
     image=light_background(image,setting,lighting,projection,composition)
     draw=ImageDraw.Draw(image,"RGBA")
     # Paint all shadows under the cast before any actor can obscure another.
-    for actor in actors:
-        draw_cast_shadow(draw,actor,width,height,setting,lighting,composition)
+    for name,actor in zip(names,actors):
+        soft_cast_shadow(image,actor,light_direction(setting,composition),lighting,name,
+                         max(0.,float(time_seconds)))
     for i in sorted(range(len(actors)),key=lambda i:(actors[i]["depth"],actors[i]["floor"])):
         name,actor=names[i],actors[i]
         facing=actor["facing"]
