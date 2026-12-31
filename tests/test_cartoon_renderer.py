@@ -1080,6 +1080,15 @@ class CartoonRendererTests(unittest.TestCase):
         self.assertNotEqual(im.getpixel((25,25)),im.getpixel((75,70)))
         self.assertGreater(len(set(im.getdata())),25)
 
+    def test_volume_08_vegetation_shading_preserves_ground_anchor(self):
+        from engine.production.cartoon_nature import _tree
+        from PIL import ImageDraw
+        im=Image.new("RGB",(160,160),"#ffffff")
+        _tree(ImageDraw.Draw(im),80,145,120,"day",surface=im)
+        self.assertNotEqual(im.getpixel((80,142)),(255,255,255))
+        self.assertEqual(im.getpixel((0,0)),(255,255,255))
+        self.assertGreater(len(set(im.getdata())),100)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

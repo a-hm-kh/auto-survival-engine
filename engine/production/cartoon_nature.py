@@ -6,6 +6,7 @@ import math
 import random
 
 from .cartoon_architecture import tint
+from .cartoon_volume import paint_polygon, paint_ellipse, paint_plane
 
 
 def _rng(words):
@@ -47,7 +48,7 @@ def _mountain_range(draw,w,h,base,mode,snow):
                               (x-w*.005,y+d*.92),(x-w*.027,y+d*.67)],fill=light)
 
 
-def _tree(draw,cx,base,size,mode,conifer=False,variant=0,season="green"):
+def _tree(draw,cx,base,size,mode,conifer=False,variant=0,season="green",surface=None):
     """The trunk, branches, canopy and ground share an anchor."""
     if season=="winter":
         base_leaf="#708d94"; light="#b5cbca"; dark="#587477"
@@ -59,10 +60,19 @@ def _tree(draw,cx,base,size,mode,conifer=False,variant=0,season="green"):
         base_leaf=tint(base_leaf,"#41586a",.35); light=tint(light,"#526375",.30)
         dark=tint(dark,"#3b4f64",.32)
     trunk="#7f6a54" if mode=="day" else "#625d60"
+    def foliage(box,color):
+        if surface is not None and size>18:
+            paint_ellipse(surface,box,color,"foliage",-1,mode)
+        else:
+            draw.ellipse(box,fill=color)
     draw.ellipse((cx-size*.25,base-size*.035,cx+size*.34,base+size*.045),
                  fill=tint(dark,"#9eab91",.45))
-    draw.polygon([(cx-size*.035,base),(cx-size*.021,base-size*.68),
-                  (cx+size*.028,base-size*.70),(cx+size*.05,base)],fill=trunk)
+    trunk_pts=[(cx-size*.035,base),(cx-size*.021,base-size*.68),
+               (cx+size*.028,base-size*.70),(cx+size*.05,base)]
+    if surface is not None:
+        paint_polygon(surface,trunk_pts,trunk,"wood",-1,mode)
+    else:
+        draw.polygon(trunk_pts,fill=trunk)
     draw.line((cx+size*.015,base-size*.05,cx+size*.009,base-size*.57),
               fill=tint(trunk,"#c1ad8c",.29),width=max(1,round(size*.018)))
     if conifer:
@@ -73,7 +83,10 @@ def _tree(draw,cx,base,size,mode,conifer=False,variant=0,season="green"):
                     (cx-half*.36,bottom-size*.035),(cx-half*.55,bottom),
                     (cx+half*.60,bottom),(cx+half*.35,bottom-size*.045),
                     (cx+half,bottom-size*.055),(cx+half*.55,top+size*.20)]
-            draw.polygon(points,fill=dark if i%2 else base_leaf)
+            if surface is not None:
+                paint_polygon(surface,points,dark if i%2 else base_leaf,"foliage",-1,mode)
+            else:
+                draw.polygon(points,fill=dark if i%2 else base_leaf)
             draw.polygon([(cx,top+size*.025),(cx-half*.48,top+size*.20),
                           (cx-half*.11,bottom-size*.10),(cx+half*.10,top+size*.13)],
                          fill=tint(base_leaf,light,.30))
@@ -90,20 +103,20 @@ def _tree(draw,cx,base,size,mode,conifer=False,variant=0,season="green"):
     lobes=((- .16,.03,.16),(.13,.04,.16),(-.06,-.11,.18),(.12,-.11,.13),(0,.11,.18))
     for ox,oy,r in lobes:
         xx=cx+size*ox; yy=cy+size*oy; rr=size*r
-        draw.ellipse((xx-rr,yy-rr,xx+rr,yy+rr),fill=dark)
+        foliage((xx-rr,yy-rr,xx+rr,yy+rr),dark)
     for i,(ox,oy,r) in enumerate(lobes[:4]):
         xx=cx+size*(ox-.018); yy=cy+size*(oy-.035); rr=size*r*.88
-        draw.ellipse((xx-rr,yy-rr,xx+rr,yy+rr),fill=base_leaf if i%2 else tint(base_leaf,light,.20))
+        foliage((xx-rr,yy-rr,xx+rr,yy+rr),base_leaf if i%2 else tint(base_leaf,light,.20))
     for ox,oy,r in ((-.12,-.14,.11),(.035,-.21,.10),(.15,-.07,.075)):
         xx=cx+size*ox; yy=cy+size*oy; rr=size*r
-        draw.ellipse((xx-rr,yy-rr*.67,xx+rr,yy+rr*.67),fill=tint(base_leaf,light,.55))
+        foliage((xx-rr,yy-rr*.67,xx+rr,yy+rr*.67),tint(base_leaf,light,.32))
     if season=="autumn":
         for ox,oy in ((-.11,.05),(.06,-.07),(.15,.08),(-.18,-.03)):
             r=size*.018; xx=cx+size*ox; yy=cy+size*oy
             draw.ellipse((xx-r,yy-r,xx+r,yy+r),fill="#d5ad6a")
 
 
-def landscape(draw,w,h,ground,words,mode):
+def landscape(draw,w,h,ground,words,mode,surface=None):
     u=min(w,h); rng=_rng(words)
     desert=any(x in words for x in ("desert","dune","arid","sahara"))
     winter=any(x in words for x in ("winter","snow","snowy","frozen","alpine"))
@@ -127,11 +140,20 @@ def landscape(draw,w,h,ground,words,mode):
     draw.rectangle((0,ground,w,h),fill=cols[2])
     _ridge(draw,w,ground+(h-ground)*.41,(h-ground)*.14,cols[3],1.4)
     # Ground gradients and broad color fields preserve a clear focal zone.
-    for i in range(8):
-        t=i/8
-        yy=ground+(h-ground)*t
-        draw.rectangle((0,yy,w,yy+max(1,(h-ground)/8+1)),
-                       fill=tint(cols[2],cols[3],.22+t*.55))
+    if surface is not None:
+        from PIL import Image
+        band=Image.new("RGB",(1,128))
+        band.putdata([tuple(int(tint(cols[2],cols[3],.22+.55*i/127)[k:k+2],16)
+                            for k in (1,3,5)) for i in range(128)])
+        g=max(0,round(ground))
+        if g<h:
+            surface.paste(band.resize((w,h-g),Image.Resampling.BILINEAR),(0,g))
+    else:
+        for i in range(8):
+            t=i/8
+            yy=ground+(h-ground)*t
+            draw.rectangle((0,yy,w,yy+max(1,(h-ground)/8+1)),
+                           fill=tint(cols[2],cols[3],.22+t*.55))
     if any(x in words for x in ("park","path","trail","garden","forest","village")) and not desert:
         pts_l=[]; pts_r=[]
         for i in range(31):
@@ -141,7 +163,11 @@ def landscape(draw,w,h,ground,words,mode):
             pts_l.append((mid-half,yy)); pts_r.append((mid+half,yy))
         path="#c9b99a" if not winter else "#bfc9c8"
         if mode!="day": path=tint(path,"#687888",.28)
-        draw.polygon(pts_l+list(reversed(pts_r)),fill=path)
+        path_pts=pts_l+list(reversed(pts_r))
+        if surface is not None:
+            paint_plane(surface,path_pts,path,-1,mode)
+        else:
+            draw.polygon(path_pts,fill=path)
         draw.line(pts_l,fill=tint(path,"#827a66",.26),width=max(1,w//300),joint="curve")
         draw.line(pts_r,fill=tint(path,"#e6d9be",.35),width=max(1,w//300),joint="curve")
         for i in range(7):
@@ -167,9 +193,9 @@ def landscape(draw,w,h,ground,words,mode):
     for x in (.025,.10,.18,.26,.74,.82,.90,.975):
         base=ground+(h-ground)*rng.uniform(.015,.10)
         size=u*rng.uniform(.075,.14)
-        _tree(draw,w*x,base,size,mode,forest,season=season)
+        _tree(draw,w*x,base,size,mode,forest,season=season,surface=surface)
     for x,t,scale in ((.04,.30,.34),(.18,.14,.22),(.86,.19,.28),(.98,.39,.42)):
-        _tree(draw,w*x,ground+(h-ground)*t,u*scale,mode,forest,season=season)
+        _tree(draw,w*x,ground+(h-ground)*t,u*scale,mode,forest,season=season,surface=surface)
     for i in range(34):
         t=rng.uniform(.15,.97); y=ground+(h-ground)*t
         x=w*(rng.uniform(.01,.16) if i%2 else rng.uniform(.86,.99))

@@ -366,8 +366,8 @@ def depth_architecture(draw,w,h,base,mode,district,projection):
             facade(draw,l,top,r,near_base,w*.045,col,mode,"stone" if i==0 else "glass")
 
 
-def park(draw,w,h,ground,words,mode):
-    landscape(draw,w,h,ground,words,mode)
+def park(draw,w,h,ground,words,mode,surface=None):
+    landscape(draw,w,h,ground,words,mode,surface)
 
 
 def coast(draw,w,h,ground,mode,words=""):
@@ -398,7 +398,7 @@ def draw_background(image,setting,visual_type,ground_ratio=None,visual_intent=""
     sky(draw,w,h,mode,weather)
     if kind=="city": city(draw,w,h,ground,mode,street_mode,words+" "+intent,projection,image if projection else None)
     elif kind=="coast": coast(draw,w,h,ground,mode,words+" "+intent)
-    else: park(draw,w,h,ground,words or intent,mode)
+    else: park(draw,w,h,ground,words or intent,mode,image)
     landmark(draw,w,h,ground,words+" "+intent,mode,kind)
     # Atmospheric layers are composed before actors, preserving their legibility.
     if weather!="clear":

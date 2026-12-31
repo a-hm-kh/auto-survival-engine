@@ -488,6 +488,14 @@ SCENES = {
         "setting":"A warm living room.","characters":["Noah"],"camera":"medium",
         "composition":"light from the left","action":"Noah waits calmly.",
     },
+    "104_V08_park_depth": {
+        "setting":"A sunny autumn park with trees and a trail.","characters":["Alex"],
+        "camera":"wide","composition":"character centered, deep focus","action":"Alex greets a friend.",
+    },
+    "105_V08_forest_depth": {
+        "setting":"A mountain forest at sunset.","characters":["Taylor"],"camera":"wide",
+        "composition":"foreground framing, deep focus","action":"Taylor points toward the mountain.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",
