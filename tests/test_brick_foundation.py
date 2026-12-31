@@ -182,3 +182,28 @@ class BrickFoundationTests(unittest.TestCase):
         self.assertLess(after[15,13,0],200)
         self.assertEqual(after[15,2,0],200)
         np.testing.assert_array_equal(after[:,:,3],arr[:,:,3])
+
+    def test_stage2_deferred_shader_batches_visible_materials(self):
+        from engine.production.character_mesh import rasterize
+        from engine.production.brick_lighting import shade_pixels
+        calls=[]
+        def measured(normals,color,material,key,mode):
+            calls.append((color,material,len(normals)))
+            return shade_pixels(normals,color,material,key,mode)
+        meshes=[box((30,40,20),"#336699",3.,(0,20,0)),
+                box((18,20,15),"#336699",2.,(0,20,14))]
+        im,z=rasterize(meshes,100,100,1,50,75,pixel_shader=measured)
+        self.assertEqual(len(calls),1)
+        self.assertEqual(calls[0][2],int(np.isfinite(z).sum()))
+        self.assertEqual(calls[0][2],int((np.asarray(im)[:,:,3]>0).sum()))
+
+    def test_stage2_wave_framing_uses_real_pose_extent(self):
+        from engine.production.brick_renderer import fit_full_body
+        from engine.production.brick_geometry import rx,transform
+        parts=[transform(m,rotation=rx(math.radians(10))) for m in
+               model("Alex","happy","wave",.22)]
+        s=fit_full_body(parts,540,4.)
+        self.assertLess(s,4.)
+        for m in parts:
+            self.assertLessEqual(float(np.max(np.abs(m.vertices[:,0])))*s,540*.46+1e-6)
+        self.assertEqual(fit_full_body(parts,540,1.),1.)

@@ -61,6 +61,12 @@ def sample_blocks():
             brick(3,2,10,"#d2a343",(-4,15,0))+
             brick(2,2,10,"#b95e47",(0,25,0)))
 
+def fit_full_body(meshes,width,scale):
+    """Retain the approved framing unless actual pose geometry would clip."""
+    if not meshes:return scale
+    extent=max(float(np.max(np.abs(m.vertices[:,0]))) for m in meshes)
+    return min(scale,width*.46/max(1.,extent))
+
 def render_brick_scene(scene,output,*,width,height,time_seconds=0.):
     if width<320 or height<240 or not math.isfinite(float(time_seconds)):
         raise ValueError("invalid Brick World canvas/time")
@@ -88,6 +94,7 @@ def render_brick_scene(scene,output,*,width,height,time_seconds=0.):
         s=min(h/95.,w/83.)
     floor=h*.5+top*s*.5 if not close else h*.53+165*s*math.cos(pitch)
     meshes=[]
+    shadow_groups=[]
     rot=rx(pitch)@ry(yaw)
     normal=rot@np.array((0.,1.,0.))
     for i,name in enumerate(names):
@@ -101,8 +108,13 @@ def render_brick_scene(scene,output,*,width,height,time_seconds=0.):
         # Project the actual solid geometry and sole contacts onto the
         # actor's local ground plane, using the same camera and key light.
         if not close:
-            ground_shadows(im,actor,normal,key,s,w*.5,floor,(x,y,z),mode)
+            shadow_groups.append((actor,(x,y,z)))
         meshes.extend(actor)
+    if names and not close:
+        s=fit_full_body(meshes,w,s)
+        floor=h*.5+top*s*.5
+        for actor,origin in shadow_groups:
+            ground_shadows(im,actor,normal,key,s,w*.5,floor,origin,mode)
     if not names:
         s=min(w/69.,h/74.);floor=h*.68
         for m in sample_blocks():

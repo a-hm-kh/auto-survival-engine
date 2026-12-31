@@ -156,7 +156,20 @@ def rasterize(meshes,width,height,scale,cx,floor,yaw=0.,key=-1,mode="day",*,pixe
     zbuf=np.full((height,width),-np.inf,dtype=np.float32)
     rgb=np.zeros((height,width,4),dtype=np.uint8)
     rot=rotation_y(yaw)
+    if pixel_shader is not None:
+        # Deferred shading: record only the nearest surface normal/material.
+        # Shade visible pixels in batches, not repeatedly per triangle.
+        normalbuf=np.zeros((height,width,3),dtype=np.float32)
+        materialbuf=np.full((height,width),-1,dtype=np.int32)
+        material_ids={}
+        material_keys=[]
     for mesh in meshes:
+        if pixel_shader is not None:
+            mk=(mesh.color,mesh.material)
+            if mk not in material_ids:
+                material_ids[mk]=len(material_keys)
+                material_keys.append(mk)
+            mid=material_ids[mk]
         p=mesh.vertices@rot.T
         norms=mesh.normals@rot.T
         colors=vertex_colors(norms,mesh.color,mesh.material,key,mode) if pixel_shader is None else None
@@ -188,10 +201,22 @@ def rasterize(meshes,width,height,scale,cx,floor,yaw=0.,key=-1,mode="day",*,pixe
             if pixel_shader is None:
                 col=colors[ids]
                 values=w0[m,None]*col[0]+w1[m,None]*col[1]+w2[m,None]*col[2]
+                patch_rgb[m,:3]=np.clip(values,0,255).astype(np.uint8)
             else:
                 n=norms[ids]
                 interpolated=w0[m,None]*n[0]+w1[m,None]*n[1]+w2[m,None]*n[2]
-                values=pixel_shader(interpolated,mesh.color,mesh.material,key,mode)
-            patch_rgb[m,:3]=np.clip(values,0,255).astype(np.uint8)
+                normalbuf[t:d,l:r][m]=interpolated
+                materialbuf[t:d,l:r][m]=mid
             patch_rgb[m,3]=255
+    if pixel_shader is not None:
+        flat=materialbuf.ravel()
+        normals=normalbuf.reshape(-1,3)
+        pixels=rgb.reshape(-1,4)
+        for mid,(color,material) in enumerate(material_keys):
+            visible=np.flatnonzero(flat==mid)
+            # Bound temporary arrays even on large closeup renders.
+            for start in range(0,len(visible),131072):
+                ii=visible[start:start+131072]
+                values=pixel_shader(normals[ii],color,material,key,mode)
+                pixels[ii,:3]=np.clip(values,0,255).astype(np.uint8)
     return Image.fromarray(rgb,"RGBA"),zbuf
