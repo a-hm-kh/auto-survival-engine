@@ -273,7 +273,7 @@ def body_model(ident,arms,legs,gesture,held):
     out.append(loft(torso,outer if jacket else shirt,"cloth",40,4))
     # Cylindrical neck sinks into the clavicle and supports the head.
     out.append(loft([(278,0,-1,11.,10.),(289,0,0,10.4,9.7),(308,0,0,10.5,10.),
-                     (315,0,0,8.,8.)],skin,28,3))
+                     (315,0,0,8.,8.)],skin,material="skin",segments=28,steps=3))
     for sign,(a,e,w) in zip((-1,1),arms):
         out.append(limb_model(a,e,w,skin,[10.2,10.4,8.6,7.6,8.1,5.8,5.1],"skin"))
         if jacket:

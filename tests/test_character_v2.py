@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 import numpy as np
 from PIL import Image,ImageChops
-from engine.production.character_mesh import ellipsoid,rasterize,swept
+from engine.production.character_mesh import ellipsoid,rasterize,swept,MATERIALS
 from engine.production.character_model import identity,pose,character_model,view_angle
 from engine.production.cartoon_style import resolve_style,LEGACY,CHARACTER_V2
 from engine.production.raster_renderer import render_scene_png
@@ -50,6 +50,7 @@ class CharacterV2Tests(unittest.TestCase):
         for m in model:
             self.assertTrue(np.isfinite(m.vertices).all())
             self.assertTrue(np.isfinite(m.normals).all())
+            self.assertIn(m.material,MATERIALS)
 
     def test_connected_sweep_normals_and_shared_rings(self):
         m=swept([(0,0,0,5,4),(0,15,2,5,4),(9,25,5,4,3),(20,30,5,2,2)],"#b98c65")
