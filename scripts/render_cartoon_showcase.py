@@ -467,6 +467,10 @@ SCENES = {
         "setting":"A warm studio room.","characters":["Jordan"],"camera":"extreme_close_up",
         "action":"Jordan looks surprised.","composition":"light from the right",
     },
+    "99_V04_long_hair": {
+        "setting":"A studio room at sunset.","characters":["Ava"],"camera":"close_up",
+        "composition":"light from the left","action":"Ava smiles.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

@@ -334,20 +334,20 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     # silhouette rather than a decoration attached over the face.
     part="head"
     if ident["hair_length"]==1:
-        path([((0,2+nod),(-55,-7+nod),(-66,35),(-62,84)),
+        volume_path([((0,2+nod),(-55,-7+nod),(-66,35),(-62,84)),
               ((-62,84),(-64,125),(-72,143),(-64,169)),
               ((-64,169),(-43,185),(-24,150),(0,139)),
               ((0,139),(25,151),(43,183),(64,165)),
               ((64,165),(72,142),(62,120),(62,83)),
-              ((62,83),(66,34),(55,-8+nod),(0,2+nod))],hair,hair_edge)
+              ((62,83),(66,34),(55,-8+nod),(0,2+nod))],hair,"hair",hair_edge)
         for sign in (-1,1):
             line([(sign*57,86),(sign*57,120),(sign*62,148)],hair_light,2.4)
     elif ident["hair_length"]==2:
-        path([((0,4+nod),(-52,3+nod),(-62,41),(-58,83)),
+        volume_path([((0,4+nod),(-52,3+nod),(-62,41),(-58,83)),
               ((-58,83),(-55,110),(-42,119),(-28,114)),
               ((-28,114),(0,102),(28,106),(52,118)),
               ((52,118),(60,101),(64,62),(57,37)),
-              ((57,37),(50,6),(26,-5+nod),(0,4+nod))],hair,hair_edge)
+              ((57,37),(50,6),(26,-5+nod),(0,4+nod))],hair,"hair",hair_edge)
     part="body"
     # Hips, knees and ankles are drawn in physical coordinates, with a shared
     # pelvis and tapered joint contours. The shoe soles still end at y=390.
@@ -524,20 +524,21 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
            ((-face*.53,91),(-face*.60,77),(-face*.59,57),(-face*.79,45))]),
           _shade(skin,highlight,.08),None)
     style=ident["hair_style"]
-    hpath(hairline_segments(face,style),hair,_shade(hair,INK,.45),max(1,round(1.55*s)))
+    volume_path([tuple(hp(*v) for v in seg) for seg in hairline_segments(face,style)],
+                hair,"hair",hair_edge,max(1,round(1.35*s)))
     # Texture follows the scalp; curls are suggested with open arcs within
     # one silhouette, rather than a row of individually outlined balls.
     if style==1:
         for row in range(2):
             for j in range(5-row):
-                x=face*(-.66+j*.32+row*.16); y=5+row*10
-                z=face*.17
-                pts=_bezier(p(x-z,y+6+nod),p(x-z,y-5+nod),
-                            p(x+z,y-5+nod),p(x+z,y+6+nod))
-                _line(draw,pts,_shade(hair,hair_light,.48),max(1,round(1.05*s)))
+                x=face*(-.66+j*.32+row*.16); y=5+row*9+(j%3)*1.6
+                z=face*(.13+.025*(j%3))
+                pts=_bezier(p(x-z,y+5+nod),p(x-z*.8,y-5+nod),
+                            p(x+z*.75,y-4+nod),p(x+z,y+4+nod))
+                _line(draw,pts,_shade(hair,hair_light,.28 if row else .43),max(1,round(.9*s)))
     else:
-        for j in range(5):
-            x=face*(-.64+j*.29)
+        for j in range(6):
+            x=face*(-.67+j*.25)
             if style==2:
                 pts=_bezier(p(x-5,18+nod),p(x+face*.12,4+nod),
                             p(x+face*.20,6+nod),p(x+face*.35,10+nod))
@@ -547,7 +548,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
             else:
                 pts=_bezier(p(x-5,17+nod),p(x+2,8+nod),
                             p(x+face*.15,6+nod),p(x+face*.22,13+nod))
-            _line(draw,pts,_shade(hair,hair_light,.52),max(1,round(1.15*s)))
+            _line(draw,pts,_shade(hair,hair_light,.36+.08*(j%2)),max(1,round(.9*s)))
     if ident["hair_length"]==1:
         for side in (-1,1):
             for off in (0,5):

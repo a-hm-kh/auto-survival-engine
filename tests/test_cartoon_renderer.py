@@ -1046,6 +1046,13 @@ class CartoonRendererTests(unittest.TestCase):
             self.assertLess(2*body_x(54,60,"head",p),79)
             self.assertLess(rig_y(124,p),rig_y(150,p))
 
+    def test_volume_04_hair_material_has_different_specular_response(self):
+        from engine.production.cartoon_volume import material_tile
+        a=material_tile("#59392e","hair",-1)
+        b=material_tile("#59392e","cloth",-1)
+        self.assertNotEqual(a.tobytes(),b.tobytes())
+        self.assertGreater(len(set(a.getdata())),len(set(b.getdata())))
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
