@@ -1,0 +1,64 @@
+"""World stage: asset scale, real floor positions, scene selection and rendering."""
+import tempfile
+import unittest
+from pathlib import Path
+import numpy as np
+from PIL import Image
+from engine.production.brick_assets import *
+from engine.production.brick_world import world_kind,build_set,actor_slots,world_camera
+from engine.production.raster_renderer import render_scene_png
+
+class BrickWorldTests(unittest.TestCase):
+    def test_world_selection_and_legacy_studio(self):
+        self.assertIsNone(world_kind({"setting":"city street","studio_backdrop":True}))
+        self.assertIsNone(world_kind({"setting":"studio"}))
+        self.assertEqual(world_kind({"setting":"شارع في مدينة"}),"street")
+        self.assertEqual(world_kind({"setting":"A living room"}),"living_room")
+        self.assertEqual(world_kind({"brick_world_set":"classroom"}),"classroom")
+        with self.assertRaises(ValueError):world_kind({"brick_world_set":"unrecognized"})
+
+    def test_asset_proportions_and_grounded_car(self):
+        self.assertGreater(DOOR,ADULT)
+        self.assertGreater(STOREY,DOOR)
+        self.assertGreater(LANE,180)
+        v=np.concatenate([m.vertices for m in car((0,0,0))])
+        self.assertAlmostEqual(v[:,1].min(),0.)
+        self.assertGreater(np.ptp(v[:,0]),ADULT*2)
+        self.assertLess(v[:,1].max(),ADULT)
+        furniture=np.concatenate([m.vertices for m in desk((0,0,0))])
+        self.assertAlmostEqual(furniture[:,1].min(),0.)
+        self.assertLess(furniture[:,1].max(),ADULT*.5)
+
+    def test_scene_assets_are_finite_and_actor_anchors_common_plane(self):
+        for kind in ("street","house","office","living_room","classroom","park"):
+            s=build_set(kind)
+            self.assertGreater(len(s.ground),0)
+            self.assertGreater(len(s.objects),5)
+            self.assertTrue(all(np.isfinite(m.vertices).all() for m in s.ground+s.objects))
+            slots=actor_slots(s,6)
+            self.assertEqual(len(slots),6)
+            self.assertEqual(len({p[1] for p in slots}),1)
+            self.assertEqual(len(set(slots)),6)
+            self.assertTrue(all(np.linalg.norm(np.array(a)-np.array(b))>=140
+                                for i,a in enumerate(slots) for b in slots[i+1:]))
+
+    def test_common_camera_scale_and_orthogonal_rotation(self):
+        for kind in ("street","office"):
+            a,r=world_camera(540,960,"wide",kind,1)
+            b,q=world_camera(540,960,"medium",kind,1)
+            self.assertGreater(b,a)
+            np.testing.assert_allclose(r@r.T,np.eye(3),atol=1e-7)
+            self.assertAlmostEqual(np.linalg.det(q),1.)
+
+    def test_world_route_renders_distinct_local_sets(self):
+        with tempfile.TemporaryDirectory() as temp:
+            data=[]
+            for i,setting in enumerate(("A city street","An office","A garden park")):
+                p=render_scene_png({"style_mode":"brick_world","setting":setting,
+                      "characters":["Mira"],"camera":"wide"},
+                      Path(temp)/f"{i}.png",width=320,height=480)
+                with Image.open(p) as im:
+                    self.assertEqual(im.size,(320,480))
+                    self.assertGreater(len(set(im.getdata())),500)
+                    data.append(im.tobytes())
+            self.assertEqual(len(set(data)),3)

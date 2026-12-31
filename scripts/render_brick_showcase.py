@@ -34,6 +34,18 @@ SCENES={
 "24_overcast_plastic":{"characters":["Business Jordan glasses"],"setting":"overcast studio","composition":"three-quarter view"},
 "25_ground_shadows":{"characters":["Alex"],"action":"Alex waves","composition":"front view, light from the right"},
 "26_night_group":{"characters":["Mira","Worker Noah","Business Jordan glasses"],"setting":"night studio","composition":"light from the left"},
+"27_world_city":{"characters":["Mira"],"setting":"A modern city street","camera":"wide","studio_backdrop":False},
+"28_world_street_dialogue":{"characters":["Mira","Worker Noah"],"setting":"A busy city street","camera":"medium","action":"Mira talks to Noah","studio_backdrop":False},
+"29_world_residential":{"characters":["Alex"],"setting":"A residential house","camera":"wide","action":"Alex waves","studio_backdrop":False},
+"30_world_office":{"characters":["Business Jordan glasses"],"setting":"An office","camera":"medium","studio_backdrop":False},
+"31_world_living_room":{"characters":["Mira","Alex"],"setting":"A living room","camera":"medium","studio_backdrop":False},
+"32_world_classroom":{"characters":["Mira"],"setting":"A classroom","camera":"wide","action":"Mira points","studio_backdrop":False},
+"33_world_park":{"characters":["Alex","Mira"],"setting":"A garden park","camera":"medium","studio_backdrop":False},
+"34_world_night":{"characters":["Worker Noah"],"setting":"A city street at night","camera":"wide","studio_backdrop":False},
+"35_world_sunset":{"characters":["Mira"],"setting":"A residential house at sunset","camera":"medium","studio_backdrop":False},
+"36_world_empty_city":{"characters":[],"visual_type":"environment","setting":"A city street","camera":"wide","studio_backdrop":False},
+"37_world_office_close":{"characters":["Business Jordan glasses"],"setting":"An office","camera":"close_up","studio_backdrop":False},
+"38_world_class_group":{"characters":["Mira","Alex","Worker Noah","Business Jordan glasses"],"setting":"A classroom","camera":"wide","studio_backdrop":False},
 }
 def main():
     ap=argparse.ArgumentParser()

@@ -80,6 +80,13 @@ def render_brick_scene(scene,output,*,width,height,time_seconds=0.):
     if isinstance(names,str):names=[names]
     names=[str(n) for n in names[:8]]
     mood,gesture=performance(scene)
+    from .brick_world import world_kind,draw_world
+    kind=world_kind(scene)
+    if kind is not None:
+        key=1 if "light from the right" in words else -1
+        camera=str(scene.get("camera","medium")).lower().replace(" ","_")
+        im=draw_world(scene,w,h,names,mood,gesture,float(time_seconds),mode,key,camera,kind)
+        return _save_frame(im,scene,output,width,height)
     yaw,pitch=view(scene)
     key=1 if "light from the right" in words else -1
     camera=str(scene.get("camera","medium")).lower().replace(" ","_")
@@ -124,7 +131,10 @@ def render_brick_scene(scene,output,*,width,height,time_seconds=0.):
         layer,depth=rasterize(meshes,w,h,s,w*.5,floor,0,key,mode,pixel_shader=shade_pixels)
         layer=ambient_occlusion(layer,depth,s)
         im.paste(layer,(0,0),layer)
-    if (w,h)!=(width,height):
+    return _save_frame(im,scene,output,width,height)
+
+def _save_frame(im,scene,output,width,height):
+    if im.size!=(width,height):
         im=im.resize((width,height),Image.Resampling.LANCZOS)
     # Captions are an overlay shared with the previous production pipeline.
     text=str(scene.get("on_screen_text","")).strip()[:70]
