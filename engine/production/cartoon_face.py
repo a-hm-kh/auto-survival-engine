@@ -90,3 +90,25 @@ def hairline_segments(face,style):
          ((-f*.70,32),(-f*.87,39),(-f*.91,49),(-f*.98,57))],
     ]
     return top+variants[style]
+
+
+def feature_profile(name):
+    """Persistent small facial differences without changing skin or wardrobe."""
+    d=hashlib.sha256(str(name).encode("utf8")).digest()
+    return {"eye_y":(58.5,60.,61.5)[d[27]%3],
+            "eye_width":(.95,1.,1.05)[d[28]%3],
+            "mouth_y":(96.,98.,100.)[d[29]%3],
+            "nose_width":(.9,1.,1.1)[d[30]%3],
+            "brow_height":(11.5,12.5,13.5)[d[31]%3]}
+
+
+def face_turn(look_to,held,gesture):
+    # Mild off-axis feature placement only; deliberately not a full profile.
+    return .10 if held or look_to else .065 if gesture in ("point","talk") else 0.
+
+
+def turned_eyes(face,shape,mood,turn,profile):
+    data=eye_layout(face,shape,mood,face*turn*.72)
+    return [(x,w*profile["eye_width"]*(1+sign*turn*.72),
+             opening*(1+sign*turn*.35))
+            for sign,(x,w,opening) in zip((-1,1),data)]

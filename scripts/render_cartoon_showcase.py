@@ -375,6 +375,18 @@ SCENES = {
         "setting":"A bright studio room.","characters":["Jordan"],"camera":"extreme_close_up",
         "action":"Jordan smiles.",
     },
+    "76_B5_identity_Ava": {
+        "setting":"A quiet studio room.","characters":["Ava"],"camera":"extreme_close_up",
+        "action":"Ava thinks about the plan.",
+    },
+    "77_B5_identity_Sam": {
+        "setting":"A quiet studio room.","characters":["Sam"],"camera":"extreme_close_up",
+        "action":"Sam thinks about the plan.",
+    },
+    "78_B5_identity_Noah": {
+        "setting":"A quiet studio room.","characters":["Noah"],"camera":"extreme_close_up",
+        "action":"Noah thinks about the plan.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

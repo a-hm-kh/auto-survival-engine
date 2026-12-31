@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .cartoon_sets import draw_background, sky_palette
 from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments, hand_point, leg_pose, balance_shift
-from .cartoon_face import head_contour, facial_outline, eye_layout, nose_curve, mouth_expression, hairline_segments
+from .cartoon_face import head_contour, facial_outline, eye_layout, nose_curve, mouth_expression, hairline_segments, feature_profile, face_turn, turned_eyes
 from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
                               light_background, draw_cast_shadow, add_foreground_layer)
 
@@ -508,13 +508,15 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
                             p(side*min(58,face+2+off),137),p(side*min(58,face+off),155))
                 _line(draw,pts,_shade(hair,hair_light,.48),max(1,round(.9*s)))
 
-    eyes=60+nod
-    turn=2.3 if look_to or held_phone or gesture in ("point","talk") else 0
+    features=feature_profile(name)
+    eyes=features["eye_y"]+nod
+    yaw=face_turn(look_to,held_phone,gesture)
+    turn=face*yaw
     blink_phase=(phase+(index%5)*.41)%3.7
     blink=2.82 < blink_phase < 2.98
-    eye_data=eye_layout(face,ident["eye_shape"],mood,turn)
+    eye_data=turned_eyes(face,ident["eye_shape"],mood,yaw,features)
     for sign,(x,ew,eh) in zip((-1,1),eye_data):
-        by=eyes-12.5-(4 if mood=="surprised" else 0)
+        by=eyes-features["brow_height"]-(4 if mood=="surprised" else 0)
         tilt=sign*(3.6 if mood in ("sad","worried") else -3 if mood=="angry" else 0)
         bw=ew*.90*ident["brow"]
         brow_path=_bezier(p(x-bw,by-tilt),p(x-bw*.36,by-3),
@@ -544,7 +546,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
                 xx=x-5+j*4.5; yy=eyes+16+(j%2)*1.5
                 ellipse(xx-.7,yy-.7,xx+.7,yy+.7,_shade(skin,skin_shadow,.72))
     n=ident["nose"]
-    nc=nose_curve(n,eyes,turn)
+    nc=tuple((turn+(x-turn)*features["nose_width"],y) for x,y in nose_curve(n,eyes,turn))
     _line(draw,_bezier(*(p(*v) for v in nc)),_shade(skin,skin_shadow,.80),max(1,round(1.2*s)))
     line([(turn+1,eyes+15),(turn+3.5,eyes+16.5)],_shade(skin,skin_shadow,.72),.9)
 
@@ -557,7 +559,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         line([(left_x+eye_data[0][1]+3,eyes-1),(right_x-eye_data[1][1]-3,eyes-1)],frame,1.6)
         line([(left_x-eye_data[0][1]-3,eyes-2),(-face,eyes-6)],frame,1.5)
         line([(right_x+eye_data[1][1]+3,eyes-2),(face,eyes-6)],frame,1.5)
-    my=98+nod
+    my=features["mouth_y"]+nod
     mw,corner,opening=mouth_expression(mood,gesture,phase,ident["mouth_width"])
     center=turn*.62
     # Mouth corners curve gently into the cheeks. Opening height is bounded

@@ -907,6 +907,20 @@ class CartoonRendererTests(unittest.TestCase):
                 self.assertEqual(a[-1],b[0])
             self.assertLessEqual(max(abs(x) for seg in c for x,y in seg),57)
 
+    def test_b5_feature_identity_and_subtle_turn_are_stable(self):
+        from engine.production.cartoon_face import feature_profile,turned_eyes,face_turn
+        names=("Ava","Mira","Jordan","Sam","Noah","Alex")
+        profiles=[feature_profile(n) for n in names]
+        self.assertEqual(profiles,[feature_profile(n) for n in names])
+        for key in profiles[0]:
+            self.assertGreater(len({p[key] for p in profiles}),1)
+        for p in profiles:
+            neutral=turned_eyes(50,1,"neutral",0,p)
+            turned=turned_eyes(50,1,"neutral",face_turn(True,False,"rest"),p)
+            self.assertAlmostEqual(neutral[0][1],neutral[1][1])
+            self.assertLess(turned[0][1],turned[1][1])
+            self.assertTrue(all(abs(x)+w<46 for x,w,h in turned))
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
