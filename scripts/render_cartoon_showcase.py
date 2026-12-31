@@ -447,6 +447,14 @@ SCENES = {
         "setting":"A sunny residential neighborhood city street.","characters":["Noah"],
         "camera":"wide","composition":"character on the left","action":"Noah walks along the pavement.","sample_time":0.4,
     },
+    "94_D3_close_up": {
+        "setting":"A bright studio room.","characters":["Mira"],"camera":"close_up",
+        "action":"Mira smiles happily.","composition":"character centered",
+    },
+    "95_D3_extreme_close_up": {
+        "setting":"A bright studio room.","characters":["Mira"],"camera":"extreme_close_up",
+        "action":"Mira smiles happily.","composition":"character centered",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

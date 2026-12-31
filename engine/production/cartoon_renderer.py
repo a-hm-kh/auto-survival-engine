@@ -310,7 +310,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
               ((-64,169),(-43,185),(-24,150),(0,139)),
               ((0,139),(25,151),(43,183),(64,165)),
               ((64,165),(72,142),(62,120),(62,83)),
-              ((62,83),(66,34),(55,-8+nod),(0,2+nod))],hair)
+              ((62,83),(66,34),(55,-8+nod),(0,2+nod))],hair,hair_edge)
         for sign in (-1,1):
             line([(sign*57,86),(sign*57,120),(sign*62,148)],hair_light,2.4)
     elif ident["hair_length"]==2:
@@ -318,7 +318,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
               ((-58,83),(-55,110),(-42,119),(-28,114)),
               ((-28,114),(0,102),(28,106),(52,118)),
               ((52,118),(60,101),(64,62),(57,37)),
-              ((57,37),(50,6),(26,-5+nod),(0,4+nod))],hair)
+              ((57,37),(50,6),(26,-5+nod),(0,4+nod))],hair,hair_edge)
     part="body"
     # Hips, knees and ankles are drawn in physical coordinates, with a shared
     # pelvis and tapered joint contours. The shoe soles still end at y=390.
@@ -417,7 +417,10 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
           ((34*b,190),(32*b,217),(29*b,244),(27*b,260)),
           ((27*b,260),(21*b,261),(15*b,262),(12*b,262)),
           ((12*b,262),(22*b,230),(23*b,185),(25*b,154))]),shirt_shadow,None)
-    line([(-shade_side*26*b,180),(-shade_side*25*b,197),(-shade_side*24*b,213)],shirt_light,1.6)
+    # A tapered curved highlight follows the chest plane.
+    pts=_bezier(p(-shade_side*26*b,176),p(-shade_side*28*b,185),
+                p(-shade_side*25*b,201),p(-shade_side*24*b,213))
+    _line(draw,pts,_shade(shirt,highlight,.19),max(1,round(1.25*s)))
     line([(-29*b,246),(-17*b,250),(-8*b,250)],seam,1.4)
     line([(20*b,236),(27*b,232)],seam,1.2)
     line([(-30*b,257),(-14*b,260),(14*b,260),(30*b,257)],seam,1.2)
@@ -739,7 +742,8 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
         zoom={"medium_close_up":1.40,"close_up":2.05,"extreme_close_up":3.1}[camera]
         if held:
             zoom=min(zoom,1.78)
-        visible_width=174 if held else 150 if gesture=="wave" else 125
+        visible_width=(174 if held else 150 if gesture=="wave" else
+                       96 if camera=="extreme_close_up" else 125)
         scale=min(width*.94/visible_width,height*zoom/390)
         if camera=="medium_close_up" and gesture in ("wave","talk","point") and not held:
             scale=min(scale,width*.90/(ranges[0][1]-ranges[0][0]))

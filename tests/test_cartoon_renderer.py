@@ -1007,6 +1007,13 @@ class CartoonRendererTests(unittest.TestCase):
             self.assertLessEqual(max(left[2],right[2]),11)
             self.assertEqual(min(left[2],right[2]),0)
 
+    def test_d3_extreme_close_up_is_distinct_from_close_up_in_portrait(self):
+        from engine.production.cartoon_renderer import _scene_layout
+        a,_=_scene_layout(540,960,["Ava"],"close_up","center","rest",[])
+        b,_=_scene_layout(540,960,["Ava"],"extreme_close_up","center","rest",[])
+        self.assertGreater(b[0]["scale"],a[0]["scale"]*1.15)
+        self.assertGreaterEqual(b[0]["bounds"][1],0)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
