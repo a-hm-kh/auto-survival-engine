@@ -934,6 +934,20 @@ class CartoonRendererTests(unittest.TestCase):
                 self.assertAlmostEqual((b-t)/k,height)
                 self.assertGreater(b-t,a["scale"]*RIG)
 
+    def test_c2_road_is_two_real_lanes_and_never_intersects_actor_foot_sweep(self):
+        from engine.production.cartoon_renderer import _scene_layout
+        from engine.production.cartoon_metric import metric_stage,street_axis,road_edges,pixels_per_metre,LANE
+        for composition,mode in (("left","road_right"),("right","road_left")):
+            a,_=_scene_layout(540,960,["Ava"],"medium",composition,"walk",[])
+            a,p=metric_stage(540,960,a,"medium",composition)
+            actor=a[0]; axis=street_axis(540,a,p,mode)
+            l,r=road_edges(actor["floor"],axis,p)
+            self.assertAlmostEqual(r-l,2*LANE*pixels_per_metre(actor["floor"],p))
+            if mode=="road_right":
+                self.assertGreater(l,actor["cx"]+82*actor["scale"])
+            else:
+                self.assertLess(r,actor["cx"]-82*actor["scale"])
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

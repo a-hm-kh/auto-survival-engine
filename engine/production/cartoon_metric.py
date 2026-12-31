@@ -111,3 +111,92 @@ def draw_metric_city(draw,w,h,mode,street_mode,district,projection):
     base=projection["base"]
     paving="#b9b4a7" if mode=="day" else "#777c86"
     draw.rectangle((0,base,w,h),fill=paving)
+    draw_metric_ground(draw,w,h,base,mode,street_mode,projection)
+    draw_metric_lamps(draw,w,h,mode,projection)
+
+
+def street_axis(w,actors,projection,street_mode):
+    """Road centre in world metres; protect the actor's entire foot sweep."""
+    if street_mode=="plaza":
+        return None
+    if not actors:
+        return 0.
+    actor=actors[0]
+    k=max(1,pixels_per_metre(actor["floor"],projection))
+    x=(actor["cx"]-projection["vx"])/k
+    foot=82*actor["scale"]/k
+    # The pedestrian is on the opposite side of the nearest curb.
+    side=1 if street_mode=="road_right" else -1
+    return x+side*(foot+.45+LANE)
+
+
+def road_edges(row,axis,projection):
+    k=pixels_per_metre(row,projection)
+    x=projection["vx"]+axis*k
+    return (x-LANE*k,x+LANE*k)
+
+
+def draw_metric_ground(draw,w,h,base,mode,street_mode,projection):
+    from .cartoon_architecture import tint
+    paving="#b9b4a7" if mode=="day" else "#777c86"
+    seam=tint(paving,"#656d73",.24)
+    axis=projection.get("street_axis")
+    near_depth=projection["focal"]*projection["eye_m"]/max(1,h-projection["horizon"])
+    far_depth=projection["focal"]*projection["eye_m"]/max(1,base-projection["horizon"])
+    if axis is None:
+        # Paving grid at 1.2 m intervals (not fixed screen percentages).
+        k=max(1.,pixels_per_metre(h,projection))
+        start=math.floor(-w/(2*k*1.2))-2
+        end=math.ceil(w/(2*k*1.2))+2
+        for i in range(start,end+1):
+            x=i*1.2
+            p0=project(x,0,far_depth,projection);p1=project(x,0,near_depth,projection)
+            draw.line((p0,p1),fill=seam,width=max(1,w//440))
+    else:
+        a,b=road_edges(base,axis,projection); c,d=road_edges(h,axis,projection)
+        road="#69737b" if mode=="day" else "#424e5d"
+        draw.polygon([(a,base),(b,base),(d,h),(c,h)],fill=road)
+        for side in (-1,1):
+            x=axis+side*LANE
+            outer=x+side*.14
+            draw.polygon([project(x,0,far_depth,projection),project(outer,0,far_depth,projection),
+                          project(outer,0,near_depth,projection),project(x,0,near_depth,projection)],
+                         fill="#dfd3bc" if mode=="day" else "#90918e")
+        z=near_depth+.45
+        while z<far_depth:
+            end=min(z+1.3,far_depth)
+            corners=[project(axis+dx,0,zz,projection) for dx,zz in
+                     ((-.055,z),(.055,z),(.055,end),(-.055,end))]
+            draw.polygon(corners,fill="#e8dfc4" if mode=="day" else "#c1bdad")
+            z+=2.8
+    z=near_depth+.65
+    while z<far_depth:
+        yy=ground_row(z,projection)
+        if axis is None:
+            draw.line((0,yy,w,yy),fill=seam,width=max(1,w//450))
+        else:
+            l,r=road_edges(yy,axis,projection)
+            draw.line((0,yy,max(0,min(w,l)),yy),fill=seam,width=max(1,w//450))
+            draw.line((max(0,min(w,r)),yy,w,yy),fill=seam,width=max(1,w//450))
+        z+=1.4
+
+
+def draw_metric_lamps(draw,w,h,mode,projection):
+    # Street furniture is four metres tall, with 0.14 m poles and a real base.
+    axis=projection.get("street_axis")
+    b=projection["base"]; k=pixels_per_metre(b,projection)
+    far_depth=projection["focal"]/max(1,k)
+    for side in (-1,1):
+        z=far_depth*.78
+        x=(axis+side*(LANE+.48)) if axis is not None else side*w/(pixels_per_metre(ground_row(z,projection),projection)*2)*.80
+        bx,by=project(x,0,z,projection)
+        tx,ty=project(x,3.7,z,projection)
+        arm=project(x+side*.46,3.7,z,projection)
+        if not (-w*.10<bx<w*1.10 and 0<by<h):
+            continue
+        size=projection["focal"]/z
+        dark="#576369" if mode=="day" else "#39465b"
+        draw.line([(bx,by),(tx,ty),arm],fill=dark,width=max(2,round(size*.085)),joint="curve")
+        r=size*.12
+        draw.rounded_rectangle((arm[0]-r,arm[1]-r*.5,arm[0]+r,arm[1]+r*.5),
+                               radius=max(1,round(r*.30)),fill="#ddd7bf" if mode=="day" else "#f2d496",outline=dark)

@@ -395,6 +395,14 @@ SCENES = {
         "setting":"A residential neighborhood street.","characters":["Alex"],
         "camera":"medium","composition":"character on the right","action":"Alex stands beside the houses.",
     },
+    "81_C2_pavement_road": {
+        "setting":"A sunny modern city street.","characters":["Noah"],
+        "camera":"wide","composition":"character on the left","action":"Noah walks on the pavement.",
+    },
+    "82_C2_pedestrian_plaza": {
+        "setting":"A historic town square city plaza.","characters":["Mira","Alex"],
+        "camera":"wide","composition":"group centered","action":"Mira talks to Alex.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",
