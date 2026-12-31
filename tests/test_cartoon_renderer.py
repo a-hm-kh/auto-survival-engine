@@ -1038,6 +1038,14 @@ class CartoonRendererTests(unittest.TestCase):
         self.assertEqual(im.getpixel((5,5)),(255,255,255))
         self.assertGreater(len(set(im.getdata())),20)
 
+    def test_volume_03_head_proportion_and_neck_continuity(self):
+        from engine.production.cartoon_anatomy import body_profile,rig_y,body_x
+        for name in ("Ava","Mira","Alex","Noah","Jordan","Sam"):
+            p=body_profile(name)
+            self.assertGreater(rig_y(124,p),74)
+            self.assertLess(2*body_x(54,60,"head",p),79)
+            self.assertLess(rig_y(124,p),rig_y(150,p))
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

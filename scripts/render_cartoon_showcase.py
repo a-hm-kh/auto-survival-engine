@@ -463,6 +463,10 @@ SCENES = {
         "setting":"A bright studio room.","characters":["Ava"],"camera":"medium_close_up",
         "action":"Ava waves hello.","sample_time":.24,"composition":"light from the left",
     },
+    "98_V03_facial_planes": {
+        "setting":"A warm studio room.","characters":["Jordan"],"camera":"extreme_close_up",
+        "action":"Jordan looks surprised.","composition":"light from the right",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

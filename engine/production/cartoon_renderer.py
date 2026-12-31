@@ -422,10 +422,10 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     # Neck overlaps the shoulder seam and sits behind the jaw.
     part="body"
     neck=dims["neck"]
-    path([((-neck,108+nod),(-neck,123),(-neck,134),(-neck-4,142)),
+    volume_path([((-neck,108+nod),(-neck,123),(-neck,134),(-neck-4,142)),
           ((-neck-4,142),(-10,154),(10,154),(neck+4,142)),
           ((neck+4,142),(neck,134),(neck,123),(neck,108+nod)),
-          ((neck,108+nod),(7,111),(-7,111),(-neck,108+nod))],skin,skin_edge)
+          ((neck,108+nod),(7,111),(-7,111),(-neck,108+nod))],skin,"skin",skin_edge)
     # A soft jaw shadow gives the neck volume without a hard outline band.
     path(side_segments([((neck*.85,117+nod),(neck*.89,127),(neck*.92,134),(neck+2,141)),
           ((neck+2,141),(neck*.3,145),(neck*.22,132),(neck*.15,121+nod)),
@@ -508,7 +508,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         path([tuple(hp(*v) for v in seg) for seg in segments],color,outline,width)
     for sign in (-1,1):
         x=sign*face*.94
-        ellipse(x-8,53+nod,x+8,76+nod,skin,face_ink,face_sw)
+        volume_ellipse(x-8,53+nod,x+8,76+nod,skin,"skin",face_ink,face_sw)
         ellipse(x-3,59+nod,x+3,70+nod,_shade(skin,skin_shadow,.65))
         line([(x-2,64+nod),(x+1,61+nod),(x+3,65+nod)],skin_light,1)
     volume_path([tuple(hp(*v) for v in seg) for seg in head_contour(face,ident["jaw_shape"])],
@@ -580,7 +580,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
             gy=.8 if held_phone or mood=="sad" else -.4 if mood=="surprised" else 0
             iris_r=min(4.5,eh*.75)
             ey=eyes+gy
-            ellipse(x-iris_r+gaze,ey-iris_r,x+iris_r+gaze,ey+iris_r,ident["iris"])
+            volume_ellipse(x-iris_r+gaze,ey-iris_r,x+iris_r+gaze,ey+iris_r,ident["iris"],"glass")
             pupil=iris_r*.51
             ellipse(x-pupil+gaze,ey-pupil,x+pupil+gaze,ey+pupil,INK)
             dot=iris_r*.24
@@ -594,8 +594,14 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
                 ellipse(xx-.7,yy-.7,xx+.7,yy+.7,_shade(skin,skin_shadow,.72))
     n=ident["nose"]
     nc=tuple((turn+(x-turn)*features["nose_width"],y) for x,y in nose_curve(n,eyes,turn))
-    _line(draw,_bezier(*(p(*v) for v in nc)),_shade(skin,skin_shadow,.80),max(1,round(1.2*s)))
-    line([(turn+1,eyes+15),(turn+3.5,eyes+16.5)],_shade(skin,skin_shadow,.72),.9)
+    # A subtle lit nose bridge and compact base create a third plane.
+    if surface_image is not None:
+        volume_path([((turn-2,eyes+4),(turn-3,eyes+8),(turn-5,eyes+14),(turn-4,eyes+16)),
+                     ((turn-4,eyes+16),(turn-1,eyes+18),(turn+3,eyes+18),(turn+4,eyes+15)),
+                     ((turn+4,eyes+15),(turn+3,eyes+11),(turn+2,eyes+7),(turn-2,eyes+4))],
+                    _shade(skin,"#a66b5b",.08),"skin",None)
+    _line(draw,_bezier(*(p(*v) for v in nc)),_shade(skin,skin_shadow,.55),max(1,round(.9*s)))
+    line([(turn+1,eyes+15),(turn+3.5,eyes+16.5)],_shade(skin,skin_shadow,.62),.8)
 
     if ident["glasses"]:
         frame=_shade(hair,INK,.45)
@@ -617,7 +623,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     lower=((center+mw,my+corner),(center+mw*.42,my+opening),
            (center-mw*.42,my+opening),(center-mw,my+corner))
     if opening>2:
-        path([upper,lower],lip_dark,None)
+        volume_path([upper,lower],lip_dark,"skin",None)
         if mood=="happy" or (gesture=="talk" and opening>4):
             path([((center-mw*.73,my+corner+.7),(center-mw*.25,my-opening*.16),
                    (center+mw*.25,my-opening*.16),(center+mw*.73,my+corner+.7)),

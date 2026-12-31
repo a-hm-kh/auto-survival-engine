@@ -19,8 +19,8 @@ def anatomical_y(y,head_ratio=.61,hip=211):
 
 def body_profile(name):
     d=hashlib.sha256(str(name).encode("utf8")).digest()
-    return {"head_ratio":(.59,.62,.65)[d[19]%3],
-            "head_width":(.72,.76,.80)[d[20]%3],
+    return {"head_ratio":(.62,.65,.67)[d[19]%3],
+            "head_width":(.64,.68,.72)[d[20]%3],
             "hip":(205,211,217)[d[21]%3],
             "waist":(.82,.94,1.0)[d[22]%3],
             "shoulder":(.89,.95,1.0)[d[23]%3],
