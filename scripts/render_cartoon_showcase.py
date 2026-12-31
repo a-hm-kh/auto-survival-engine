@@ -403,6 +403,14 @@ SCENES = {
         "setting":"A historic town square city plaza.","characters":["Mira","Alex"],
         "camera":"wide","composition":"group centered","action":"Mira talks to Alex.",
     },
+    "83_C3_street_depth": {
+        "setting":"A historic old town street.","characters":["Alex"],
+        "camera":"wide","composition":"character on the left, deep focus","action":"Alex walks along the street.",
+    },
+    "84_C3_different_distances": {
+        "setting":"A modern city pedestrian plaza.","characters":["Ava","Mira","Noah"],
+        "camera":"wide","composition":"foreground and background, deep focus","action":"Mira talks to Ava.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

@@ -948,6 +948,17 @@ class CartoonRendererTests(unittest.TestCase):
             else:
                 self.assertLess(r,actor["cx"]-82*actor["scale"])
 
+    def test_c3_longitudinal_walls_project_to_one_horizon(self):
+        from engine.production.cartoon_metric import project,side_wall_vertices,ground_row
+        p={"vx":270,"horizon":400,"eye_m":1.55,"focal":850}
+        for x in (-5,5):
+            v=side_wall_vertices(x,4,8,6.3,p)
+            self.assertAlmostEqual(v[0][1],ground_row(4,p))
+            self.assertAlmostEqual(v[1][1],ground_row(8,p))
+            self.assertAlmostEqual((v[0][0]-p["vx"])/(v[1][0]-p["vx"]),2)
+            self.assertAlmostEqual((v[0][1]-v[3][1])/(v[1][1]-v[2][1]),2)
+            self.assertEqual(project(x,1.55,4,p)[1],p["horizon"])
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

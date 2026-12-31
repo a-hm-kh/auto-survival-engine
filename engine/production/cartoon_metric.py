@@ -112,6 +112,7 @@ def draw_metric_city(draw,w,h,mode,street_mode,district,projection):
     paving="#b9b4a7" if mode=="day" else "#777c86"
     draw.rectangle((0,base,w,h),fill=paving)
     draw_metric_ground(draw,w,h,base,mode,street_mode,projection)
+    draw_metric_side_walls(draw,w,h,mode,district,projection)
     draw_metric_lamps(draw,w,h,mode,projection)
 
 
@@ -200,3 +201,43 @@ def draw_metric_lamps(draw,w,h,mode,projection):
         r=size*.12
         draw.rounded_rectangle((arm[0]-r,arm[1]-r*.5,arm[0]+r,arm[1]+r*.5),
                                radius=max(1,round(r*.30)),fill="#ddd7bf" if mode=="day" else "#f2d496",outline=dark)
+
+
+def side_wall_vertices(x,z_near,z_far,height,projection):
+    return (project(x,0,z_near,projection),project(x,0,z_far,projection),
+            project(x,height,z_far,projection),project(x,height,z_near,projection))
+
+
+def draw_metric_side_walls(draw,w,h,mode,district,projection):
+    """Longitudinal facade planes, windows and sills converge to one vanishing point."""
+    from .cartoon_architecture import tint
+    axis=projection.get("street_axis")
+    if axis is None or projection.get("close"):
+        return
+    far_depth=projection["focal"]/max(1,pixels_per_metre(projection["base"],projection))
+    height=6.3 if district in ("historic","residential","industrial") else 12.6
+    # Draw the two walls along the actual roadway. Keep the buildings behind
+    # cast depth; the rear edge starts at the far block.
+    for side in (-1,1):
+        x=axis+side*(LANE+SIDEWALK)
+        z_near=far_depth*.71
+        color=("#c1ae98" if side==-1 else "#a6b7ba")
+        if mode!="day":
+            color=tint(color,"#34465b",.40 if mode=="night" else .18)
+        vertices=side_wall_vertices(x,z_near,far_depth,height,projection)
+        if min(p[0] for p in vertices)>w or max(p[0] for p in vertices)<0:
+            continue
+        draw.polygon(vertices,fill=color)
+        def wall(za,zb,ya,yb,fill):
+            draw.polygon([project(x,ya,za,projection),project(x,ya,zb,projection),
+                          project(x,yb,zb,projection),project(x,yb,za,projection)],fill=fill)
+        for floor in range(round(height/STOREY)):
+            y=floor*STOREY
+            wall(z_near,far_depth,y,y+.10,tint(color,"#636b6f",.36))
+            z=z_near+.50
+            while z+1.10<far_depth:
+                wall(z,z+1.10,y+1.0,y+2.40,tint(color,"#354b5a",.40))
+                wall(z+.10,z+1.0,y+1.12,y+2.30,"#8ba7b1" if mode=="day" else "#b7b091")
+                wall(z+.50,z+.56,y+1.12,y+2.30,tint(color,"#e1d5c1",.54))
+                z+=1.85
+        wall(z_near,far_depth,height-.15,height,tint(color,"#efe3ce",.38))
