@@ -1,5 +1,6 @@
 """Perspective-aware architectural primitives for the original cartoon sets."""
 from __future__ import annotations
+from .cartoon_volume import paint_plane
 
 
 def tint(a,b,t):
@@ -18,7 +19,7 @@ def building_geometry(left,top,right,base,depth):
     }
 
 
-def facade(draw,left,top,right,base,depth,color,mode,style="stone"):
+def facade(draw,left,top,right,base,depth,color,mode,style="stone",surface=None):
     geo=building_geometry(left,top,right,base,depth)
     bw=right-left; bh=base-top
     sw=max(1,round(bw*.012))
@@ -29,9 +30,14 @@ def facade(draw,left,top,right,base,depth,color,mode,style="stone"):
     if mode=="night":
         roof=tint(roof,"#344660",.30)
         trim=tint(trim,"#344660",.22)
-    draw.polygon(geo["side"],fill=side)
-    draw.polygon(geo["roof"],fill=roof)
-    draw.rectangle((left,top,right,base),fill=color)
+    if surface is not None:
+        paint_plane(surface,geo["side"],side,1,mode)
+        paint_plane(surface,geo["roof"],roof,-1,mode)
+        paint_plane(surface,geo["front"],color,-1,mode)
+    else:
+        draw.polygon(geo["side"],fill=side)
+        draw.polygon(geo["roof"],fill=roof)
+        draw.rectangle((left,top,right,base),fill=color)
     # Vertical structural piers and cornice divide the facade into readable floors.
     draw.rectangle((left,top,left+bw*.04,base),fill=tint(color,dark,.36))
     draw.rectangle((right-bw*.04,top,right,base),fill=tint(color,trim,.23))
@@ -54,7 +60,10 @@ def facade(draw,left,top,right,base,depth,color,mode,style="stone"):
             draw.rectangle((x0-sw,y0-sw,x1+sw,y1+sw),fill=dark)
             lit=mode=="night" and (k+2*j)%4!=0
             pane="#eecb89" if lit else "#789aa9" if mode=="day" else "#657b93"
-            draw.rectangle((x0,y0,x1,y1),fill=pane)
+            if surface is not None:
+                paint_plane(surface,[(x0,y0),(x1,y0),(x1,y1),(x0,y1)],pane,-1,mode,"glass")
+            else:
+                draw.rectangle((x0,y0,x1,y1),fill=pane)
             if style=="glass":
                 draw.polygon([(x0,y0),(x0+col*.30,y0),(x0,y0+row*.48)],
                              fill=tint(pane,"#e0eced",.35))
@@ -161,15 +170,19 @@ def street_furniture(draw,w,h,ground,mode,street_mode,style):
             draw.ellipse((cx-z,cy-z,cx+z,cy+z),fill="#72967e" if mode=="day" else "#4e716e")
 
 
-def traditional_house(draw,left,top,right,base,depth,color,mode,historic=False):
+def traditional_house(draw,left,top,right,base,depth,color,mode,historic=False,surface=None):
     """A low-rise house uses pitched roofs, masonry, shutters and real entrances."""
     geo=building_geometry(left,top,right,base,depth)
     bw=right-left; bh=base-top
     sw=max(1,round(bw*.012))
     shadow=tint(color,"#514f55",.31)
     trim=tint(color,"#f0dec5",.39)
-    draw.polygon(geo["side"],fill=shadow)
-    draw.rectangle((left,top,right,base),fill=color)
+    if surface is not None:
+        paint_plane(surface,geo["side"],shadow,1,mode)
+        paint_plane(surface,geo["front"],color,-1,mode)
+    else:
+        draw.polygon(geo["side"],fill=shadow)
+        draw.rectangle((left,top,right,base),fill=color)
     roof_h=bw*(.31 if historic else .40)
     roof_col="#a37461" if mode=="day" else "#716779"
     pitched_roof(draw,left,top,right,depth,roof_h,roof_col)

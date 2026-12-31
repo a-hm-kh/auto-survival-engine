@@ -137,3 +137,35 @@ def paint_tube(image,polygons,circles,color,material,key=-1,mode="day"):
          for i in range(256)]
     pixels=Image.merge("RGB",tuple(shade.point([v[c] for v in lut]) for c in range(3)))
     image.paste(pixels,(l,t),mask)
+
+
+@lru_cache(maxsize=160)
+def plane_tile(color,key,mode,material="stone"):
+    """Flat surface light falloff, distinct from rounded-surface normals."""
+    n=48
+    out=Image.new("RGB",(n,n))
+    data=[]
+    for y in range(n):
+        v=y/(n-1)
+        for x in range(n):
+            u=x/(n-1)
+            toward=u if key>0 else 1-u
+            amount=.15*toward-.12*v-.035
+            if material=="glass":
+                amount+=.10*math.exp(-((u+v-.70)/.24)**2)
+            if material=="wood":
+                amount+=.012*math.sin(u*math.pi*13+v*3)
+            data.append(tone(color,amount,mode))
+    out.putdata(data)
+    return out
+
+
+def paint_plane(image,points,color,key=-1,mode="day",material="stone"):
+    full,box=_extent(image,points)
+    if box is None:
+        return
+    l,t,r,b=box
+    mask=Image.new("L",(r-l,b-t))
+    ImageDraw.Draw(mask).polygon([(x-l,y-t) for x,y in points],fill=255)
+    tile=_sample_tile(plane_tile(color,key,mode,material),full,box)
+    image.paste(tile,(l,t),mask)

@@ -480,6 +480,14 @@ SCENES = {
         "composition":"three-quarter view, character on the left, light from the left",
         "action":"Mira smiles happily.",
     },
+    "102_V07_city_materials": {
+        "setting":"A modern city street with tall buildings at sunset.","characters":["Ava"],
+        "camera":"wide","composition":"character on the left, deep focus","action":"Ava walks along the pavement.",
+    },
+    "103_V07_room_materials": {
+        "setting":"A warm living room.","characters":["Noah"],"camera":"medium",
+        "composition":"light from the left","action":"Noah waits calmly.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

@@ -103,7 +103,7 @@ def city_depth_planes(projection,district):
     return near,far
 
 
-def draw_metric_city(draw,w,h,mode,street_mode,district,projection):
+def draw_metric_city(draw,w,h,mode,street_mode,district,projection,surface=None):
     from .cartoon_architecture import facade, traditional_house, tint
     colors=("#b9b8ab","#a8b9bc","#c7b69c","#a3aeb6","#c1ac9d")
     near,far=city_depth_planes(projection,district)
@@ -125,14 +125,18 @@ def draw_metric_city(draw,w,h,mode,street_mode,district,projection):
         if mode!="day":
             color=tint(color,"#34465c",.52 if mode=="night" else .23)
         if district in ("historic","residential"):
-            traditional_house(draw,l,t,r,b,k*.46,color,mode,district=="historic")
+            traditional_house(draw,l,t,r,b,k*.46,color,mode,district=="historic",surface=surface)
         else:
-            facade(draw,l,t,r,b,k*.50,color,mode,"glass" if i%2 else "stone")
+            facade(draw,l,t,r,b,k*.50,color,mode,"glass" if i%2 else "stone",surface=surface)
         draw_metric_openings(draw,l,t,r,b,k,height,mode,color)
     paving="#b9b4a7" if mode=="day" else "#777c86"
-    draw.rectangle((0,far,w,h),fill=paving)
+    if surface is not None:
+        from .cartoon_volume import paint_plane
+        paint_plane(surface,[(0,far),(w,far),(w,h),(0,h)],paving,-1,mode)
+    else:
+        draw.rectangle((0,far,w,h),fill=paving)
     draw_metric_ground(draw,w,h,far,mode,street_mode,far_projection)
-    draw_metric_side_walls(draw,w,h,mode,district,projection)
+    draw_metric_side_walls(draw,w,h,mode,district,projection,surface)
     if axis is None:
         # Near flanking buildings at the edge of the plaza, with visible
         # sky between them. The central actor still has the same metres.
@@ -144,9 +148,9 @@ def draw_metric_city(draw,w,h,mode,street_mode,district,projection):
             if mode!="day":
                 color=tint(color,"#34465c",.48 if mode=="night" else .22)
             if district in ("historic","residential"):
-                traditional_house(draw,l,near-height*k,r,near,k*.44,color,mode,district=="historic")
+                traditional_house(draw,l,near-height*k,r,near,k*.44,color,mode,district=="historic",surface=surface)
             else:
-                facade(draw,l,near-height*k,r,near,k*.50,color,mode,"stone")
+                facade(draw,l,near-height*k,r,near,k*.50,color,mode,"stone",surface=surface)
             draw_metric_openings(draw,l,near-height*k,r,near,k,height,mode,color)
     draw_metric_lamps(draw,w,h,mode,projection)
 
@@ -243,7 +247,7 @@ def side_wall_vertices(x,z_near,z_far,height,projection):
             project(x,height,z_far,projection),project(x,height,z_near,projection))
 
 
-def draw_metric_side_walls(draw,w,h,mode,district,projection):
+def draw_metric_side_walls(draw,w,h,mode,district,projection,surface=None):
     """Longitudinal facade planes, windows and sills converge to one vanishing point."""
     from .cartoon_architecture import tint
     axis=projection.get("street_axis")
@@ -265,15 +269,20 @@ def draw_metric_side_walls(draw,w,h,mode,district,projection):
         if min(p[0] for p in vertices)>w or max(p[0] for p in vertices)<0:
             continue
         draw.polygon(vertices,fill=color)
-        def wall(za,zb,ya,yb,fill):
-            draw.polygon([project(x,ya,za,projection),project(x,ya,zb,projection),
-                          project(x,yb,zb,projection),project(x,yb,za,projection)],fill=fill)
+        def wall(za,zb,ya,yb,fill,material=None):
+            pts=[project(x,ya,za,projection),project(x,ya,zb,projection),
+                 project(x,yb,zb,projection),project(x,yb,za,projection)]
+            if material and surface is not None:
+                from .cartoon_volume import paint_plane
+                paint_plane(surface,pts,fill,-side,mode,material)
+            else:
+                draw.polygon(pts,fill=fill)
         # Vertical structural breaks indicate independent buildings.
         z=z_near
         i=0
         while z<far_depth:
             end=min(far_depth,z+4.8)
-            wall(z,end,0,height,tint(color,"#ded6c5" if i%2 else "#7d8d97",.14))
+            wall(z,end,0,height,tint(color,"#ded6c5" if i%2 else "#7d8d97",.14),"stone")
             wall(z,min(end,z+.13),0,height,tint(color,"#5d6970",.33))
             z=end;i+=1
         for floor in range(round(height/STOREY)):
@@ -282,7 +291,7 @@ def draw_metric_side_walls(draw,w,h,mode,district,projection):
             z=z_near+.50
             while z+1.10<far_depth:
                 wall(z,z+1.10,y+1.0,y+2.40,tint(color,"#354b5a",.40))
-                wall(z+.10,z+1.0,y+1.12,y+2.30,"#8ba7b1" if mode=="day" else "#b7b091")
+                wall(z+.10,z+1.0,y+1.12,y+2.30,"#8ba7b1" if mode=="day" else "#b7b091","glass")
                 wall(z+.50,z+.56,y+1.12,y+2.30,tint(color,"#e1d5c1",.54))
                 z+=1.85
         wall(z_near,far_depth,height-.15,height,tint(color,"#efe3ce",.38))

@@ -1072,6 +1072,14 @@ class CartoonRendererTests(unittest.TestCase):
         self.assertGreater(l[2],r[2])
         self.assertLess(r[0]+r[1],50)
 
+    def test_volume_07_planar_materials_preserve_geometry_and_light_falloff(self):
+        from engine.production.cartoon_volume import paint_plane
+        im=Image.new("RGB",(100,100),"#ffffff")
+        paint_plane(im,[(10,15),(75,15),(90,80),(20,80)],"#b9b8ab",-1,"day","stone")
+        self.assertEqual(im.getpixel((0,0)),(255,255,255))
+        self.assertNotEqual(im.getpixel((25,25)),im.getpixel((75,70)))
+        self.assertGreater(len(set(im.getdata())),25)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

@@ -9,6 +9,7 @@ from .cartoon_nature import landscape
 from .cartoon_landmarks import seaside, draw_landmark
 from .cartoon_cinema import ground_x, ground_rows
 from .cartoon_metric import draw_metric_city, draw_room_scale_cues
+from .cartoon_volume import paint_plane
 
 
 def mix(a,b,t):
@@ -95,8 +96,8 @@ def room(image,floor,words,mode,projection=None):
     corner=w*.91
     ceiling=floor*.10
     draw.polygon([(0,0),(w,0),(corner,ceiling),(0,ceiling)],fill=mix(wall,"#f9f3e8",.30))
-    draw.polygon([(corner,ceiling),(w,0),(w,floor+(h-floor)*.20),(corner,floor)],
-                 fill=mix(wall,"#8b8e8b",.24))
+    paint_plane(image,[(corner,ceiling),(w,0),(w,floor+(h-floor)*.20),(corner,floor)],
+                mix(wall,"#8b8e8b",.24),-1,mode)
     draw.line((corner,ceiling,corner,floor),fill=mix(wall,"#9b8d7e",.24),
               width=max(1,round(u*.003)))
     def rect(x0,y0,x1,y1,fill,outline=None):
@@ -107,14 +108,14 @@ def room(image,floor,words,mode,projection=None):
     # Wall skirting, converging floor seams and broad window light.
     floor_color="#ba9577" if not cool else "#b1a997"
     if mode=="night": floor_color=mix(floor_color,"#65748a",.35)
-    draw.rectangle((0,floor,w,h),fill=floor_color)
+    paint_plane(image,[(0,floor),(w,floor),(w,h),(0,h)],floor_color,-1,mode,"wood")
     # Board-width expansion toward camera; alternate subtle material tones.
     seams=(-.7,-.20,.18,.53,.88,1.22,1.70)
     for k,(a,b) in enumerate(zip(seams,seams[1:])):
         xa=ground_x(w*a,floor,w,h,projection) if projection else w*(.50+(a-.50)*.18)
         xb=ground_x(w*b,floor,w,h,projection) if projection else w*(.50+(b-.50)*.18)
-        draw.polygon([(xa,floor),(xb,floor),(w*b,h),(w*a,h)],
-                     fill=mix(floor_color,"#e2c8a7" if k%2 else "#8e7767",.10))
+        paint_plane(image,[(xa,floor),(xb,floor),(w*b,h),(w*a,h)],
+                    mix(floor_color,"#e2c8a7" if k%2 else "#8e7767",.10),-1,mode,"wood")
         draw.line((xa,floor,w*a,h),fill=mix(floor_color,"#887262",.30),width=sw)
     rows=ground_rows(floor,h,projection["horizon"],8) if projection else [floor+(h-floor)*t for t in (.10,.23,.41,.66,.94)]
     for yy in rows:
@@ -244,11 +245,11 @@ def room(image,floor,words,mode,projection=None):
                      fill="#d7c5a1",outline="#ab987b")
 
 
-def city(draw,w,h,horizon,mode,street_mode="road",words="",projection=None):
+def city(draw,w,h,horizon,mode,street_mode="road",words="",projection=None,surface=None):
     u=min(w,h)
     district=architecture_style(words)
     if projection and projection.get("metric"):
-        draw_metric_city(draw,w,h,mode,street_mode,district,projection)
+        draw_metric_city(draw,w,h,mode,street_mode,district,projection,surface)
         return
     distant="#a5bec7" if mode=="day" else "#737e91"
     if district in ("historic","residential"):
@@ -395,7 +396,7 @@ def draw_background(image,setting,visual_type,ground_ratio=None,visual_intent=""
     gradient(image,top,bottom)
     draw=ImageDraw.Draw(image)
     sky(draw,w,h,mode,weather)
-    if kind=="city": city(draw,w,h,ground,mode,street_mode,words+" "+intent,projection)
+    if kind=="city": city(draw,w,h,ground,mode,street_mode,words+" "+intent,projection,image if projection else None)
     elif kind=="coast": coast(draw,w,h,ground,mode,words+" "+intent)
     else: park(draw,w,h,ground,words or intent,mode)
     landmark(draw,w,h,ground,words+" "+intent,mode,kind)
