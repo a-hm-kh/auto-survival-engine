@@ -98,7 +98,7 @@ def arm_pose(profile,build,gesture,phase=0,held=False,point_down=False,breath=0)
     shoulder_y=rig_y(158-breath,profile)
     # About 31% of total body height, with the wrist near the upper thigh.
     upper=62; lower=56
-    targets=[(-48,shoulder_y+113),(48,shoulder_y+113)]
+    targets=[(-joint-9,shoulder_y+117),(joint+9,shoulder_y+117)]
     hints=[(-49,shoulder_y+61),(49,shoulder_y+61)]
     beat=math.sin(phase*math.tau*1.35)
     if held:
@@ -158,8 +158,15 @@ def leg_pose(profile,build,sign,end,lift,hip_shift=0):
     ankle=(end*profile["stance"],rig_y(372-lift,profile))
     # Adjust the authored lengths to the actual hip-to-ankle distance in
     # the standing rig; the same length is used throughout the gait.
+    import math
     standing=rig_y(372,profile)-(profile["hip"]-3)
-    upper=standing*.54+2; lower=standing*.49+2
+    lateral=32*profile["stance"]-21*build*profile["waist"]
+    length=math.hypot(standing,lateral)/.994
+    upper=length*.52; lower=length*.48
+    # Extended standing legs; a tiny bend remains instead of locking the knee.
+    # In motion, increased stride can require a small reach accommodation.
+    length=max(length,math.dist(hip,ankle)/.994)
+    upper=length*.52; lower=length*.48
     root,knee,ankle=two_bone(hip,ankle,upper,lower,
                             (sign*34+hip_shift,profile["hip"]+standing*.51))
     return root,knee,ankle

@@ -741,6 +741,8 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
             zoom=min(zoom,1.78)
         visible_width=174 if held else 150 if gesture=="wave" else 125
         scale=min(width*.94/visible_width,height*zoom/390)
+        if camera=="medium_close_up" and gesture in ("wave","talk","point") and not held:
+            scale=min(scale,width*.90/(ranges[0][1]-ranges[0][0]))
     group=sum(spans)*scale+gap*(count-1)
     spare=width-2*margin-group
     start=margin+max(0,spare)*align
@@ -751,6 +753,8 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
         lo,hi=ranges[0]
         # Maintain readable eyes and protect the held object within the crop.
         cx=width*(.44+.12*align)
+        if camera=="medium_close_up" and gesture in ("wave","talk","point") and not held:
+            cx=width*.5-(lo+hi)*scale*.5
         if held:
             cx=min(width-103*scale-width*.025,cx) if facings[0]==1 else max(103*scale+width*.025,cx)
         start=cx+lo*scale

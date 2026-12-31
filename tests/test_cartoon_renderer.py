@@ -857,6 +857,16 @@ class CartoonRendererTests(unittest.TestCase):
                 self.assertAlmostEqual(a[0]-old[0],shift)
                 self.assertLess(math.dist(w,old_w),5)
 
+    def test_a_visual_correction_resting_knees_and_elbows_are_near_extended(self):
+        from engine.production.cartoon_anatomy import body_profile,leg_pose,arm_pose,joint_angle
+        for name in ("Ava","Mira","Alex","Jordan","Noah","Sam"):
+            p=body_profile(name)
+            for build in (.9,1.,1.1):
+                for sign in (-1,1):
+                    self.assertGreater(joint_angle(*leg_pose(p,build,sign,sign*32,0)),165)
+                for arm in arm_pose(p,build,"rest"):
+                    self.assertGreater(joint_angle(*arm),165)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
