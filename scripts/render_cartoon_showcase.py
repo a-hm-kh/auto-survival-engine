@@ -431,6 +431,14 @@ SCENES = {
         "setting":"A quiet office.","characters":["Noah","Sam"],
         "camera":"medium","action":"Noah points at the book.","props":["table","book"],
     },
+    "90_D1_light_from_left": {
+        "setting":"A studio room at sunset.","characters":["Ava"],"camera":"close_up",
+        "composition":"light from the left","action":"Ava smiles.",
+    },
+    "91_D1_light_from_right": {
+        "setting":"A studio room at sunset.","characters":["Ava"],"camera":"close_up",
+        "composition":"light from the right","action":"Ava smiles.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

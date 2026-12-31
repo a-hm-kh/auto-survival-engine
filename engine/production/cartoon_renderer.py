@@ -20,7 +20,7 @@ from .cartoon_metric import metric_stage, metric_projection, pixels_per_metre, s
 from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments, hand_point, leg_pose, balance_shift
 from .cartoon_face import head_contour, facial_outline, eye_layout, nose_curve, mouth_expression, hairline_segments, feature_profile, face_turn, turned_eyes
 from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
-                              light_background, draw_cast_shadow, add_foreground_layer)
+                              light_background, draw_cast_shadow, add_foreground_layer, light_direction)
 
 INK = "#26313b"
 PALETTE = ["#3f7898", "#bd624e", "#63866d", "#8b719e", "#c18a3d", "#477f7b"]
@@ -174,15 +174,22 @@ def _lit_palette(identity,lighting):
 
 
 def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, index,
-                    facing=1, held_phone=False, point_down=False, lighting="day", look_to=False):
+                    facing=1, held_phone=False, point_down=False, lighting="day", look_to=False, key_light=-1):
     """Draw a connected 390-unit silhouette, with a separate head and torso."""
     ident = _lit_palette(_identity(name),lighting)
     skin, hair, shirt = ident["skin"], ident["hair"], ident["shirt"]
     highlight="#bfd1e7" if lighting=="night" else "#ffe8cd"
     pale="#ccd5df" if lighting=="night" else "#f1eadc"
     skin_shadow = _shade(skin, "#51465b" if lighting=="night" else "#814b43", .25)
-    shirt_shadow = _shade(shirt, INK, .28)
-    shirt_light = _shade(shirt, highlight, .28)
+    shirt_shadow = _shade(shirt, INK, .23)
+    shirt_light = _shade(shirt, highlight, .23)
+    # Lighting follows the scene, even when a character is mirrored.
+    shade_side=-key_light*facing
+    skin_edge=_shade(skin,INK,.58)
+    cloth_edge=_shade(shirt,INK,.60)
+    hair_edge=_shade(hair,INK,.54)
+    def side_segments(segments):
+        return [tuple((x*shade_side,y) for x,y in seg) for seg in segments]
     hair_light = _shade(hair, "#a9bad0" if lighting=="night" else "#e2b58a", .23)
     build = ident["build"]
     face = (45, 50, 54)[ident["face"]]
@@ -190,7 +197,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     skin_light = _shade(skin, highlight, .28)
     seam = _shade(shirt, INK, .17)
     outerwear=ident["outerwear"]
-    sw = max(1, round(2.6*s))
+    sw = max(1, round(1.95*s))
     top = floor - 390*s
     profile=body_profile(name)
     dims=torso_dimensions(profile,build)
@@ -222,7 +229,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
             _line(draw,pts+[pts[0]],outline,sw)
     def path(segments,color,outline=INK,width=sw):
         _path(draw,[tuple(p(*v) for v in seg) for seg in segments],color,outline,width)
-    def tube(points,radii,color,outline=INK,stroke=1.4):
+    def tube(points,radii,color,outline=INK,stroke=1.15):
         # Draw the union of all outer pieces first, then all interior pieces.
         # Round shared joints avoid the self-intersecting elbow polygon and
         # interior seam that appeared when the old arm bent sharply.
@@ -236,11 +243,11 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         layer(radii,color)
     def limb(points,color,width):
         radii=[width*.55,width*.43,width*.30]
-        tube(points,radii,color)
+        tube(points,radii,color,skin_edge)
         # One restrained curved highlight on each segment, never across joint.
         for a,b,r in zip(points,points[1:],radii):
             ux,uy=(b[0]-a[0],b[1]-a[1]); length=max(1,math.hypot(ux,uy))
-            nx,ny=uy/length,-ux/length
+            nx,ny=-shade_side*uy/length,shade_side*ux/length
             line([(a[0]+ux*.19+nx*r*.47,a[1]+uy*.19+ny*r*.47),
                   (a[0]+ux*.72+nx*r*.40,a[1]+uy*.72+ny*r*.40)],
                  _shade(color,highlight,.15),1.1)
@@ -278,7 +285,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
                               (1-t)**2*start[1]+2*(1-t)*t*b[1]+t*t*end[1]))
         screen=[p(*v) for v in curve]
         draw.polygon(screen,fill=skin)
-        _line(draw,screen+[screen[0]],INK,max(1,round(1.45*s)))
+        _line(draw,screen+[screen[0]],skin_edge,max(1,round(1.25*s)))
         line([q(-4,10),q(0,13),q(4,11)],skin_shadow,.9)
         if shape=="wave":
             for x,y in ((-3.5,23),(1.5,24),(5.5,20)):
@@ -333,7 +340,8 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         target=(end*profile["stance"],anatomical_y(372-lift,profile["head_ratio"],hip))
         thickness=profile["leg_width"]
         leg_fill=_shade(pants,INK,.10) if lift>0 else pants
-        tube([root,knee,target],[16*thickness,11.5*thickness,8.8*thickness],leg_fill,stroke=1.3)
+        tube([root,knee,target],[16*thickness,11.5*thickness,8.8*thickness],leg_fill,
+             _shade(leg_fill,INK,.65),stroke=1.15)
         line([(root[0]-5,root[1]+16),(knee[0]-4,knee[1]-4),
               (target[0]-4,target[1]-13)],_shade(pants,"#a9b5b4",.17),1.2)
         line([(knee[0]-5,knee[1]+5),(knee[0]+4,knee[1]+7)],_shade(pants,INK,.19),1)
@@ -365,13 +373,13 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
             t=.88
             cuff=(e[0]+(wrist[0]-e[0])*t,e[1]+(wrist[1]-e[1])*t)
             radii=[11.5 if outerwear==0 else 10.8,9.4,6.8]
-            tube([a,e,cuff],radii,shirt,stroke=1.25)
+            tube([a,e,cuff],radii,shirt,cloth_edge,stroke=1.15)
             dx,dy=wrist[0]-e[0],wrist[1]-e[1]
         else:
             t=.47
             cuff=(a[0]+(e[0]-a[0])*t,a[1]+(e[1]-a[1])*t)
             radii=[10.8,9.1]
-            tube([a,cuff],radii,shirt,stroke=1.25)
+            tube([a,cuff],radii,shirt,cloth_edge,stroke=1.15)
             dx,dy=e[0]-a[0],e[1]-a[1]
         length=max(1,math.hypot(dx,dy))
         nx,ny=-dy/length*radii[-1],dx/length*radii[-1]
@@ -388,7 +396,12 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     path([((-neck,108+nod),(-neck,123),(-neck,134),(-neck-4,142)),
           ((-neck-4,142),(-10,154),(10,154),(neck+4,142)),
           ((neck+4,142),(neck,134),(neck,123),(neck,108+nod)),
-          ((neck,108+nod),(7,111),(-7,111),(-neck,108+nod))],skin,INK)
+          ((neck,108+nod),(7,111),(-7,111),(-neck,108+nod))],skin,skin_edge)
+    # A soft jaw shadow gives the neck volume without a hard outline band.
+    path(side_segments([((neck*.85,117+nod),(neck*.89,127),(neck*.92,134),(neck+2,141)),
+          ((neck+2,141),(neck*.3,145),(neck*.22,132),(neck*.15,121+nod)),
+          ((neck*.15,121+nod),(neck*.36,120),(neck*.72,119),(neck*.85,117+nod))]),
+         _shade(skin,skin_shadow,.42),None)
     part="torso"
     b=build
     sh,ch,wa,he=(dims[k] for k in ("shoulder","chest","waist","hem"))
@@ -399,12 +412,12 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
           ((he,262),(wa,238),(ch,215),(ch,190)),
           ((ch,190),(ch,173),(sh+3,160),(sh,151)),
           ((sh,151),(35*b,141),(25*b,139),(neck,137)),
-          ((neck,137),(8,151),(-8,151),(-neck,137))],shirt)
-    path([((25*b,154),(34*b,156),(38*b,171),(34*b,190)),
+          ((neck,137),(8,151),(-8,151),(-neck,137))],shirt,cloth_edge)
+    path(side_segments([((25*b,154),(34*b,156),(38*b,171),(34*b,190)),
           ((34*b,190),(32*b,217),(29*b,244),(27*b,260)),
           ((27*b,260),(21*b,261),(15*b,262),(12*b,262)),
-          ((12*b,262),(22*b,230),(23*b,185),(25*b,154))],shirt_shadow,None)
-    line([(-26*b,180),(-25*b,197),(-24*b,213)],shirt_light,1.6)
+          ((12*b,262),(22*b,230),(23*b,185),(25*b,154))]),shirt_shadow,None)
+    line([(-shade_side*26*b,180),(-shade_side*25*b,197),(-shade_side*24*b,213)],shirt_light,1.6)
     line([(-29*b,246),(-17*b,250),(-8*b,250)],seam,1.4)
     line([(20*b,236),(27*b,232)],seam,1.2)
     line([(-30*b,257),(-14*b,260),(14*b,260),(30*b,257)],seam,1.2)
@@ -469,13 +482,13 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     hpath(head_contour(face,ident["jaw_shape"]),skin)
     # Broad tonal gradients suggested by restrained translucent-colored
     # shapes; no hard triangular nose or unnatural cheek patches.
-    hpath([((face*.90,44),(face*.98,67),(face*.84,93),(face*.54,109)),
+    hpath(side_segments([((face*.90,44),(face*.98,67),(face*.84,93),(face*.54,109)),
            ((face*.54,109),(face*.26,119),(face*.13,120),(0,121)),
            ((0,121),(face*.46,109),(face*.64,94),(face*.72,74)),
-           ((face*.72,74),(face*.83,64),(face*.85,51),(face*.90,44))],
-          _shade(skin,skin_shadow,.42),None)
-    hpath([((-face*.79,45),(-face*.89,62),(-face*.70,87),(-face*.53,91)),
-           ((-face*.53,91),(-face*.60,77),(-face*.59,57),(-face*.79,45))],
+           ((face*.72,74),(face*.83,64),(face*.85,51),(face*.90,44))]),
+          _shade(skin,skin_shadow,.52),None)
+    hpath(side_segments([((-face*.79,45),(-face*.89,62),(-face*.70,87),(-face*.53,91)),
+           ((-face*.53,91),(-face*.60,77),(-face*.59,57),(-face*.79,45))]),
           _shade(skin,highlight,.08),None)
     style=ident["hair_style"]
     hpath(hairline_segments(face,style),hair,_shade(hair,INK,.45),max(1,round(1.55*s)))
@@ -1069,7 +1082,8 @@ def _render_native(scene, output, width, height, time_seconds):
                         max(0.0,float(time_seconds)),
                         (str(scene.get("action",""))+" "+str(scene.get("motion",""))) if i==active else "breathe",i,
                         facing,actor["held_phone"],actor["point_down"],lighting,
-                        look_to=(i!=active and len(actors)>1))
+                        look_to=(i!=active and len(actors)>1),
+                        key_light=light_direction(setting,composition))
     _scene_props(draw,props,prop_bounds,interactive=any(a["point_down"] for a in actors),lighting=lighting,projection=projection)
     image=add_foreground_layer(image,setting,lighting,camera,actors,prop_bounds,composition)
     if bubble:

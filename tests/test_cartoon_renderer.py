@@ -983,6 +983,20 @@ class CartoonRendererTests(unittest.TestCase):
             self.assertLess(far,near)
             self.assertLess(pixels_per_metre(far,p),pixels_per_metre(near,p)*.35)
 
+    def test_d1_key_light_changes_actor_shading_without_changing_extent(self):
+        from engine.production.cartoon_renderer import _draw_character
+        from PIL import ImageDraw
+        bg=Image.new("RGB",(360,640),"#e5dbcb")
+        frames=[]
+        for side in (-1,1):
+            im=bg.copy()
+            _draw_character(ImageDraw.Draw(im,"RGBA"),180,530,1.1,"Ava",
+                            "neutral","rest",0,"",0,key_light=side)
+            frames.append(im)
+        self.assertIsNotNone(ImageChops.difference(*frames).getbbox())
+        self.assertEqual(ImageChops.difference(bg,frames[0]).getbbox(),
+                         ImageChops.difference(bg,frames[1]).getbbox())
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
