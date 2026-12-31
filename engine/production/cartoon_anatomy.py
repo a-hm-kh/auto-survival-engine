@@ -10,7 +10,10 @@ import hashlib
 
 def anatomical_y(y,head_ratio=.61,hip=211):
     # The original rig has chin at 124, shoulder at 150 and hip at 252.
-    nodes=((0,0),(124,124*head_ratio),(150,105),(252,hip),(390,390))
+    # Enlarged stylized heads need extra neck clearance. Default profiles
+    # (ratio <= .66) preserve the previous coordinate map exactly.
+    shoulder=105+max(0.,head_ratio-.66)*100
+    nodes=((0,0),(124,124*head_ratio),(150,shoulder),(252,hip),(390,390))
     for (a,b),(c,d) in zip(nodes,nodes[1:]):
         if y<=c:
             return b+(y-a)*(d-b)/(c-a)

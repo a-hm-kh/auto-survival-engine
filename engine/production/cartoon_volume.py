@@ -36,7 +36,7 @@ def tone(color,amount,mode="day"):
 
 
 @lru_cache(maxsize=192)
-def material_tile(color,material,key,mode="day"):
+def material_tile(color,material,key,mode="day",softness=1.):
     shadow,light,spec,power=MATERIALS[material]
     n=72
     tile=Image.new("RGB",(n,n))
@@ -53,6 +53,12 @@ def material_tile(color,material,key,mode="day"):
             hx=x-key*.32; hy=y+.25
             shine=math.exp(-(hx*hx+hy*hy)*power*.55)*spec
             bounce=.035*max(0.,y)*max(0.,-x*key)
+            if softness!=1.:
+                # Broader diffuse lobe, less pin-point gloss and a gentle
+                # cool reflected light on the far side of the material.
+                amount=amount/softness
+                shine=math.exp(-(hx*hx+hy*hy)*power*.55/softness)*spec*(.86+.08*softness)
+                bounce+=.05*(softness-1)*max(0.,-x*key)
             data.append(tone(color,amount+shine+bounce,mode))
     tile.putdata(data)
     return tile
@@ -78,7 +84,7 @@ def _sample_tile(tile,full,box):
                           resample=Image.Resampling.BILINEAR)
 
 
-def paint_polygon(image,points,color,material,key=-1,mode="day"):
+def paint_polygon(image,points,color,material,key=-1,mode="day",softness=1.):
     """Paint a rounded material inside the exact polygon; never outside it."""
     full,box=_extent(image,points)
     if box is None:
@@ -86,11 +92,11 @@ def paint_polygon(image,points,color,material,key=-1,mode="day"):
     l,t,r,b=box
     mask=Image.new("L",(r-l,b-t))
     ImageDraw.Draw(mask).polygon([(x-l,y-t) for x,y in points],fill=255)
-    tile=_sample_tile(material_tile(color,material,key,mode),full,box)
+    tile=_sample_tile(material_tile(color,material,key,mode,softness),full,box)
     image.paste(tile,(l,t),mask)
 
 
-def paint_ellipse(image,box,color,material,key=-1,mode="day"):
+def paint_ellipse(image,box,color,material,key=-1,mode="day",softness=1.):
     l,t,r,b=box
     full,clip=_extent(image,[(l,t),(r,b)])
     if clip is None:
@@ -98,11 +104,11 @@ def paint_ellipse(image,box,color,material,key=-1,mode="day"):
     x,y,x1,y1=clip
     mask=Image.new("L",(x1-x,y1-y))
     ImageDraw.Draw(mask).ellipse((l-x,t-y,r-x,b-y),fill=255)
-    tile=_sample_tile(material_tile(color,material,key,mode),full,clip)
+    tile=_sample_tile(material_tile(color,material,key,mode,softness),full,clip)
     image.paste(tile,(x,y),mask)
 
 
-def paint_tube(image,polygons,circles,color,material,key=-1,mode="day"):
+def paint_tube(image,polygons,circles,color,material,key=-1,mode="day",softness=1.):
     """Shade one connected limb mask, never separate elbow pieces."""
     vertices=[v for poly in polygons for v in poly]
     for x,y,r in circles:
@@ -123,7 +129,7 @@ def paint_tube(image,polygons,circles,color,material,key=-1,mode="day"):
         d.ellipse((x-rad-l,y-rad-t,x+rad-l,y+rad-t),fill=255)
     # A blurred occupancy field approximates cylindrical normals near edges.
     # Its derivative gives left/right light and shared elbow continuity.
-    blur=mask.filter(ImageFilter.GaussianBlur(max(.65,radius*.36)))
+    blur=mask.filter(ImageFilter.GaussianBlur(max(.65,radius*.36*softness)))
     step=max(1,round(radius*.35))
     dx=ImageChops.offset(blur,step,0)
     other=ImageChops.offset(blur,-step,0)
@@ -133,7 +139,7 @@ def paint_tube(image,polygons,circles,color,material,key=-1,mode="day"):
     shadow,light,spec,power=MATERIALS[material]
     shade=ImageChops.add(blur.point(lambda v:round(v*.52)),
                          grad.point(lambda v:round(v*.48)))
-    lut=[tone(color,(i-155)/155*(shadow if i<155 else light*1.7),mode)
+    lut=[tone(color,(i-155)/155*(shadow if i<155 else light*1.7)/softness,mode)
          for i in range(256)]
     pixels=Image.merge("RGB",tuple(shade.point([v[c] for v in lut]) for c in range(3)))
     image.paste(pixels,(l,t),mask)

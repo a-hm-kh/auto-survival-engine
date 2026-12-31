@@ -15,6 +15,7 @@ import tempfile
 
 from PIL import Image, ImageDraw, ImageFont
 
+from .cartoon_style import LEGACY, resolve_style, styled_body, styled_eyes, rounded_head, studio_backdrop
 from .cartoon_sets import draw_background, sky_palette, setting_kind
 from .cartoon_metric import metric_stage, metric_projection, pixels_per_metre, street_axis, metric_room_projection, TABLE
 from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments, hand_point, leg_pose, balance_shift
@@ -175,9 +176,12 @@ def _lit_palette(identity,lighting):
 
 
 def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, index,
-                    facing=1, held_phone=False, point_down=False, lighting="day", look_to=False, key_light=-1, surface_image=None, view=0.):
+                    facing=1, held_phone=False, point_down=False, lighting="day", look_to=False, key_light=-1, surface_image=None, view=0., style_profile=LEGACY):
     """Draw a connected 390-unit silhouette, with a separate head and torso."""
     ident = _lit_palette(_identity(name),lighting)
+    stylized=style_profile.name!=LEGACY.name
+    edge_weight=style_profile.outline_weight
+    softness=style_profile.material_softness
     skin, hair, shirt = ident["skin"], ident["hair"], ident["shirt"]
     highlight="#bfd1e7" if lighting=="night" else "#ffe8cd"
     pale="#ccd5df" if lighting=="night" else "#f1eadc"
@@ -186,9 +190,9 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     shirt_light = _shade(shirt, highlight, .23)
     # Lighting follows the scene, even when a character is mirrored.
     shade_side=-key_light*facing
-    skin_edge=_shade(skin,INK,.58)
-    cloth_edge=_shade(shirt,INK,.60)
-    hair_edge=_shade(hair,INK,.54)
+    skin_edge=_shade(skin,INK,.58*edge_weight)
+    cloth_edge=_shade(shirt,INK,.60*edge_weight)
+    hair_edge=_shade(hair,INK,.54*edge_weight)
     def side_segments(segments):
         return [tuple((x*shade_side,y) for x,y in seg) for seg in segments]
     hair_light = _shade(hair, "#a9bad0" if lighting=="night" else "#e2b58a", .23)
@@ -198,9 +202,9 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     skin_light = _shade(skin, highlight, .28)
     seam = _shade(shirt, INK, .17)
     outerwear=ident["outerwear"]
-    sw = max(1, round(1.95*s))
+    sw = max(1, round(1.95*s*edge_weight))
     top = floor - 390*s
-    profile=body_profile(name)
+    profile=styled_body(body_profile(name),style_profile)
     dims=torso_dimensions(profile,build)
     part="body"
     shift=balance_shift(gesture,phase)
@@ -211,9 +215,13 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
 
     def p(x,y):
         # Hair and facial coordinates shrink together, not independently.
-        from_x=body_x(x,y,part,profile)
+        if part=="hair":
+            x=x*(1+(style_profile.hair_volume-1)*.30)
+            if y<35:
+                y=max(-23,35+(y-35)*style_profile.hair_volume)
+        from_x=body_x(x,y,"head" if part=="hair" else part,profile)
         physical_y=y if part in ("rig","pelvis") else anatomical_y(y,profile["head_ratio"],profile["hip"])
-        if part in ("head","torso","pelvis") or (part=="body" and physical_y<profile["hip"]):
+        if part in ("head","hair","torso","pelvis") or (part=="body" and physical_y<profile["hip"]):
             from_x+=shift
         return (round(cx+facing*from_x*s),round(top+physical_y*s))
     def box(x0,y0,x1,y1):
@@ -238,7 +246,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         for seg in segments:
             curve=_bezier(*(p(*v) for v in seg))
             pts.extend(curve if not pts else curve[1:])
-        paint_polygon(surface_image,pts,color,material,key_light,lighting)
+        paint_polygon(surface_image,pts,color,material,key_light,lighting,softness)
         if outline:
             _line(draw,pts+[pts[0]],outline,width)
     def glaze_path(segments,color,opacity=.34,softness=3.):
@@ -255,10 +263,12 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
             ellipse(x0,y0,x1,y1,color,outline,width)
             return
         b=box(x0,y0,x1,y1)
-        paint_ellipse(surface_image,b,color,material,key_light,lighting)
+        paint_ellipse(surface_image,b,color,material,key_light,lighting,softness)
         if outline:
             draw.ellipse(b,outline=outline,width=width)
     def tube(points,radii,color,outline=INK,stroke=1.15):
+        radii=[r*style_profile.limb_roundness for r in radii]
+        stroke*=edge_weight
         # Draw the union of all outer pieces first, then all interior pieces.
         # Round shared joints avoid the self-intersecting elbow polygon and
         # interior seam that appeared when the old arm bent sharply.
@@ -273,7 +283,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
             material="skin" if color==skin else "cloth"
             polygons=[[p(*q) for q in corners] for corners in tapered_segments(points,radii)]
             circles=[(*p(x,y),r*s) for (x,y),r in zip(points,radii)]
-            paint_tube(surface_image,polygons,circles,color,material,key_light,lighting)
+            paint_tube(surface_image,polygons,circles,color,material,key_light,lighting,softness)
         else:
             layer(radii,color)
     def limb(points,color,width):
@@ -289,7 +299,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     def hand(elbow,wrist,sign,shape="relaxed"):
         # A single connected contour for each pose. Four fingers are suggested
         # with shallow knuckle valleys; no independently outlined sticks.
-        def q(x,y): return hand_point(elbow,wrist,sign,x,y)
+        def q(x,y): return hand_point(elbow,wrist,sign,x*style_profile.hand_scale,y*style_profile.hand_scale)
         def hp(segments,fill,outline=INK,width=sw):
             path([tuple(q(*v) for v in seg) for seg in segments],fill,outline,width)
         if shape=="wave":
@@ -320,10 +330,10 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
                               (1-t)**2*start[1]+2*(1-t)*t*b[1]+t*t*end[1]))
         screen=[p(*v) for v in curve]
         if surface_image is not None:
-            paint_polygon(surface_image,screen,skin,"skin",key_light,lighting)
+            paint_polygon(surface_image,screen,skin,"skin",key_light,lighting,softness)
         else:
             draw.polygon(screen,fill=skin)
-        _line(draw,screen+[screen[0]],skin_edge,max(1,round(1.25*s)))
+        _line(draw,screen+[screen[0]],skin_edge,max(1,round(1.25*s*edge_weight)))
         line([q(-4,10),q(0,13),q(4,11)],skin_shadow,.9)
         if shape=="wave":
             for x,y in ((-3.5,23),(1.5,24),(5.5,20)):
@@ -342,7 +352,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
             ellipse(-71,379,71,398,"#6e7466")
     # A back hair mass is placed behind the body so long hair has a true
     # silhouette rather than a decoration attached over the face.
-    part="head"
+    part="hair" if stylized else "head"
     if ident["hair_length"]==1:
         volume_path([((0,2+nod),(-55,-7+nod),(-66,35),(-62,84)),
               ((-62,84),(-64,125),(-72,143),(-64,169)),
@@ -387,11 +397,14 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         # Keep shoes slender relative to the shins, with a coherent sole.
         part="body"
         end*=profile["stance"]
-        volume_path([((end-8,366-lift),(end-11,370-lift),(end-16,375-lift),(end-16,381-lift)),
+        # The foot's width expands around its own anchor; the sole stays put.
+        shoe_segments=[((end-8,366-lift),(end-11,370-lift),(end-16,375-lift),(end-16,381-lift)),
               ((end-16,381-lift),(end-16,388-lift),(end-11,390-lift),(end-4,390-lift)),
               ((end-4,390-lift),(end+7,390-lift),(end+15,390-lift),(end+16,385-lift)),
               ((end+16,385-lift),(end+17,378-lift),(end+9,373-lift),(end+7,367-lift)),
-              ((end+7,367-lift),(end,365-lift),(end-5,365-lift),(end-8,366-lift))],"#303944","leather","#27333c")
+              ((end+7,367-lift),(end,365-lift),(end-5,365-lift),(end-8,366-lift))]
+        volume_path([tuple((end+(x-end)*style_profile.foot_scale,y) for x,y in seg)
+                     for seg in shoe_segments],"#303944","leather","#27333c")
         line([(end-13,385-lift),(end-5,387-lift),(end+13,385-lift)],"#919da0",1.3)
         for d in (-4,1,6):
             line([(end+d-3,373-lift),(end+d+1,375-lift)],"#85949b",1.1)
@@ -516,8 +529,8 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
 
     # Rounded face geometry with modest ears and curved jaw planes.
     part="head"
-    face_ink=facial_outline(skin)
-    face_sw=max(1,round(1.65*s))
+    face_ink=facial_outline(skin) if not stylized else _shade(skin,INK,.30)
+    face_sw=max(1,round(1.65*s*edge_weight))
     def hp(x,y): return (x,y+nod)
     def hpath(segments,color,outline=face_ink,width=face_sw):
         path([tuple(hp(*v) for v in seg) for seg in segments],color,outline,width)
@@ -529,7 +542,8 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         volume_ellipse(x-ear,53+nod,x+ear,76+nod,skin,"skin",face_ink,face_sw)
         ellipse(x-3,59+nod,x+3,70+nod,_shade(skin,skin_shadow,.65))
         line([(x-2,64+nod),(x+1,61+nod),(x+3,65+nod)],skin_light,1)
-    volume_path([tuple(hp(*v) for v in seg) for seg in projected_head(face,ident["jaw_shape"],view)],
+    volume_path([tuple(hp(*v) for v in seg) for seg in rounded_head(
+                    projected_head(face,ident["jaw_shape"],view),face,style_profile)],
                 skin,"skin",face_ink,face_sw)
     # Broad tonal gradients suggested by restrained translucent-colored
     # shapes; no hard triangular nose or unnatural cheek patches.
@@ -542,6 +556,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
            ((-face*.53,91),(-face*.60,77),(-face*.59,57),(-face*.79,45))])],
           _shade(skin,highlight,.17),.26,3.)
     style=ident["hair_style"]
+    part="hair" if stylized else "head"
     volume_path([tuple(hp(*v) for v in seg) for seg in hairline_segments(face,style)],
                 hair,"hair",hair_edge,max(1,round(1.35*s)))
     # Texture follows the scalp; curls are suggested with open arcs within
@@ -574,6 +589,7 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
                             p(side*min(58,face+2+off),137),p(side*min(58,face+off),155))
                 _line(draw,pts,_shade(hair,hair_light,.48),max(1,round(.9*s)))
 
+    part="head"
     features=feature_profile(name)
     eyes=features["eye_y"]+nod
     yaw=max(view,face_turn(look_to,held_phone,gesture))
@@ -582,8 +598,9 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     blink=2.82 < blink_phase < 2.98
     eye_data=(view_eyes(face,ident["eye_shape"],mood,view,features) if view else
               turned_eyes(face,ident["eye_shape"],mood,yaw,features))
+    eye_data=styled_eyes(eye_data,face,style_profile,yaw)
     for sign,(x,ew,eh) in zip((-1,1),eye_data):
-        by=eyes-features["brow_height"]-(4 if mood=="surprised" else 0)
+        by=eyes-features["brow_height"]-(4 if mood=="surprised" else 0)-(3 if stylized else 0)
         tilt=sign*(3.6 if mood in ("sad","worried") else -3 if mood=="angry" else 0)
         bw=ew*.90*ident["brow"]
         brow_path=_bezier(p(x-bw,by-tilt),p(x-bw*.36,by-3),
@@ -595,19 +612,22 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         else:
             top_eye=((x-ew,eyes),(x-ew*.38,eyes-eh*1.55),(x+ew*.40,eyes-eh*1.48),(x+ew,eyes))
             bottom_eye=((x+ew,eyes),(x+ew*.43,eyes+eh*.86),(x-ew*.44,eyes+eh*.84),(x-ew,eyes))
-            path([top_eye,bottom_eye],"#eeeae2" if lighting!="night" else "#d1dbe1",None)
+            if stylized:
+                volume_path([top_eye,bottom_eye],"#fff9ed" if lighting!="night" else "#d1dbe1","skin",None)
+            else:
+                path([top_eye,bottom_eye],"#eeeae2" if lighting!="night" else "#d1dbe1",None)
             gaze=1.7 if turn else 0
             gy=.8 if held_phone or mood=="sad" else -.4 if mood=="surprised" else 0
-            iris_r=min(4.5,eh*.75)
-            ey=eyes+gy
+            iris_r=min(ew*.64,eh*.76) if stylized else min(4.5,eh*.75)
+            ey=eyes+gy-(eh*.20 if stylized else 0)
             volume_ellipse(x-iris_r+gaze,ey-iris_r,x+iris_r+gaze,ey+iris_r,ident["iris"],"glass")
-            pupil=iris_r*.51
+            pupil=iris_r*(.59 if stylized else .51)
             ellipse(x-pupil+gaze,ey-pupil,x+pupil+gaze,ey+pupil,INK)
-            dot=iris_r*.24
+            dot=iris_r*(.27 if stylized else .24)
             ellipse(x-iris_r*.45+gaze-dot,ey-iris_r*.48-dot,
                     x-iris_r*.45+gaze+dot,ey-iris_r*.48+dot,"#f8f5ef")
-            _line(draw,_bezier(*(p(*v) for v in top_eye)),face_ink,max(1,round(1.6*s)))
-            _line(draw,_bezier(*(p(*v) for v in bottom_eye)),_shade(face_ink,skin,.46),max(1,round(.85*s)))
+            _line(draw,_bezier(*(p(*v) for v in top_eye)),face_ink,max(1,round(1.6*s*edge_weight)))
+            _line(draw,_bezier(*(p(*v) for v in bottom_eye)),_shade(face_ink,skin,.46),max(1,round(.85*s*edge_weight)))
         if ident["freckles"]:
             for j in range(3):
                 xx=x-5+j*4.5; yy=eyes+16+(j%2)*1.5
@@ -1082,6 +1102,8 @@ def _city_ground_mode(actors,width,setting=""):
 
 
 def _render_native(scene, output, width, height, time_seconds):
+    style_profile=resolve_style(scene)
+    studio=(style_profile.name!=LEGACY.name and scene.get("studio_backdrop") is True)
     image=Image.new("RGB",(width,height),"#fffaf0")
     setting=str(scene.get("setting",""))
     visual_type=str(scene.get("visual_type","illustration")).lower()
@@ -1122,11 +1144,15 @@ def _render_native(scene, output, width, height, time_seconds):
     street_mode=_city_ground_mode(actors,width,setting)
     if projection.get("metric"):
         projection["street_axis"]=street_axis(width,actors,projection,street_mode)
-    _background(image,setting,visual_type,projection["base"]/height,scene.get("visual_intent",""),
-                scene.get("suggested_assets") or (),street_mode,projection)
-    image=apply_background_focus(image,camera,actors,projection,composition)
+    if studio:
+        studio_backdrop(image)
+    else:
+        _background(image,setting,visual_type,projection["base"]/height,scene.get("visual_intent",""),
+                    scene.get("suggested_assets") or (),street_mode,projection)
+        image=apply_background_focus(image,camera,actors,projection,composition)
     lighting=sky_palette((setting+" "+str(scene.get("visual_intent",""))).lower())[2]
-    image=light_background(image,setting,lighting,projection,composition)
+    if not studio:
+        image=light_background(image,setting,lighting,projection,composition)
     draw=ImageDraw.Draw(image,"RGBA")
     # Paint all shadows under the cast before any actor can obscure another.
     for name,actor in zip(names,actors):
@@ -1145,10 +1171,12 @@ def _render_native(scene, output, width, height, time_seconds):
                         facing,actor["held_phone"],actor["point_down"],lighting,
                         look_to=(i!=active and len(actors)>1),
                         key_light=light_direction(setting,composition),surface_image=image,
-                        view=view_yaw(composition,i!=active and len(actors)>1,actor["held_phone"]))
+                        view=view_yaw(composition,i!=active and len(actors)>1,actor["held_phone"]),
+                        style_profile=style_profile)
     _scene_props(draw,props,prop_bounds,interactive=any(a["point_down"] for a in actors),lighting=lighting,projection=projection)
-    image=add_foreground_layer(image,setting,lighting,camera,actors,prop_bounds,composition)
-    image=cinematic_finish(image,lighting,actors,composition)
+    if not studio:
+        image=add_foreground_layer(image,setting,lighting,camera,actors,prop_bounds,composition)
+        image=cinematic_finish(image,lighting,actors,composition)
     if bubble:
         _draw_caption(ImageDraw.Draw(image,"RGBA"),width,height,bubble)
     path=Path(output)

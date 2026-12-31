@@ -1117,6 +1117,97 @@ class CartoonRendererTests(unittest.TestCase):
         self.assertEqual(a.tobytes(),b.tobytes())
         self.assertEqual(cinematic_finish(im,"day",[],"flat lighting").tobytes(),im.tobytes())
 
+    def test_reference_style_contract_is_bounded_and_immutable(self):
+        from engine.production.cartoon_style import LEGACY,STYLIZED,resolve_style
+        self.assertIs(resolve_style({}),LEGACY)
+        self.assertEqual(resolve_style({"style_mode":"stylized_3d_cartoon"}),STYLIZED)
+        config={"style_mode":"stylized_3d_cartoon","style_controls":{"eye_scale":1.4}}
+        self.assertEqual(resolve_style(config).eye_scale,1.4)
+        self.assertEqual(STYLIZED.eye_scale,1.30)
+        for c in ({"head_scale":99},{"eye_scale":float("nan")},{"hair_volume":True},{"unknown":1}):
+            with self.assertRaises(ValueError):
+                resolve_style({"style_mode":"stylized_3d_cartoon","style_controls":c})
+        with self.assertRaises(ValueError):
+            resolve_style({"style_mode":"unrecognized"})
+        with self.assertRaises(ValueError):
+            resolve_style({"style_controls":{"head_scale":1.2}})
+
+    def test_reference_style_body_geometry_preserves_scale_and_joint_continuity(self):
+        import math
+        from engine.production.cartoon_style import STYLIZED,styled_body
+        from engine.production.cartoon_anatomy import body_profile,rig_y,arm_pose,leg_pose
+        for name in ("Ava","Mira","Alex","Jordan","Noah","Sam"):
+            old=body_profile(name)
+            p=styled_body(old,STYLIZED)
+            self.assertGreater(p["head_width"],old["head_width"])
+            self.assertGreater(rig_y(124,p),rig_y(124,old))
+            self.assertGreater(rig_y(150,p)-rig_y(124,p),14)
+            self.assertEqual(rig_y(390,p),390)
+            self.assertEqual(p["height"],old["height"])
+            self.assertTrue(all(rig_y(y,p)<rig_y(y+1,p) for y in range(-20,410)))
+            for gesture in ("rest","wave","talk","point","walk","think"):
+                for a,e,w in arm_pose(p,1,gesture,.3):
+                    self.assertAlmostEqual(math.dist(a,e),62)
+                    self.assertAlmostEqual(math.dist(e,w),56)
+            for sign in (-1,1):
+                a,k,w=leg_pose(p,1,sign,sign*32,0)
+                self.assertGreater(k[1],a[1])
+
+    def test_reference_style_eyes_and_material_controls_are_effective(self):
+        from engine.production.cartoon_style import STYLIZED,styled_eyes
+        from engine.production.cartoon_face import eye_layout
+        from engine.production.cartoon_volume import material_tile
+        old=eye_layout(50,1,"neutral")
+        new=styled_eyes(old,50,STYLIZED)
+        self.assertGreater(new[0][1],old[0][1])
+        self.assertGreater(new[0][2],old[0][2])
+        self.assertLess(new[0][1]+new[1][1],new[1][0]-new[0][0])
+        self.assertNotEqual(material_tile("#bd8061","skin",-1).tobytes(),
+                            material_tile("#bd8061","skin",-1,"day",STYLIZED.material_softness).tobytes())
+
+    def test_reference_style_explicit_legacy_is_pixel_identical_and_new_is_deterministic(self):
+        scene={"characters":["Mira"],"setting":"A warm studio room.","camera":"medium",
+               "action":"Mira waves hello."}
+        with tempfile.TemporaryDirectory() as temp:
+            frames=[]
+            for i,opts in enumerate(({},{"style_mode":"legacy_2_5d"},
+                                      {"style_mode":"stylized_3d_cartoon"},
+                                      {"style_mode":"stylized_3d_cartoon"})):
+                path=render_scene_png({**scene,**opts},Path(temp)/f"{i}.png",
+                                      width=360,height=640,time_seconds=.2)
+                with Image.open(path) as im:
+                    frames.append(im.copy())
+            self.assertIsNone(ImageChops.difference(frames[0],frames[1]).getbbox())
+            self.assertIsNotNone(ImageChops.difference(frames[0],frames[2]).getbbox())
+            self.assertIsNone(ImageChops.difference(frames[2],frames[3]).getbbox())
+
+    def test_reference_style_actual_silhouettes_fit_all_pose_envelopes(self):
+        from PIL import ImageDraw
+        from engine.production.cartoon_style import STYLIZED
+        from engine.production.cartoon_renderer import _draw_character,_scene_layout
+        bg=Image.new("RGB",(360,640),"#ffffff")
+        for name in ("Ava","Mira","Jordan","Noah"):
+            for pose in ("rest","wave","point","talk","walk","think"):
+                a=_scene_layout(360,640,[name],"medium","center",pose,[])[0][0]
+                for phase in (0,.4):
+                    im=bg.copy()
+                    _draw_character(ImageDraw.Draw(im,"RGBA"),a["cx"],a["floor"],a["scale"],
+                                    name,"happy",pose,phase,"nod and breathe",0,
+                                    surface_image=im,style_profile=STYLIZED)
+                    b=ImageChops.difference(bg,im).getbbox()
+                    self.assertGreaterEqual(b[0],a["bounds"][0]-2,(name,pose,b,a["bounds"]))
+                    self.assertGreaterEqual(b[1],a["bounds"][1]-2)
+                    self.assertLessEqual(b[2],a["bounds"][2]+2,(name,pose,b,a["bounds"]))
+                    self.assertLessEqual(b[3],a["bounds"][3]+2)
+
+    def test_reference_style_studio_backdrop_preserves_dimensions(self):
+        from engine.production.cartoon_style import studio_backdrop
+        im=Image.new("RGB",(120,180))
+        studio_backdrop(im)
+        self.assertEqual(im.size,(120,180))
+        self.assertGreater(im.getpixel((60,72))[0],im.getpixel((0,179))[0])
+        self.assertGreater(len(set(im.getdata())),15)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 from typing import Any, Callable
+from .cartoon_style import resolve_style
 
 VISUAL_TYPES = {"stickman", "illustration", "map", "diagram", "environment"}
 CAMERAS = {"wide", "medium", "close_up", "overhead", "tracking", "low_angle", "high_angle"}
@@ -117,8 +118,15 @@ def validate_scene_plan(
         if duration <= 0:
             raise ValueError(f"Scene {index} duration must be positive.")
         total += duration
+        # Style is an explicit production setting, never chosen arbitrarily
+        # by the scene-planning model. Scene settings override blueprint settings.
+        style_options={key:source.get(key,blueprint.get(key)) for key in
+                       ("style_mode","style_controls","studio_backdrop")
+                       if key in source or key in blueprint}
+        resolve_style(style_options)
         output.append({
             **source,
+            **style_options,
             "visual_intent": intent[:500],
             "visual_type": visual_type,
             "action": action[:300],
