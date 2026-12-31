@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .cartoon_sets import draw_background, sky_palette
 from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments, hand_point, leg_pose, balance_shift
-from .cartoon_face import head_contour, facial_outline, eye_layout, nose_curve, mouth_expression
+from .cartoon_face import head_contour, facial_outline, eye_layout, nose_curve, mouth_expression, hairline_segments
 from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
                               light_background, draw_cast_shadow, add_foreground_layer)
 
@@ -477,41 +477,36 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
            ((-face*.53,91),(-face*.60,77),(-face*.59,57),(-face*.79,45))],
           _shade(skin,highlight,.08),None)
     style=ident["hair_style"]
-    hpath([((-face,54),(-face-10,27),(-face-4,-3),(0,0)),
-           ((0,0),(face+10,-6),(face+9,27),(face,54)),
-           ((face,54),(face-7,33),(face-13,23),(face-20,25)),
-           ((face-20,25),(8,38),(-8,9),(-face+10,39)),
-           ((-face+10,39),(-face+5,43),(-face,55),(-face,54))],hair)
+    hpath(hairline_segments(face,style),hair,_shade(hair,INK,.45),max(1,round(1.55*s)))
+    # Texture follows the scalp; curls are suggested with open arcs within
+    # one silhouette, rather than a row of individually outlined balls.
     if style==1:
-        for x,y,r in ((-36,10,14),(-19,3,17),(2,6,16),(23,3,17),(39,12,12)):
-            ellipse(x-r,y-r+nod,x+r,y+r+nod,hair,INK,max(1,sw//3))
-            draw.arc(box(x-r*.65,y-r*.60+nod,x+r*.60,y+r*.50+nod),
-                     194,320,fill=hair_light,width=max(1,round(1.3*s)))
-    elif style==2:
-        hpath([((-face,34),(-face,9),(-42,-3),(-31,5)),
-               ((-31,5),(-15,17),(-18,-5),(-8,-8)),
-               ((-8,-8),(3,7),(9,9),(16,2)),
-               ((16,2),(31,-9),(44,9),(face,28)),
-               ((face,28),(15,20),(-15,15),(-face,34))],hair)
-    elif style==3:
-        ellipse(-face-5,20+nod,-face+12,65+nod,hair)
-        ellipse(face-12,20+nod,face+5,65+nod,hair)
-    # Flowing strands use broad highlights and restrained fine lines.
-    if style!=1:
-        hpath([((-face*.77,19),(-face*.35,3),(face*.25,1),(face*.70,13)),
-               ((face*.70,13),(face*.32,10),(-face*.30,13),(-face*.77,22)),
-               ((-face*.77,22),(-face*.81,21),(-face*.81,20),(-face*.77,19))],
-              _shade(hair,highlight,.12),None)
-        for j in range(4):
-            x=-30+j*17
-            pts=_bezier(p(x-5,19+nod),p(x+1,10+nod),p(x+10,6+nod),p(x+17,13+nod))
-            _line(draw,pts,hair_light,max(1,round(1.2*s)))
+        for row in range(2):
+            for j in range(5-row):
+                x=face*(-.66+j*.32+row*.16); y=5+row*10
+                z=face*.17
+                pts=_bezier(p(x-z,y+6+nod),p(x-z,y-5+nod),
+                            p(x+z,y-5+nod),p(x+z,y+6+nod))
+                _line(draw,pts,_shade(hair,hair_light,.48),max(1,round(1.05*s)))
+    else:
+        for j in range(5):
+            x=face*(-.64+j*.29)
+            if style==2:
+                pts=_bezier(p(x-5,18+nod),p(x+face*.12,4+nod),
+                            p(x+face*.20,6+nod),p(x+face*.35,10+nod))
+            elif style==3:
+                pts=_bezier(p(x*.30,7+nod),p(x*.50,7+nod),
+                            p(x*.85,13+nod),p(x,22+nod))
+            else:
+                pts=_bezier(p(x-5,17+nod),p(x+2,8+nod),
+                            p(x+face*.15,6+nod),p(x+face*.22,13+nod))
+            _line(draw,pts,_shade(hair,hair_light,.52),max(1,round(1.15*s)))
     if ident["hair_length"]==1:
         for side in (-1,1):
             for off in (0,5):
-                pts=_bezier(p(side*min(60,face+2+off),72+nod),p(side*min(60,face+4+off),104),
-                            p(side*min(60,face+4+off),137),p(side*min(60,face+2+off),155))
-                _line(draw,pts,hair_light,max(1,round(1.0*s)))
+                pts=_bezier(p(side*min(58,face+off),73+nod),p(side*min(58,face+2+off),104),
+                            p(side*min(58,face+2+off),137),p(side*min(58,face+off),155))
+                _line(draw,pts,_shade(hair,hair_light,.48),max(1,round(.9*s)))
 
     eyes=60+nod
     turn=2.3 if look_to or held_phone or gesture in ("point","talk") else 0

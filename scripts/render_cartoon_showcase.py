@@ -371,6 +371,10 @@ SCENES = {
         "setting":"A bright studio room.","characters":["Mira"],"camera":"close_up",
         "action":"Mira talks about the discovery.","sample_time":.11,
     },
+    "75_B4_hair_texture": {
+        "setting":"A bright studio room.","characters":["Jordan"],"camera":"extreme_close_up",
+        "action":"Jordan smiles.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

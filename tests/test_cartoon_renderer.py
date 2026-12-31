@@ -898,6 +898,15 @@ class CartoonRendererTests(unittest.TestCase):
         self.assertLess(mouth_expression("happy","rest",0,15)[1],0)
         self.assertGreater(mouth_expression("sad","rest",0,15)[1],0)
 
+    def test_b4_hairlines_are_closed_and_distinct(self):
+        from engine.production.cartoon_face import hairline_segments
+        styles=[hairline_segments(50,i) for i in range(4)]
+        self.assertEqual(len({tuple(x) for x in styles}),4)
+        for c in styles:
+            for a,b in zip(c,c[1:]+c[:1]):
+                self.assertEqual(a[-1],b[0])
+            self.assertLessEqual(max(abs(x) for seg in c for x,y in seg),57)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
