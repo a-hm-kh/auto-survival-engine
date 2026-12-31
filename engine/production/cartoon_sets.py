@@ -8,6 +8,7 @@ from .cartoon_architecture import facade, architecture_style, historical_trim, p
 from .cartoon_nature import landscape
 from .cartoon_landmarks import seaside, draw_landmark
 from .cartoon_cinema import ground_x, ground_rows
+from .cartoon_metric import draw_metric_city
 
 
 def mix(a,b,t):
@@ -246,6 +247,9 @@ def room(image,floor,words,mode,projection=None):
 def city(draw,w,h,horizon,mode,street_mode="road",words="",projection=None):
     u=min(w,h)
     district=architecture_style(words)
+    if projection and projection.get("metric"):
+        draw_metric_city(draw,w,h,mode,street_mode,district,projection)
+        return
     distant="#a5bec7" if mode=="day" else "#737e91"
     if district in ("historic","residential"):
         for x,bw,bh in ((-.03,.19,.23),(.18,.17,.30),(.38,.19,.25),(.59,.20,.28),(.82,.19,.25)):

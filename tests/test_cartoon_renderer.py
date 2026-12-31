@@ -921,6 +921,19 @@ class CartoonRendererTests(unittest.TestCase):
             self.assertLess(turned[0][1],turned[1][1])
             self.assertTrue(all(abs(x)+w<46 for x,w,h in turned))
 
+    def test_c1_building_and_people_share_metric_reference(self):
+        from engine.production.cartoon_renderer import _scene_layout
+        from engine.production.cartoon_metric import metric_stage,rear_facades,pixels_per_metre,HUMAN,RIG
+        for w,h in ((540,960),(960,540)):
+            a,_=_scene_layout(w,h,["Ava"],"wide","left","rest",[])
+            actors,p=metric_stage(w,h,a,"wide","left")
+            a=actors[0]
+            self.assertAlmostEqual(a["scale"]*RIG/a["stature"],pixels_per_metre(a["floor"],p)*HUMAN)
+            self.assertLessEqual(a["scale"]*RIG,h*.31+.01)
+            for l,t,r,b,k,height in rear_facades(w,h,p,"residential"):
+                self.assertAlmostEqual((b-t)/k,height)
+                self.assertGreater(b-t,a["scale"]*RIG)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

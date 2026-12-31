@@ -387,6 +387,14 @@ SCENES = {
         "setting":"A quiet studio room.","characters":["Noah"],"camera":"extreme_close_up",
         "action":"Noah thinks about the plan.",
     },
+    "79_C1_city_human_scale": {
+        "setting":"A modern city street with tall buildings.","characters":["Ava"],
+        "camera":"wide","composition":"character on the left","action":"Ava walks along the pavement.",
+    },
+    "80_C1_residential_human_scale": {
+        "setting":"A residential neighborhood street.","characters":["Alex"],
+        "camera":"medium","composition":"character on the right","action":"Alex stands beside the houses.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

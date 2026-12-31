@@ -15,7 +15,8 @@ import tempfile
 
 from PIL import Image, ImageDraw, ImageFont
 
-from .cartoon_sets import draw_background, sky_palette
+from .cartoon_sets import draw_background, sky_palette, setting_kind
+from .cartoon_metric import metric_stage, metric_projection, pixels_per_metre
 from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments, hand_point, leg_pose, balance_shift
 from .cartoon_face import head_contour, facial_outline, eye_layout, nose_curve, mouth_expression, hairline_segments, feature_profile, face_turn, turned_eyes
 from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
@@ -1026,6 +1027,12 @@ def _render_native(scene, output, width, height, time_seconds):
     elif camera=="low_angle":
         ground_ratio=.81
     projection=camera_geometry(width,height,actors,camera,composition,ground_ratio)
+    if actors and setting_kind(setting)=="city":
+        if prop_bounds is None and camera not in ("close_up","medium_close_up","extreme_close_up"):
+            actors,projection=metric_stage(width,height,actors,camera,composition,bool(bubble))
+        else:
+            projection=metric_projection(width,height,actors,camera,composition,
+                                         horizon=projection["horizon"])
     _background(image,setting,visual_type,projection["base"]/height,scene.get("visual_intent",""),
                 scene.get("suggested_assets") or (),_city_ground_mode(actors,width,setting),projection)
     image=apply_background_focus(image,camera,actors,projection,composition)
