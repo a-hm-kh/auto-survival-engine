@@ -8,6 +8,7 @@ from PIL import Image,ImageDraw,ImageFilter
 from .brick_geometry import transform,rx,ry,box,brick
 from .brick_character import model,HEIGHT
 from .character_mesh import rasterize
+from .brick_lighting import shade_pixels,ambient_occlusion,ground_shadows,studio_background
 
 def view(scene):
     c=str(scene.get("composition","")).lower()
@@ -67,8 +68,8 @@ def render_brick_scene(scene,output,*,width,height,time_seconds=0.):
     factor=min(2.,math.sqrt(3_000_000/(width*height)))
     w,h=max(width,round(width*factor)),max(height,round(height*factor))
     words=(str(scene.get("setting",""))+" "+str(scene.get("composition",""))).lower()
-    mode="night" if "night" in words else "dusk" if "sunset" in words else "day"
-    im=backdrop(w,h,mode=="night")
+    mode="night" if "night" in words else "dusk" if "sunset" in words else "overcast" if "overcast" in words else "day"
+    im=studio_background(w,h,mode)
     names=scene.get("characters") or ([] if scene.get("visual_type")=="environment" else ["Main character"])
     if isinstance(names,str):names=[names]
     names=[str(n) for n in names[:8]]
@@ -88,6 +89,7 @@ def render_brick_scene(scene,output,*,width,height,time_seconds=0.):
     floor=h*.5+top*s*.5 if not close else h*.53+165*s*math.cos(pitch)
     meshes=[]
     rot=rx(pitch)@ry(yaw)
+    normal=rot@np.array((0.,1.,0.))
     for i,name in enumerate(names):
         x,y,z,k=slots[i]
         g=gesture if i==0 else "rest"
@@ -96,19 +98,19 @@ def render_brick_scene(scene,output,*,width,height,time_seconds=0.):
             q=transform(m,rotation=rot)
             q.vertices=q.vertices*k
             actor.append(transform(q,(x,y,z)))
-        # Place a separate contact shadow at the actual projected foot level.
+        # Project the actual solid geometry and sole contacts onto the
+        # actor's local ground plane, using the same camera and key light.
         if not close:
-            low=min(float(m.vertices[:,1].min()) for m in actor)
-            _shadow(im,w*.5+x*s,floor-low*s,s*k)
+            ground_shadows(im,actor,normal,key,s,w*.5,floor,(x,y,z),mode)
         meshes.extend(actor)
     if not names:
         s=min(w/69.,h/74.);floor=h*.68
         for m in sample_blocks():
             meshes.append(transform(m,rotation=rot))
-        low=min(float(m.vertices[:,1].min()) for m in meshes)
-        _shadow(im,w*.5,floor-low*s,s*.53)
+        ground_shadows(im,meshes,normal,key,s,w*.5,floor,(0,0,0),mode)
     if meshes:
-        layer,_=rasterize(meshes,w,h,s,w*.5,floor,0,key,mode)
+        layer,depth=rasterize(meshes,w,h,s,w*.5,floor,0,key,mode,pixel_shader=shade_pixels)
+        layer=ambient_occlusion(layer,depth,s)
         im.paste(layer,(0,0),layer)
     if (w,h)!=(width,height):
         im=im.resize((width,height),Image.Resampling.LANCZOS)

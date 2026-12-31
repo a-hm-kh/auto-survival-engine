@@ -151,7 +151,7 @@ def vertex_colors(normals,base,material,key,mode):
         illumination*=np.array((1.,.83,.72))
     return np.clip(illumination,0,1)**(1/2.2)*255.
 
-def rasterize(meshes,width,height,scale,cx,floor,yaw=0.,key=-1,mode="day"):
+def rasterize(meshes,width,height,scale,cx,floor,yaw=0.,key=-1,mode="day",*,pixel_shader=None):
     """Returns RGBA image and a depth buffer. Positive z wins at each pixel."""
     zbuf=np.full((height,width),-np.inf,dtype=np.float32)
     rgb=np.zeros((height,width,4),dtype=np.uint8)
@@ -159,7 +159,7 @@ def rasterize(meshes,width,height,scale,cx,floor,yaw=0.,key=-1,mode="day"):
     for mesh in meshes:
         p=mesh.vertices@rot.T
         norms=mesh.normals@rot.T
-        colors=vertex_colors(norms,mesh.color,mesh.material,key,mode)
+        colors=vertex_colors(norms,mesh.color,mesh.material,key,mode) if pixel_shader is None else None
         p[:,0]=p[:,0]*scale+cx
         p[:,1]=floor-p[:,1]*scale
         for ids in mesh.triangles:
@@ -184,8 +184,14 @@ def rasterize(meshes,width,height,scale,cx,floor,yaw=0.,key=-1,mode="day"):
             if not m.any():
                 continue
             view[m]=z[m]
-            col=colors[ids]
             patch_rgb=rgb[t:d,l:r]
-            patch_rgb[m,:3]=np.clip(w0[m,None]*col[0]+w1[m,None]*col[1]+w2[m,None]*col[2],0,255).astype(np.uint8)
+            if pixel_shader is None:
+                col=colors[ids]
+                values=w0[m,None]*col[0]+w1[m,None]*col[1]+w2[m,None]*col[2]
+            else:
+                n=norms[ids]
+                interpolated=w0[m,None]*n[0]+w1[m,None]*n[1]+w2[m,None]*n[2]
+                values=pixel_shader(interpolated,mesh.color,mesh.material,key,mode)
+            patch_rgb[m,:3]=np.clip(values,0,255).astype(np.uint8)
             patch_rgb[m,3]=255
     return Image.fromarray(rgb,"RGBA"),zbuf

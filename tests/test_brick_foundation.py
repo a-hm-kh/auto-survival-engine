@@ -128,3 +128,57 @@ class BrickFoundationTests(unittest.TestCase):
             self.assertTrue(all(m.material=="print" for m in parts))
             palettes.append({m.color for m in parts})
         self.assertEqual(len({frozenset(p) for p in palettes}),3)
+
+    def test_stage2_plastic_and_print_lighting_preserve_distinction(self):
+        from engine.production.brick_lighting import shade_pixels
+        n=np.asarray([[-.6,.5,.624],[.6,.5,.624],[0.,0.,1.]])
+        a=shade_pixels(n,"#477eaa","plastic",-1,"day")
+        b=shade_pixels(n,"#477eaa","plastic",1,"day")
+        p=shade_pixels(n,"#477eaa","print",-1,"day")
+        self.assertGreater(a[0].mean(),a[1].mean())
+        self.assertGreater(b[1].mean(),b[0].mean())
+        self.assertGreater(a[0].mean(),p[0].mean())
+        night=shade_pixels(n,"#477eaa","plastic",-1,"night")
+        self.assertLess(night.mean(),a.mean())
+        self.assertTrue(np.isfinite(a).all())
+        self.assertTrue(((a>=0)&(a<=255)).all())
+
+    def test_stage2_pixel_shader_does_not_change_geometry(self):
+        from engine.production.character_mesh import rasterize
+        from engine.production.brick_lighting import shade_pixels,ambient_occlusion
+        m=box((32,48,28),"#b95e47",3.,(0,24,0))
+        a,z=rasterize([m],100,100,1,50,75)
+        b,q=rasterize([m],100,100,1,50,75,pixel_shader=shade_pixels)
+        np.testing.assert_array_equal(z,q)
+        np.testing.assert_array_equal(np.asarray(a)[:,:,3],np.asarray(b)[:,:,3])
+        self.assertNotEqual(a.tobytes(),b.tobytes())
+        c=ambient_occlusion(b,q,1.)
+        np.testing.assert_array_equal(np.asarray(c)[:,:,3],np.asarray(b)[:,:,3])
+
+    def test_stage2_shadow_projection_ground_and_direction(self):
+        from engine.production.brick_lighting import project_shadow
+        from engine.production.brick_geometry import rx
+        rot=rx(math.radians(13))
+        n=rot@np.array([0.,1.,0.])
+        v=np.array([[0.,0.,0.],[10.,100.,5.],[-10.,200.,10.]])@rot.T
+        a=project_shadow(v,n,-1);b=project_shadow(v,n,1)
+        np.testing.assert_allclose(a@n,0.,atol=1e-9)
+        np.testing.assert_allclose(b@n,0.,atol=1e-9)
+        self.assertGreater(a[2,0],v[2,0])
+        self.assertLess(b[2,0],v[2,0])
+        np.testing.assert_allclose(a[0],v[0])
+
+    def test_stage2_shadow_pixels_and_occlusion_are_bounded(self):
+        from engine.production.brick_lighting import ground_shadows,ambient_occlusion
+        im=Image.new("RGB",(180,160),"#eeeeee")
+        m=box((20,36,20),"#b95e47",2.,(0,18,0))
+        ground_shadows(im,[m],np.array([0.,1.,0.]),-1,1.5,90,110,(0,0,0),"day")
+        self.assertNotEqual(im.getpixel((90,110)),(238,238,238))
+        self.assertEqual(im.getpixel((0,0)),(238,238,238))
+        arr=np.full((30,30,4),200,dtype=np.uint8);arr[:,:,3]=255
+        depth=np.zeros((30,30),dtype=np.float32);depth[:,15:]=10
+        before=Image.fromarray(arr,"RGBA")
+        after=np.asarray(ambient_occlusion(before,depth,2.))
+        self.assertLess(after[15,13,0],200)
+        self.assertEqual(after[15,2,0],200)
+        np.testing.assert_array_equal(after[:,:,3],arr[:,:,3])
