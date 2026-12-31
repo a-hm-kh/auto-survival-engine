@@ -878,6 +878,17 @@ class CartoonRendererTests(unittest.TestCase):
             self.assertEqual(max(y for segment in c for x,y in segment),122)
         self.assertNotEqual(facial_outline("#f1c5a2"),facial_outline("#9b654d"))
 
+    def test_b2_eye_spacing_and_nose_proportions_follow_face_width(self):
+        from engine.production.cartoon_face import eye_layout,nose_curve
+        for face in (45,50,54):
+            for shape in range(3):
+                left,right=eye_layout(face,shape,"neutral")
+                self.assertGreater(right[0]-left[0],2*left[1])
+                self.assertLess(right[0]+right[1],face*.75)
+                self.assertGreater(eye_layout(face,shape,"surprised")[0][2],left[2])
+                self.assertLess(eye_layout(face,shape,"angry")[0][2],left[2])
+                self.assertGreater(nose_curve(shape,60,0)[-1][1],60)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

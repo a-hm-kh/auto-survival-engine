@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .cartoon_sets import draw_background, sky_palette
 from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments, hand_point, leg_pose, balance_shift
-from .cartoon_face import head_contour, facial_outline
+from .cartoon_face import head_contour, facial_outline, eye_layout, nose_curve
 from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
                               light_background, draw_cast_shadow, add_foreground_layer)
 
@@ -513,63 +513,55 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
                             p(side*min(60,face+4+off),137),p(side*min(60,face+2+off),155))
                 _line(draw,pts,hair_light,max(1,round(1.0*s)))
 
-    eyes=63+nod
-    turn=3 if look_to or held_phone or gesture in ("point","talk") else 0
-    # Desynchronise blinks by character while retaining the lead's existing
-    # animation interval. The phase drives a soft partial eyelid closure.
+    eyes=60+nod
+    turn=2.3 if look_to or held_phone or gesture in ("point","talk") else 0
     blink_phase=(phase+(index%5)*.41)%3.7
     blink=2.82 < blink_phase < 2.98
-    for sign in (-1,1):
-        x=sign*21+turn
-        by=eyes-16
-        if mood=="surprised":
-            by-=7
-        tilt=sign*5 if mood in ("sad","angry","worried") else 0
-        if mood=="angry":
-            tilt=-tilt
-        bw=11*ident["brow"]
-        pts=_bezier(p(x-bw,by-tilt),p(x-4,by-4),p(x+4,by-4),p(x+bw,by+tilt))
-        _line(draw,pts,hair,max(1,round(3.2*s)))
+    eye_data=eye_layout(face,ident["eye_shape"],mood,turn)
+    for sign,(x,ew,eh) in zip((-1,1),eye_data):
+        by=eyes-12.5-(4 if mood=="surprised" else 0)
+        tilt=sign*(3.6 if mood in ("sad","worried") else -3 if mood=="angry" else 0)
+        bw=ew*.90*ident["brow"]
+        brow_path=_bezier(p(x-bw,by-tilt),p(x-bw*.36,by-3),
+                          p(x+bw*.44,by-3),p(x+bw,by+tilt))
+        _line(draw,brow_path,_shade(hair,skin,.10),max(1,round(2.15*s)))
         if blink or (mood=="happy" and "laugh" in motion):
-            pts=_bezier(p(x-10,eyes),p(x-4,eyes-4),p(x+4,eyes-4),p(x+10,eyes))
-            _line(draw,pts,INK,max(1,round(2.5*s)))
+            pts=_bezier(p(x-ew,eyes),p(x-ew*.3,eyes-3),p(x+ew*.3,eyes-3),p(x+ew,eyes))
+            _line(draw,pts,face_ink,max(1,round(1.75*s)))
         else:
-            eh=11 if mood=="surprised" else 5.5 if mood=="angry" else (7,8,9)[ident["eye_shape"]]
-            ew=(11,12,12.5)[ident["eye_shape"]]
-            # Slightly asymmetric eyelids add character without changing the pose envelope.
-            path([((x-ew,eyes),(x-ew*.48,eyes-eh-3),(x+ew*.56,eyes-eh-2),(x+ew,eyes)),
-                  ((x+ew,eyes),(x+ew*.50,eyes+eh),(x-ew*.55,eyes+eh),(x-ew,eyes))],
-                 "#f5f2eb" if lighting!="night" else "#d2dbe4",INK,max(1,sw//2))
-            gaze=2.5 if turn else 0
-            gy=1.7 if held_phone or mood=="sad" else -1 if mood=="surprised" else 0
-            iris_r=min(5.0,eh*.55)
+            top_eye=((x-ew,eyes),(x-ew*.38,eyes-eh*1.55),(x+ew*.40,eyes-eh*1.48),(x+ew,eyes))
+            bottom_eye=((x+ew,eyes),(x+ew*.43,eyes+eh*.86),(x-ew*.44,eyes+eh*.84),(x-ew,eyes))
+            path([top_eye,bottom_eye],"#eeeae2" if lighting!="night" else "#d1dbe1",None)
+            gaze=1.7 if turn else 0
+            gy=.8 if held_phone or mood=="sad" else -.4 if mood=="surprised" else 0
+            iris_r=min(4.5,eh*.75)
             ey=eyes+gy
-            ellipse(x-iris_r+gaze,ey-iris_r,x+iris_r+gaze,ey+iris_r,ident["iris"],INK,max(1,sw//3))
-            ellipse(x-2.3+gaze,ey-2.3,x+2.3+gaze,ey+2.6,INK)
-            ellipse(x-2.8+gaze,ey-3.2,x-.3+gaze,ey-.7,"#ffffff")
-            ellipse(x+1+gaze,ey+1,x+2.2+gaze,ey+2.2,_shade(ident["iris"],highlight,.54))
-            pts=_bezier(p(x-ew,eyes),p(x-ew*.48,eyes-eh-3),p(x+ew*.56,eyes-eh-2),p(x+ew,eyes))
-            _line(draw,pts,hair,max(1,round(1.9*s)))
-            line([(x-ew*.64,eyes-eh-5),(x,eyes-eh-7),(x+ew*.50,eyes-eh-5)],
-                 _shade(skin,skin_shadow,.47),1.1)
-        ellipse(x-8,eyes+15,x+8,eyes+20,_shade(skin,"#b65350",.16))
+            ellipse(x-iris_r+gaze,ey-iris_r,x+iris_r+gaze,ey+iris_r,ident["iris"])
+            pupil=iris_r*.51
+            ellipse(x-pupil+gaze,ey-pupil,x+pupil+gaze,ey+pupil,INK)
+            dot=iris_r*.24
+            ellipse(x-iris_r*.45+gaze-dot,ey-iris_r*.48-dot,
+                    x-iris_r*.45+gaze+dot,ey-iris_r*.48+dot,"#f8f5ef")
+            _line(draw,_bezier(*(p(*v) for v in top_eye)),face_ink,max(1,round(1.6*s)))
+            _line(draw,_bezier(*(p(*v) for v in bottom_eye)),_shade(face_ink,skin,.46),max(1,round(.85*s)))
         if ident["freckles"]:
             for j in range(3):
-                xx=x-5+j*5; yy=eyes+15+(j%2)*2
-                ellipse(xx-1,yy-1,xx+1,yy+1,skin_shadow)
+                xx=x-5+j*4.5; yy=eyes+16+(j%2)*1.5
+                ellipse(xx-.7,yy-.7,xx+.7,yy+.7,_shade(skin,skin_shadow,.72))
     n=ident["nose"]
-    line([(1+turn,eyes+4),(-3-n+turn,eyes+15),(3+n+turn,eyes+19)],skin_shadow,1.8)
-    ellipse(1+turn,eyes+16,4+n+turn,eyes+19,skin_shadow)
-    line([(3+turn,eyes+7),(4+turn,eyes+12)],skin_light,1.5)
+    nc=nose_curve(n,eyes,turn)
+    _line(draw,_bezier(*(p(*v) for v in nc)),_shade(skin,skin_shadow,.80),max(1,round(1.2*s)))
+    line([(turn+1,eyes+15),(turn+3.5,eyes+16.5)],_shade(skin,skin_shadow,.72),.9)
+
     if ident["glasses"]:
-        frame=_shade(hair,INK,.55)
-        for sign in (-1,1):
-            x=sign*21+turn
-            draw.rounded_rectangle(box(x-15,eyes-13,x+15,eyes+13),
-                                   radius=max(1,round(7*s)),outline=frame,width=max(1,round(2.4*s)))
-        line([(-6+turn,eyes-1),(6+turn,eyes-1)],frame,2.3)
-        line([(-36+turn,eyes-3),(-face,eyes-7)],frame,2)
-        line([(36+turn,eyes-3),(face,eyes-7)],frame,2)
+        frame=_shade(hair,INK,.45)
+        for x,ew,eh in eye_data:
+            draw.rounded_rectangle(box(x-ew-3,eyes-10,x+ew+3,eyes+10),
+                                   radius=max(1,round(6*s)),outline=frame,width=max(1,round(1.75*s)))
+        left_x,right_x=eye_data[0][0],eye_data[1][0]
+        line([(left_x+eye_data[0][1]+3,eyes-1),(right_x-eye_data[1][1]-3,eyes-1)],frame,1.6)
+        line([(left_x-eye_data[0][1]-3,eyes-2),(-face,eyes-6)],frame,1.5)
+        line([(right_x+eye_data[1][1]+3,eyes-2),(face,eyes-6)],frame,1.5)
     my=99+nod
     mouth=ident["mouth_width"]
     if mood=="happy":

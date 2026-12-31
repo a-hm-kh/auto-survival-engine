@@ -359,6 +359,10 @@ SCENES = {
         "setting":"A bright studio room.","characters":["Ava"],"camera":"extreme_close_up",
         "action":"Ava waits calmly.",
     },
+    "72_B2_eyes_and_nose": {
+        "setting":"A bright studio room.","characters":["Jordan"],"camera":"extreme_close_up",
+        "action":"Jordan looks surprised.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

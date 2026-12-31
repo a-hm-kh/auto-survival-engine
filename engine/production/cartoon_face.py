@@ -23,3 +23,24 @@ def facial_outline(skin):
     rgb=[int(skin[i:i+2],16) for i in (1,3,5)]
     target=(50,43,46)
     return "#"+"".join(f"{round(v*.48+t*.52):02x}" for v,t in zip(rgb,target))
+
+
+def eye_layout(face,shape,mood,turn=0):
+    """Paired feature proportions, relative to face width rather than fixed pixels."""
+    spacing=face*(.405,.43,.415)[shape]
+    width=face*(.215,.225,.235)[shape]
+    opening=face*(.092,.105,.115)[shape]
+    if mood=="surprised":
+        opening*=1.34
+    elif mood=="angry":
+        opening*=.74
+    elif mood=="happy":
+        opening*=.88
+    return [(sign*spacing+turn,width,opening) for sign in (-1,1)]
+
+
+def nose_curve(shape,eyes,turn):
+    length=(14,17,19)[shape]
+    width=(3.1,4.0,4.8)[shape]
+    return ((turn+1,eyes+4),(turn-1,eyes+length*.55),
+            (turn-width,eyes+length),(turn+width*.72,eyes+length+1))
