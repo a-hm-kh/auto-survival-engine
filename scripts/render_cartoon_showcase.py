@@ -419,6 +419,18 @@ SCENES = {
         "setting":"A bright living room.","characters":["Mira"],
         "camera":"medium","composition":"character on the left","action":"Mira stands near the doorway.",
     },
+    "87_C_open_street_corrected": {
+        "setting":"A modern city street with tall buildings.","characters":["Ava"],
+        "camera":"wide","composition":"character on the left, deep focus","action":"Ava walks along the pavement.",
+    },
+    "88_C_open_plaza_corrected": {
+        "setting":"A historic old town city plaza.","characters":["Alex","Mira"],
+        "camera":"wide","composition":"group centered, deep focus","action":"Mira talks with Alex.",
+    },
+    "89_C_table_scale_corrected": {
+        "setting":"A quiet office.","characters":["Noah","Sam"],
+        "camera":"medium","action":"Noah points at the book.","props":["table","book"],
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

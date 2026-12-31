@@ -93,27 +93,61 @@ def rear_facades(w,h,projection,district):
     return result
 
 
+def city_depth_planes(projection,district):
+    # Keep the near calibrated row for side walls and lamps. The distant
+    # skyline sits much farther back and does not block the street axis.
+    horizon=projection["horizon"]
+    near=projection["base"]
+    ratio=.23 if district=="modern" else .34
+    far=horizon+(near-horizon)*ratio
+    return near,far
+
+
 def draw_metric_city(draw,w,h,mode,street_mode,district,projection):
     from .cartoon_architecture import facade, traditional_house, tint
     colors=("#b9b8ab","#a8b9bc","#c7b69c","#a3aeb6","#c1ac9d")
-    # Far continuous block at a real depth. This replaces percentage-based
-    # miniature buildings with a real storey height relative to the people.
-    for i,(l,t,r,b,k,height) in enumerate(rear_facades(w,h,projection,district)):
+    near,far=city_depth_planes(projection,district)
+    far_projection={**projection,"base":far}
+    axis=projection.get("street_axis")
+    # Atmospheric perspective: distant buildings are smaller because they
+    # stand on a more distant ground row, not because their metres shrink.
+    # Do not place an impassable front wall across the street corridor.
+    k=max(1.,pixels_per_metre(far,projection))
+    palette=("#a4b6be","#b6bab4","#acb8bd","#c0b8a9")
+    for i,(l,t,r,b,k,height) in enumerate(rear_facades(w,h,far_projection,district)):
         if r<0 or l>w:
             continue
-        color=colors[i%len(colors)]
+        if axis is not None:
+            a,z=road_edges(far,axis,projection)
+            if l<z and r>a:
+                continue
+        color=palette[i%len(palette)]
         if mode!="day":
-            color=tint(color,"#33455d",.48 if mode=="night" else .21)
+            color=tint(color,"#34465c",.52 if mode=="night" else .23)
         if district in ("historic","residential"):
-            traditional_house(draw,l,t,r,b,k*.52,color,mode,district=="historic")
+            traditional_house(draw,l,t,r,b,k*.46,color,mode,district=="historic")
         else:
-            facade(draw,l,t,r,b,k*.65,color,mode,"glass" if i%2 else "stone")
+            facade(draw,l,t,r,b,k*.50,color,mode,"glass" if i%2 else "stone")
         draw_metric_openings(draw,l,t,r,b,k,height,mode,color)
-    base=projection["base"]
     paving="#b9b4a7" if mode=="day" else "#777c86"
-    draw.rectangle((0,base,w,h),fill=paving)
-    draw_metric_ground(draw,w,h,base,mode,street_mode,projection)
+    draw.rectangle((0,far,w,h),fill=paving)
+    draw_metric_ground(draw,w,h,far,mode,street_mode,far_projection)
     draw_metric_side_walls(draw,w,h,mode,district,projection)
+    if axis is None:
+        # Near flanking buildings at the edge of the plaza, with visible
+        # sky between them. The central actor still has the same metres.
+        k=pixels_per_metre(near,projection)
+        height=6.3 if district in ("historic","residential","industrial") else 9.45
+        bw=k*3.8
+        for i,(l,r) in enumerate(((-bw+w*.12,w*.12),(w*.88,w*.88+bw))):
+            color=colors[i]
+            if mode!="day":
+                color=tint(color,"#34465c",.48 if mode=="night" else .22)
+            if district in ("historic","residential"):
+                traditional_house(draw,l,near-height*k,r,near,k*.44,color,mode,district=="historic")
+            else:
+                facade(draw,l,near-height*k,r,near,k*.50,color,mode,"stone")
+            draw_metric_openings(draw,l,near-height*k,r,near,k,height,mode,color)
     draw_metric_lamps(draw,w,h,mode,projection)
 
 
@@ -215,13 +249,15 @@ def draw_metric_side_walls(draw,w,h,mode,district,projection):
     axis=projection.get("street_axis")
     if axis is None or projection.get("close"):
         return
-    far_depth=projection["focal"]/max(1,pixels_per_metre(projection["base"],projection))
-    height=6.3 if district in ("historic","residential","industrial") else 12.6
-    # Draw the two walls along the actual roadway. Keep the buildings behind
-    # cast depth; the rear edge starts at the far block.
+    near,far=city_depth_planes(projection,district)
+    far_depth=projection["focal"]/max(1,pixels_per_metre(far,projection))
+    near_depth=projection["focal"]/max(1,pixels_per_metre(near,projection))
+    height=6.3 if district in ("historic","residential","industrial") else 9.45
+    # Actual longitudinal blocks frame the street, with a far opening.
+    # The near wall remains behind the foreground actor.
     for side in (-1,1):
         x=axis+side*(LANE+SIDEWALK)
-        z_near=far_depth*.71
+        z_near=near_depth*.78
         color=("#c1ae98" if side==-1 else "#a6b7ba")
         if mode!="day":
             color=tint(color,"#34465b",.40 if mode=="night" else .18)
@@ -232,6 +268,14 @@ def draw_metric_side_walls(draw,w,h,mode,district,projection):
         def wall(za,zb,ya,yb,fill):
             draw.polygon([project(x,ya,za,projection),project(x,ya,zb,projection),
                           project(x,yb,zb,projection),project(x,yb,za,projection)],fill=fill)
+        # Vertical structural breaks indicate independent buildings.
+        z=z_near
+        i=0
+        while z<far_depth:
+            end=min(far_depth,z+4.8)
+            wall(z,end,0,height,tint(color,"#ded6c5" if i%2 else "#7d8d97",.14))
+            wall(z,min(end,z+.13),0,height,tint(color,"#5d6970",.33))
+            z=end;i+=1
         for floor in range(round(height/STOREY)):
             y=floor*STOREY
             wall(z_near,far_depth,y,y+.10,tint(color,"#636b6f",.36))
@@ -306,10 +350,10 @@ def draw_room_scale_cues(image,projection,words,mode):
     # Clear a bounded wall patch before painting a door. On narrow views
     # retain the window on the left and place the doorway on the right.
     dw=dim["door_w"]; dh=dim["door_h"]
-    cx=w*.81
+    cx=w*.94
     if dw>w*.28:
         # The camera crop may show only part of a physically wide doorway.
-        cx=w*.96
+        cx=w+dw*.12
     l=cx-dw/2;r=cx+dw/2;t=base-dh
     d.rectangle((l-k*.10,t-k*.10,r+k*.10,base),fill=wall)
     frame=tint(wall,"#665d51",.48); leaf=tint(wall,"#9a8163",.45)

@@ -16,7 +16,7 @@ import tempfile
 from PIL import Image, ImageDraw, ImageFont
 
 from .cartoon_sets import draw_background, sky_palette, setting_kind
-from .cartoon_metric import metric_stage, metric_projection, pixels_per_metre, street_axis, metric_room_projection
+from .cartoon_metric import metric_stage, metric_projection, pixels_per_metre, street_axis, metric_room_projection, TABLE
 from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments, hand_point, leg_pose, balance_shift
 from .cartoon_face import head_contour, facial_outline, eye_layout, nose_curve, mouth_expression, hairline_segments, feature_profile, face_turn, turned_eyes
 from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
@@ -769,7 +769,7 @@ def _scene_layout(width,height,names,camera,composition,gesture,props,bubble=Fal
     return result,prop_bounds
 
 
-def _scene_props(draw,kinds,bounds,interactive=False,lighting="day"):
+def _scene_props(draw,kinds,bounds,interactive=False,lighting="day",projection=None):
     """Paint grounded furniture and objects in the protected foreground region."""
     if not bounds:
         return
@@ -823,6 +823,15 @@ def _scene_props(draw,kinds,bounds,interactive=False,lighting="day"):
     surface=t+h*(.50 if interactive else .61)
     detail_h=h*(.72 if interactive else .94)
     depth=h*.12
+    if projection and projection.get("eye_m"):
+        # Use a 0.76 m tabletop, capped only by the protected prop region.
+        # Reserve clearance for the objects and their perspective depth.
+        k=pixels_per_metre(b-h*.04,projection)
+        measured=b-h*.04-TABLE*k
+        reserve=h*(.36 if items else .15)
+        surface=max(t+reserve,min(b-h*.20,measured))
+        detail_h=min(detail_h,max(h*.20,(surface-t)*1.55))
+        depth=min(depth,max(h*.045,(surface-t)*.30))
     wood=tone("#c9a274"); edge=tone("#936b4f"); dark=tone("#72523f")
     shadow((l,b-h*.12,r,b))
     # Back and front legs use the same perspective corners as the tabletop.
@@ -1061,7 +1070,7 @@ def _render_native(scene, output, width, height, time_seconds):
                         (str(scene.get("action",""))+" "+str(scene.get("motion",""))) if i==active else "breathe",i,
                         facing,actor["held_phone"],actor["point_down"],lighting,
                         look_to=(i!=active and len(actors)>1))
-    _scene_props(draw,props,prop_bounds,interactive=any(a["point_down"] for a in actors),lighting=lighting)
+    _scene_props(draw,props,prop_bounds,interactive=any(a["point_down"] for a in actors),lighting=lighting,projection=projection)
     image=add_foreground_layer(image,setting,lighting,camera,actors,prop_bounds,composition)
     if bubble:
         _draw_caption(ImageDraw.Draw(image,"RGBA"),width,height,bubble)

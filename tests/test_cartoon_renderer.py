@@ -974,6 +974,15 @@ class CartoonRendererTests(unittest.TestCase):
             self.assertAlmostEqual(d["table_h"],k*.76)
             self.assertGreater(d["door_h"],d["window_h"])
 
+    def test_c_open_city_keeps_far_skyline_at_distinct_depth(self):
+        from engine.production.cartoon_metric import city_depth_planes,pixels_per_metre
+        p={"base":670,"horizon":400,"eye_m":1.55,"vx":270,"focal":850}
+        for district in ("modern","historic","residential","industrial"):
+            near,far=city_depth_planes(p,district)
+            self.assertGreater(far,p["horizon"])
+            self.assertLess(far,near)
+            self.assertLess(pixels_per_metre(far,p),pixels_per_metre(near,p)*.35)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
