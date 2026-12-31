@@ -504,6 +504,15 @@ SCENES = {
         "setting":"A sunny residential city street at sunset.","characters":["Alex"],
         "camera":"wide","composition":"character on the left, light from the right","action":"Alex walks along the pavement.","sample_time":.4,
     },
+    "108_V10_final_portrait": {
+        "setting":"A warm studio room at sunset.","characters":["Mira"],"camera":"extreme_close_up",
+        "composition":"three-quarter view, light from the left","action":"Mira smiles happily.",
+    },
+    "109_V10_final_cinematic": {
+        "setting":"A historic old town city plaza at sunset.","characters":["Ava","Alex"],
+        "camera":"medium","composition":"foreground and background, deep focus, light from the left",
+        "action":"Ava talks to Alex.","sample_time":.2,
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

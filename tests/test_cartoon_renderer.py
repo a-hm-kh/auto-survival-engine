@@ -1103,6 +1103,20 @@ class CartoonRendererTests(unittest.TestCase):
         self.assertEqual(a.getpixel((180,200)),base.getpixel((180,200)))
         self.assertGreater(len(set(a.getdata())),20)
 
+    def test_volume_10_glaze_preserves_underlying_gradient_and_finish_is_deterministic(self):
+        from engine.production.cartoon_volume import paint_polygon,glaze_polygon,cinematic_finish
+        im=Image.new("RGB",(120,160),"#ffffff")
+        paint_polygon(im,[(15,15),(105,15),(105,130),(15,130)],"#bd8061","skin")
+        before=im.copy()
+        glaze_polygon(im,[(25,25),(90,25),(90,110),(25,110)],"#815f52",.30,3)
+        self.assertEqual(im.getpixel((5,5)),before.getpixel((5,5)))
+        self.assertNotEqual(im.getpixel((60,60)),before.getpixel((60,60)))
+        self.assertGreater(len(set(im.crop((30,30,85,100)).getdata())),30)
+        a=cinematic_finish(im,"day",[])
+        b=cinematic_finish(im,"day",[])
+        self.assertEqual(a.tobytes(),b.tobytes())
+        self.assertEqual(cinematic_finish(im,"day",[],"flat lighting").tobytes(),im.tobytes())
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

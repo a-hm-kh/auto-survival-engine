@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 from .cartoon_sets import draw_background, sky_palette, setting_kind
 from .cartoon_metric import metric_stage, metric_projection, pixels_per_metre, street_axis, metric_room_projection, TABLE
 from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments, hand_point, leg_pose, balance_shift
-from .cartoon_volume import paint_polygon, paint_ellipse, paint_tube, soft_cast_shadow
+from .cartoon_volume import paint_polygon, paint_ellipse, paint_tube, soft_cast_shadow, glaze_polygon, cinematic_finish
 from .cartoon_face import head_contour, facial_outline, eye_layout, nose_curve, mouth_expression, hairline_segments, feature_profile, face_turn, turned_eyes, view_yaw, projected_head, view_eyes
 from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
                               light_background, draw_cast_shadow, add_foreground_layer, light_direction)
@@ -241,6 +241,15 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         paint_polygon(surface_image,pts,color,material,key_light,lighting)
         if outline:
             _line(draw,pts+[pts[0]],outline,width)
+    def glaze_path(segments,color,opacity=.34,softness=3.):
+        if surface_image is None:
+            path(segments,color,None)
+            return
+        pts=[]
+        for seg in segments:
+            curve=_bezier(*(p(*v) for v in seg))
+            pts.extend(curve if not pts else curve[1:])
+        glaze_polygon(surface_image,pts,color,opacity,max(.6,softness*s))
     def volume_ellipse(x0,y0,x1,y1,color,material,outline=None,width=sw):
         if surface_image is None:
             ellipse(x0,y0,x1,y1,color,outline,width)
@@ -443,10 +452,10 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
           ((ch,190),(ch,173),(sh+3,160),(sh,151)),
           ((sh,151),(35*b,141),(25*b,139),(neck,137)),
           ((neck,137),(8,151),(-8,151),(-neck,137))],shirt,"cloth",cloth_edge)
-    path(side_segments([((25*b,154),(34*b,156),(38*b,171),(34*b,190)),
+    glaze_path(side_segments([((25*b,154),(34*b,156),(38*b,171),(34*b,190)),
           ((34*b,190),(32*b,217),(29*b,244),(27*b,260)),
           ((27*b,260),(21*b,261),(15*b,262),(12*b,262)),
-          ((12*b,262),(22*b,230),(23*b,185),(25*b,154))]),_shade(shirt,INK,.10) if surface_image is not None else shirt_shadow,None)
+          ((12*b,262),(22*b,230),(23*b,185),(25*b,154))]),shirt_shadow,.30,3.)
     # A tapered curved highlight follows the chest plane.
     pts=_bezier(p(-shade_side*26*b,176),p(-shade_side*28*b,185),
                 p(-shade_side*25*b,201),p(-shade_side*24*b,213))
@@ -524,14 +533,14 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
                 skin,"skin",face_ink,face_sw)
     # Broad tonal gradients suggested by restrained translucent-colored
     # shapes; no hard triangular nose or unnatural cheek patches.
-    hpath(side_segments([((face*.90,44),(face*.98,67),(face*.84,93),(face*.54,109)),
+    glaze_path([tuple(hp(*v) for v in seg) for seg in side_segments([((face*.90,44),(face*.98,67),(face*.84,93),(face*.54,109)),
            ((face*.54,109),(face*.26,119),(face*.13,120),(0,121)),
            ((0,121),(face*.46,109),(face*.64,94),(face*.72,74)),
-           ((face*.72,74),(face*.83,64),(face*.85,51),(face*.90,44))]),
-          _shade(skin,skin_shadow,.23 if surface_image is not None else .52),None)
-    hpath(side_segments([((-face*.79,45),(-face*.89,62),(-face*.70,87),(-face*.53,91)),
-           ((-face*.53,91),(-face*.60,77),(-face*.59,57),(-face*.79,45))]),
-          _shade(skin,highlight,.08),None)
+           ((face*.72,74),(face*.83,64),(face*.85,51),(face*.90,44))])],
+          skin_shadow,.28,3.2)
+    glaze_path([tuple(hp(*v) for v in seg) for seg in side_segments([((-face*.79,45),(-face*.89,62),(-face*.70,87),(-face*.53,91)),
+           ((-face*.53,91),(-face*.60,77),(-face*.59,57),(-face*.79,45))])],
+          _shade(skin,highlight,.17),.26,3.)
     style=ident["hair_style"]
     volume_path([tuple(hp(*v) for v in seg) for seg in hairline_segments(face,style)],
                 hair,"hair",hair_edge,max(1,round(1.35*s)))
@@ -607,10 +616,10 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     nc=tuple((turn+(x-turn)*features["nose_width"],y) for x,y in nose_curve(n,eyes,turn))
     # A subtle lit nose bridge and compact base create a third plane.
     if surface_image is not None:
-        volume_path([((turn-2,eyes+4),(turn-3,eyes+8),(turn-5,eyes+14),(turn-4,eyes+16)),
+        glaze_path([((turn-2,eyes+4),(turn-3,eyes+8),(turn-5,eyes+14),(turn-4,eyes+16)),
                      ((turn-4,eyes+16),(turn-1,eyes+18),(turn+3,eyes+18),(turn+4,eyes+15)),
                      ((turn+4,eyes+15),(turn+3,eyes+11),(turn+2,eyes+7),(turn-2,eyes+4))],
-                    _shade(skin,"#a66b5b",.08),"skin",None)
+                    _shade(skin,skin_shadow,.45),.24,1.7)
     _line(draw,_bezier(*(p(*v) for v in nc)),_shade(skin,skin_shadow,.55),max(1,round(.9*s)))
     line([(turn+1,eyes+15),(turn+3.5,eyes+16.5)],_shade(skin,skin_shadow,.62),.8)
 
@@ -1139,6 +1148,7 @@ def _render_native(scene, output, width, height, time_seconds):
                         view=view_yaw(composition,i!=active and len(actors)>1,actor["held_phone"]))
     _scene_props(draw,props,prop_bounds,interactive=any(a["point_down"] for a in actors),lighting=lighting,projection=projection)
     image=add_foreground_layer(image,setting,lighting,camera,actors,prop_bounds,composition)
+    image=cinematic_finish(image,lighting,actors,composition)
     if bubble:
         _draw_caption(ImageDraw.Draw(image,"RGBA"),width,height,bubble)
     path=Path(output)

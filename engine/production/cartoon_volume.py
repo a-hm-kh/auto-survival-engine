@@ -128,7 +128,7 @@ def paint_tube(image,polygons,circles,color,material,key=-1,mode="day"):
     dx=ImageChops.offset(blur,step,0)
     other=ImageChops.offset(blur,-step,0)
     grad=ImageChops.subtract(dx,other,scale=1.,offset=128)
-    if key>0:
+    if key<0:
         grad=ImageChops.invert(grad)
     shadow,light,spec,power=MATERIALS[material]
     shade=ImageChops.add(blur.point(lambda v:round(v*.52)),
@@ -208,3 +208,47 @@ def soft_cast_shadow(image,actor,key,mode,name="",phase=0.):
         opacity=round(83*(1-clamp(lift/18)))
         _shadow_shape(image,_oval(foot,floor+s*1.5,s*18,s*3.4),ink,opacity,
                       max(.65,s*(1.5+lift*.17)))
+
+
+def glaze_polygon(image,points,color,opacity=.32,softness=2.):
+    """Blend an edge-feathered local color over existing rounded material."""
+    full,box=_extent(image,points,max(2,round(softness*2)))
+    if box is None:
+        return
+    l,t,r,b=box
+    mask=Image.new("L",(r-l,b-t))
+    ImageDraw.Draw(mask).polygon([(x-l,y-t) for x,y in points],fill=255)
+    blurred=mask.filter(ImageFilter.GaussianBlur(max(.6,softness)))
+    mask=ImageChops.multiply(mask,blurred).point(lambda v:round(v*opacity))
+    image.paste(rgb(color),(l,t,r,b),mask)
+
+
+@lru_cache(maxsize=16)
+def finish_mask(aspect,focus_x,focus_y):
+    n,m=64,96
+    out=Image.new("L",(n,m))
+    values=[]
+    for y in range(m):
+        for x in range(n):
+            dx=(x/(n-1)-focus_x)/.75
+            dy=(y/(m-1)-focus_y)/.83
+            d=dx*dx+dy*dy
+            values.append(round(20*clamp((d-.25)/1.35)))
+    out.putdata(values)
+    return out
+
+
+def cinematic_finish(image,mode,actors,composition=""):
+    """Subtle optical falloff; neutral center, no heavy film effect."""
+    if "flat lighting" in composition:
+        return image
+    w,h=image.size
+    if actors:
+        lead=max(actors,key=lambda a:a["scale"])
+        fx=round(clamp(lead["cx"]/w,.23,.77),2)
+        fy=round(clamp((lead["floor"]-220*lead["scale"])/h,.30,.65),2)
+    else:
+        fx,fy=.5,.46
+    mask=finish_mask(round(w/h,2),fx,fy).resize((w,h),Image.Resampling.BILINEAR)
+    color=(47,53,72) if mode=="night" else (71,65,81) if mode=="dusk" else (79,83,87)
+    return Image.composite(Image.new("RGB",(w,h),color),image,mask)
