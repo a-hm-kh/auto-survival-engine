@@ -8,6 +8,7 @@ import hashlib
 import math
 import numpy as np
 from .brick_geometry import box,cylinder,print_disk,print_line,print_polygon,transform,rx,ry,rz
+from .character_mesh import ellipsoid,loft,mix
 
 HEIGHT=200.
 PALETTES=("#377c9e","#c56a42","#487c68","#7d6ea4","#d6a83e","#b94f57")
@@ -47,6 +48,8 @@ def _arm(sign,gesture,phase,p):
     out=[
        # Axle occupies the shoulder socket and extends inside the torso.
        cylinder(10.,15.,body,a,rotation=rx(math.pi/2),bevel=1.7),
+       # Molded shoulder cap overlaps the fixed socket and rigid upper arm.
+       box((21.,21.,23.),body,6.,a+upper@np.array((0,-2,0)),upper),
        box((20.,30.,22.),body,4.,a+upper@np.array((0,-12,0)),upper),
        cylinder(9.,23.,body,e,rotation=upper@rx(math.pi/2),bevel=1.4),
        box((19.,26.,20.),body,3.8,e+lower@np.array((0,-11,0)),lower),
@@ -100,7 +103,7 @@ def _face(mood,phase,gesture,glasses):
     if glasses:
         for x in (-12.,12.):
             pts=[(x-8,158),(x+8,158),(x+8,174),(x-8,174),(x-8,158)]
-            out.extend(print_line(pts,2.,INK,z+.15))
+            out.extend(print_line(pts,2.4,INK,z+.15))
         out.extend(print_line([(-4,166),(4,166)],2.,INK,z+.15))
     return out
 
@@ -122,8 +125,13 @@ def _garment(p):
         for s in (-1,1):
             x=s*17
             out.extend(print_line([(x-6,105),(x+6,105),(x+6,96),(x-6,96),(x-6,105)],1.4,"#d4e2df",z))
+        # Printed shirt neckline, pocket flaps and zipper trim.
+        out.append(print_polygon([(-10,128),(10,128),(5,119),(-5,119)],"#e4d5be",z+.08))
+        for s in (-1,1):
+            out.extend(print_line([(s*11,128),(s*6,120),(s*18,122)],1.7,"#e4d5be",z+.12))
+            out.extend(print_line([(s*17-6,102),(s*17+6,102)],1.1,"#e4d5be",z+.12))
         for y in (88,101,114):
-            out.append(print_disk(0,y,1.4,1.4,"#f3e1bd",z+.1,12))
+            out.append(print_disk(0,y,1.4,1.4,"#f3e1bd",z+.14,12))
     return out
 
 def model(name,mood="happy",gesture="rest",phase=0.):
@@ -133,19 +141,28 @@ def model(name,mood="happy",gesture="rest",phase=0.):
         box((59.,16.,36.),p["pants"],3.,(0,68.,0)),
         box((66.,58.,38.),p["body"],5.,(0,104.,0)),
         cylinder(11.,11.,p["head"],(0,136.5,0),bevel=1.8),
-        box((56.,50.,52.),p["head"],10.,(0,163.,0)),
+        box((56.,50.,52.),p["head"],11.8,(0,163.,0)),
     ]
-    # Original removable helmet/hair component, not a branded minifigure shape.
+    # Rounded molded toy headwear, distinct from the rectangular head.
     if p["hat"]=="cap":
-        core.extend([box((62.,13.,58.),"#d6a83e",5.,(0,187.,0)),
-                     box((53.,5.,20.),"#b98934",2.,(0,184.,31.)),
-                     cylinder(6.,4.,"#d6a83e",(0,195.,0),bevel=.8)])
+        cap="#d6a83e"
+        core.extend([loft([(181,0,-1,28,25),(184,0,-1,30,27),
+                           (190,0,-1,28,25),(196,0,-1,19,18),
+                           (199,0,-1,.2,.2)],cap,"plastic",32,3),
+                     box((50.,5.,23.),mix(cap,"#55442b",.14),2.,(0,183.,29.)),
+                     box((57.,5.,53.),cap,2.,(0,182.,-1.))])
     else:
-        core.extend([box((59.,15.,55.),p["hair"],6.,(0,185.,-2.)),
-                     box((59.,23.,13.),p["hair"],4.5,(0,173.,-21.)),
-                     box((13.,18.,49.),p["hair"],4.5,(-24.,177.,-2.)),
-                     box((13.,12.,49.),p["hair"],4.,(24.,180.,-2.)),
-                     box((36.,8.,13.),p["hair"],3.,(-8.,181.,22.),rz(-.12))])
+        hair=p["hair"]
+        core.extend([box((59.,22.,55.),hair,10.,(0,185.,-4.)),
+                     box((57.,25.,14.),hair,6.,(0,173.,-21.)),
+                     box((15.,20.,47.),hair,6.5,(-23.,176.,-4.)),
+                     box((15.,14.,47.),hair,5.5,(23.,179.,-4.))])
+        # Broad, continuous molded front sweep. The three lobes are sunk
+        # into the cap, so the hair reads as one removable plastic piece.
+        for j in range(3):
+            core.append(ellipsoid((-10.+j*6.,183.+j*2.,20.-j*2.),
+                        (20.,5.2,9.2),mix(hair,"#a17c59",.045*j),
+                        "plastic",basis=rz(-.13),rings=12,segments=24))
     core+=_face(mood,phase,gesture,p["glasses"])+_garment(p)
     for sign in (-1,1):
         core+=_arm(sign,gesture,phase,p)

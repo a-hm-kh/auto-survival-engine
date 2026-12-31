@@ -20,6 +20,8 @@ SCENES={
 "10_walk":{"characters":["Alex"],"action":"Alex walks"},
 "11_brick_parts":{"visual_type":"environment","characters":[]},
 "12_night":{"characters":["Worker Noah"],"setting":"night studio","composition":"light from the right"},
+"13_group_wide":{"characters":["Mira","Alex","Worker Noah","Business Jordan glasses"],"camera":"wide"},
+"14_worker_portrait":{"characters":["Worker Noah"],"camera":"close_up","composition":"three-quarter view"},
 }
 def main():
     ap=argparse.ArgumentParser()

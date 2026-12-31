@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 from engine.production.brick_geometry import box,brick,GRID
 from engine.production.brick_character import identity,arm_pose,model
-from engine.production.brick_renderer import render_brick_scene
+from engine.production.brick_renderer import render_brick_scene,studio_slots,sample_blocks
 from engine.production.cartoon_style import resolve_style,LEGACY,BRICK
 from engine.production.raster_renderer import render_scene_png
 
@@ -76,3 +76,20 @@ class BrickFoundationTests(unittest.TestCase):
                 p=render_brick_scene({"characters":["Mira"],"composition":v},Path(tmp)/f"{i}.png",width=320,height=480)
                 frames.append(p.read_bytes())
             self.assertEqual(len(set(frames)),4)
+
+    def test_stack_is_supported_and_aligned_on_grid(self):
+        m=sample_blocks()
+        # 1 base + 24 studs, 1 second + 6 studs, 1 upper + 4 studs.
+        base,mid,top=m[0],m[25],m[32]
+        self.assertAlmostEqual(base.vertices[:,1].min(),0)
+        self.assertAlmostEqual(mid.vertices[:,1].min(),base.vertices[:,1].max())
+        self.assertAlmostEqual(top.vertices[:,1].min(),mid.vertices[:,1].max())
+        for part in (mid,top):
+            self.assertLessEqual(part.vertices[:,0].max(),base.vertices[:,0].max())
+            self.assertGreaterEqual(part.vertices[:,0].min(),base.vertices[:,0].min())
+
+    def test_staggered_portrait_group_uses_depth(self):
+        slots=studio_slots(3)
+        self.assertEqual(len(slots),3)
+        self.assertEqual(sum(y==0 for _,y,_,_ in slots),2)
+        self.assertTrue(any(y>0 and z<0 and k<1 for _,y,z,k in slots))

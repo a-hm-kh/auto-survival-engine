@@ -13,3 +13,6 @@ variants, closeup, group, gait, modular blocks and night preview. Timings are
 measured in the CI environment, not the owner's laptop. Stage 2 requires
 visual inspection of actual output. Existing tests are retained; no merge
 or deletion of legacy code until replacement acceptance.
+
+## First visual review revision
+Rounded molded headwear and shoulder caps, additional printed garment details, supported grid-aligned blocks, per-figure contact shadows, and a staggered portrait cast composition. 14 review scenes; stage 2 remains a separate material and lighting pass.

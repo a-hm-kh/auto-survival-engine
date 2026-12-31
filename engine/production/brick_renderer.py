@@ -40,6 +40,26 @@ def _shadow(im,cx,floor,s):
     mask=mask.filter(ImageFilter.GaussianBlur(max(1,4.4*s)))
     im.paste((60,66,74),(l,t,r,b),mask)
 
+def studio_slots(count):
+    """Two-row portrait composition for three or more toy figures."""
+    if count<=2:
+        return [((i-(count-1)/2)*110.,0.,0.,1.) for i in range(count)]
+    # Stagger rear cast between foreground silhouettes; rear row is
+    # slightly smaller and raised through actual projected depth.
+    front=(count+1)//2; rear=count-front
+    slots=[]
+    for i in range(front):
+        slots.append(((i-(front-1)/2)*116.,0.,0.,1.))
+    for i in range(rear):
+        slots.append(((i-(rear-1)/2)*116.,72.,-160.,.82))
+    return slots
+
+def sample_blocks():
+    # All stud centers on the same modular grid; connected supported stack.
+    return (brick(6,4,10,"#387e9b",(0,5,0))+
+            brick(3,2,10,"#d2a343",(-4,15,0))+
+            brick(2,2,10,"#b95e47",(0,25,0)))
+
 def render_brick_scene(scene,output,*,width,height,time_seconds=0.):
     if width<320 or height<240 or not math.isfinite(float(time_seconds)):
         raise ValueError("invalid Brick World canvas/time")
@@ -58,29 +78,36 @@ def render_brick_scene(scene,output,*,width,height,time_seconds=0.):
     camera=str(scene.get("camera","medium")).lower().replace(" ","_")
     close=camera in ("close_up","extreme_close_up","medium_close_up")
     group=max(1,len(names))
-    s=min(h*.70/HEIGHT,w*.82/(group*122.))
+    slots=studio_slots(group)
+    # Use a compact staggered layout for portraits, not a tiny row at the bottom.
+    extent=max(abs(q[0])+60*q[3] for q in slots)
+    top=max(q[1]+HEIGHT*q[3] for q in slots)
+    s=min(h*.73/top,w*.90/(2*extent))
     if close and group==1:
         s=min(h/95.,w/83.)
-    floor=h*.85 if not close else h*.53+165*s
-    if not close:
-        _shadow(im,w*.5,floor,s*min(group,2.4))
+    floor=h*.5+top*s*.5 if not close else h*.53+165*s*math.cos(pitch)
     meshes=[]
     rot=rx(pitch)@ry(yaw)
     for i,name in enumerate(names):
-        # World offset is applied after yaw, so the cast remains in frame.
-        x=(i-(group-1)/2)*122.
+        x,y,z,k=slots[i]
         g=gesture if i==0 else "rest"
+        actor=[]
         for m in model(name,mood if i==0 else "happy",g,float(time_seconds)):
-            meshes.append(transform(m,(x,0,0),rot))
+            q=transform(m,rotation=rot)
+            q.vertices=q.vertices*k
+            actor.append(transform(q,(x,y,z)))
+        # Place a separate contact shadow at the actual projected foot level.
+        if not close:
+            low=min(float(m.vertices[:,1].min()) for m in actor)
+            _shadow(im,w*.5+x*s,floor-low*s,s*k)
+        meshes.extend(actor)
     if not names:
-        # First reusable geometry acceptance set, not a complete environment.
-        s=min(w/95.,h/90.);floor=h*.78
-        for m in brick(6,4,10,"#387e9b",(0,5,0))+brick(3,2,10,"#d2a343",(-8,15,0))+brick(2,2,10,"#b95e47",(8,25,0)):
+        s=min(w/69.,h/74.);floor=h*.68
+        for m in sample_blocks():
             meshes.append(transform(m,rotation=rot))
+        low=min(float(m.vertices[:,1].min()) for m in meshes)
+        _shadow(im,w*.5,floor-low*s,s*.53)
     if meshes:
-        # Compensate camera pitch for closeup target, and place projected feet
-        # on the studio ground with a common depth buffer for every solid.
-        if close: floor=h*.53+165*s*math.cos(pitch)
         layer,_=rasterize(meshes,w,h,s,w*.5,floor,0,key,mode)
         im.paste(layer,(0,0),layer)
     if (w,h)!=(width,height):
