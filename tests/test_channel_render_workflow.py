@@ -11,8 +11,16 @@ from backend.app import main
 class ChannelRenderWorkflowTests(unittest.TestCase):
     def _project(self, folder):
         root = Path(folder)
-        (root / "blueprint.json").write_text(json.dumps({"title": "Test upload title", "scenes": []}),
-                                              encoding="utf-8")
+        (root / "blueprint.json").write_text(json.dumps({
+            "title": "Test upload title", "format": "short",
+            "total_duration_seconds": 60,
+            "scenes": [{
+                "scene_id": "scene-001", "narration": "A test scene.",
+                "duration_seconds": 60, "visual_intent": "A test scene",
+                "visual_type": "illustration", "suggested_assets": ["test"],
+                "camera": "wide", "on_screen_text": "TEST", "sound_cues": []
+            }]
+        }), encoding="utf-8")
         (root / "narration.mp3").write_bytes(b"audio")
         return root
 

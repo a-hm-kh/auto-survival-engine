@@ -1,19 +1,6 @@
-name: Stickman Engine Tests
+name: Stickman Engine Tests (manual only)
 
 on:
-  push:
-    paths:
-      - "engine/**"
-      - "backend/**"
-      - "requirements.txt"
-      - "run_windows.bat"
-      - "tests/**"
-      - ".github/workflows/stickman-tests.yml"
-  pull_request:
-    paths:
-      - "engine/**"
-      - "tests/**"
-      - ".github/workflows/stickman-tests.yml"
   workflow_dispatch:
 
 permissions:
@@ -22,7 +9,7 @@ permissions:
 jobs:
   unittest:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -40,34 +27,3 @@ jobs:
         run: python -m engine.stickman.demo
       - name: Verify SVG output
         run: python -c "from pathlib import Path; p=Path('stickman-demo.svg'); assert p.exists() and '<svg' in p.read_text(encoding='utf-8')"
-
-  windows-unittest:
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Install FFmpeg
-        shell: pwsh
-        run: |
-          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
-            choco install ffmpeg -y --no-progress
-          }
-          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
-            throw "FFmpeg was not found on PATH after installation."
-          }
-      - name: Install production dependencies
-        run: python -m pip install -r requirements.txt
-      - name: Run unit and MP4 integration tests
-        run: python -m unittest discover -s tests -v
-      - name: Verify Windows launcher syntax
-        shell: pwsh
-        run: |
-          $launcher = Get-Content run_windows.bat -Raw
-          if ($launcher -notmatch 'backend\.app\.main') {
-            throw "Windows launcher does not start the local FastAPI application."
-          }

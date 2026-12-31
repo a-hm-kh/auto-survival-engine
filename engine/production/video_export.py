@@ -6,6 +6,7 @@ audio; this module does not claim to synthesize a voice.
 from __future__ import annotations
 
 import json
+import math
 import shutil
 import subprocess
 import tempfile
@@ -13,10 +14,26 @@ from pathlib import Path
 from typing import Any
 
 from .raster_renderer import render_scene_png
+from .cartoon_renderer import scene_has_cartoon_motion
 
 
 def _seconds(value: float) -> str:
     return f"{max(0.0, float(value)):.3f}"
+
+
+def scene_frame_schedule(duration: float, fps: int) -> list[tuple[float, float]]:
+    """Return (scene-local timestamp, frame duration) pairs with exact total duration."""
+    duration = float(duration)
+    if duration <= 0 or fps < 1:
+        raise ValueError("Duration and fps must be positive")
+    frame_count = max(1, int(math.ceil(duration * fps - 1e-9)))
+    schedule = []
+    remaining = duration
+    for index in range(frame_count):
+        frame_duration = min(1.0 / fps, remaining)
+        schedule.append((index / fps, frame_duration))
+        remaining -= frame_duration
+    return schedule
 
 
 def fit_scene_durations_to_audio(blueprint: dict[str, Any], audio_duration: float) -> dict[str, Any]:
@@ -125,7 +142,9 @@ def assemble_video(
     effects_gain: float = 0.12,
     ffmpeg: str = "ffmpeg",
 ) -> dict[str, Any]:
-    scenes=blueprint.get("scenes",[])
+    # Explicit scene settings override the blueprint; preserve old defaults.
+    scenes=[{**{key:blueprint[key] for key in ("style_mode","style_controls","studio_backdrop")
+                if key in blueprint},**scene} for scene in blueprint.get("scenes",[])]
     if not scenes:
         raise ValueError("Blueprint has no scenes")
     narration=Path(narration_audio).resolve()
@@ -158,10 +177,14 @@ def assemble_video(
         concat=work/"scenes.txt"
         entries=[]
         for index,scene in enumerate(scenes):
-            frame=work/f"scene-{index:04d}.png"
-            render_scene_png(scene,frame,width=width,height=height)
-            escaped=str(frame).replace("\\","/").replace("'","'\\''")
-            entries.append(f"file '{escaped}'\nduration {_seconds(scene['duration_seconds'])}\n")
+            scene_duration = float(scene["duration_seconds"])
+            animated = scene_has_cartoon_motion(scene)
+            for frame_index, (local_time, frame_duration) in enumerate(scene_frame_schedule(scene_duration, fps)):
+                frame = work / f"scene-{index:04d}-frame-{frame_index:05d}.png"
+                render_scene_png(scene, frame, width=width, height=height,
+                                 time_seconds=local_time if animated else 0.0)
+                escaped = str(frame).replace("\\", "/").replace("'", "'\\''")
+                entries.append(f"file '{escaped}'\nduration {_seconds(frame_duration)}\n")
         # Concat demuxer uses the final image once more to honor the last duration.
         entries.append(entries[-1].split("\nduration",1)[0]+"\n")
         concat.write_text("".join(entries),encoding="utf-8")

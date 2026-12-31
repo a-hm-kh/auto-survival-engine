@@ -12,6 +12,8 @@ from engine.production.blueprint import build_blueprint
 from engine.production.scene_renderer import render_storyboard
 from engine.production.video_export import assemble_video, fit_scene_durations_to_audio, probe_media_duration
 from engine.production.sound_design import generate_effects_track
+from engine.production.quality_gate import validate_production
+from engine.production.scene_planner import plan_scenes
 from engine.production.thumbnail_engine import render_thumbnail_variants
 from engine.production import thumbnail_learning
 from engine.production.thumbnail_strategy import build_thumbnail_strategy
@@ -505,6 +507,39 @@ def update_blueprint(project_id:str,blueprint:dict):
                       height=960 if parsed.format=="short" else 540)
     return {"saved":True,"scene_count":len(parsed.scenes)}
 
+@app.post("/api/projects/{project_id}/plan-scenes")
+def plan_project_scenes(project_id: str):
+    """Ask Gemini for a concrete shot plan; no image/video provider is called."""
+    project = _project_path(project_id)
+    blueprint_file = project / "blueprint.json"
+    try:
+        blueprint = json.loads(blueprint_file.read_text(encoding="utf-8"))
+        planned = plan_scenes(blueprint, research.gemini_text)
+        (project / "scene_plan.json").write_text(
+            json.dumps(planned, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        blueprint_file.write_text(
+            json.dumps(planned, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        previews = render_storyboard(
+            planned, project / "storyboard",
+            width=540 if planned.get("format") == "short" else 960,
+            height=960 if planned.get("format") == "short" else 540,
+        )
+        return {
+            "planned": True,
+            "scene_count": len(planned["scenes"]),
+            "scene_plan_url": f"/workspace/{project_id}/scene_plan.json",
+            "preview_urls": [f"/workspace/{project_id}/storyboard/{p.name}" for p in previews],
+        }
+    except RuntimeError as exc:
+        raise HTTPException(502, f"Gemini scene planning failed: {exc}") from exc
+    except ValueError as exc:
+        raise HTTPException(422, f"Scene plan rejected: {exc}") from exc
+    except Exception as exc:
+        raise HTTPException(500, f"Could not create scene plan: {exc}") from exc
+
+
 @app.post("/api/projects/{project_id}/voiceover")
 async def create_voiceover(project_id:str,payload:VoiceRequest):
     project=_project_path(project_id)
@@ -536,7 +571,17 @@ def render_project(project_id:str,payload:RenderRequest):
     if not narration.exists(): raise HTTPException(400,"Generate the voice-over before rendering")
     data=json.loads(file.read_text(encoding="utf-8"))
     try:
-        timed=fit_scene_durations_to_audio(data,probe_media_duration(narration))
+        narration_duration=probe_media_duration(narration)
+        timed=fit_scene_durations_to_audio(data,narration_duration)
+        frame_width,frame_height=(1080,1920) if data.get("format")=="short" else (1920,1080)
+        quality=validate_production(
+            timed,narration_duration=narration_duration,
+            width=frame_width,height=frame_height,
+        )
+        if not quality.passed:
+            raise HTTPException(422,{"message":"Export blocked by production quality gate",
+                                    "errors":list(quality.errors),
+                                    "warnings":list(quality.warnings)})
         automatic_effects=project/"automatic-effects.wav"
         if not (project/"effects.mp3").exists():
             generate_effects_track(timed,automatic_effects)
@@ -545,6 +590,8 @@ def render_project(project_id:str,payload:RenderRequest):
             music_audio=project/"music.mp3" if (project/"music.mp3").exists() else None,
             effects_audio=effects_file,
             fps=payload.fps,music_gain=payload.music_gain,effects_gain=payload.effects_gain)
+    except HTTPException:
+        raise
     except Exception as exc: raise HTTPException(500,f"Video render failed: {exc}") from exc
     thumbnail_urls = []
     try:
