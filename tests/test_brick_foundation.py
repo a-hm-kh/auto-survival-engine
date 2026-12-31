@@ -1,0 +1,78 @@
+import math
+import tempfile
+import unittest
+from pathlib import Path
+import numpy as np
+from PIL import Image
+from engine.production.brick_geometry import box,brick,GRID
+from engine.production.brick_character import identity,arm_pose,model
+from engine.production.brick_renderer import render_brick_scene
+from engine.production.cartoon_style import resolve_style,LEGACY,BRICK
+from engine.production.raster_renderer import render_scene_png
+
+class BrickFoundationTests(unittest.TestCase):
+    def test_geometry_bevels_have_unit_normals_and_full_extents(self):
+        m=box((48,24,32),"#336699",3.)
+        np.testing.assert_allclose(np.ptp(m.vertices,axis=0),(48,24,32))
+        np.testing.assert_allclose(np.linalg.norm(m.normals,axis=1),1.,atol=1e-6)
+        self.assertTrue(np.any((abs(m.normals[:,0])>.1)&(abs(m.normals[:,1])>.1)))
+        self.assertLess(m.triangles.max(),len(m.vertices))
+
+    def test_studs_match_grid_and_contact_top(self):
+        parts=brick(3,2,8,"#cc7722")
+        self.assertEqual(len(parts),7)
+        body=parts[0]
+        for p in parts[1:]:
+            self.assertAlmostEqual(p.vertices[:,1].min(),body.vertices[:,1].max())
+        centers=sorted(set(round(p.vertices[:,0].mean(),4) for p in parts[1:]))
+        self.assertEqual(centers,[-GRID,0.,GRID])
+
+    def test_hinges_have_fixed_lengths_and_valid_angles(self):
+        for gesture in ("rest","wave","point","talk","walk"):
+            for t in np.linspace(0,1,21):
+                for sign in (-1,1):
+                    a,e,w,r,l,angle=arm_pose(sign,gesture,t)
+                    self.assertAlmostEqual(np.linalg.norm(e-a),26.)
+                    self.assertAlmostEqual(np.linalg.norm(w-e),24.)
+                    self.assertLessEqual(angle,120.)
+                    self.assertAlmostEqual(np.linalg.det(r),1.)
+                    self.assertAlmostEqual(np.linalg.det(l),1.)
+        a,e,w,*_=arm_pose(1,"wave",0)
+        self.assertGreater(w[1],e[1])
+        a,e,w,*_=arm_pose(1,"point",0)
+        self.assertGreater(w[2],e[2])
+
+    def test_model_stable_identity_and_ground(self):
+        self.assertEqual(identity("Mira"),identity("Mira"))
+        self.assertGreater(len({identity(n)["body"] for n in ("Ava","Mira","Noah","Sam","Alex")}),1)
+        for g in ("rest","wave","point","walk"):
+            meshes=model("Mira","happy",g,.22)
+            v=np.concatenate([m.vertices for m in meshes])
+            self.assertGreaterEqual(v[:,1].min(),-1e-6)
+            self.assertGreater(v[:,1].max(),185)
+            self.assertGreater(np.ptp(v[:,2]),45)
+            self.assertTrue(np.isfinite(v).all())
+
+    def test_style_route_is_opt_in_and_repeatable(self):
+        self.assertIs(resolve_style({}),LEGACY)
+        self.assertIs(resolve_style({"style_mode":"brick_world"}),BRICK)
+        with self.assertRaises(ValueError):
+            resolve_style({"style_mode":"brick_world","style_controls":{"head_scale":1.2}})
+        scene={"style_mode":"brick_world","characters":["Mira"],"action":"Mira waves",
+               "composition":"three-quarter view","camera":"medium"}
+        with tempfile.TemporaryDirectory() as tmp:
+            frames=[]
+            for i in range(2):
+                p=render_scene_png(scene,Path(tmp)/f"{i}.png",width=320,height=480,time_seconds=.2)
+                with Image.open(p) as im:frames.append(im.copy())
+            self.assertEqual(frames[0].size,(320,480))
+            self.assertEqual(frames[0].tobytes(),frames[1].tobytes())
+            self.assertGreater(len(set(frames[0].getdata())),100)
+
+    def test_views_are_distinct(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            frames=[]
+            for i,v in enumerate(("front view","three-quarter view","side view","rear view")):
+                p=render_brick_scene({"characters":["Mira"],"composition":v},Path(tmp)/f"{i}.png",width=320,height=480)
+                frames.append(p.read_bytes())
+            self.assertEqual(len(set(frames)),4)

@@ -29,6 +29,11 @@ def render_scene_png(scene: dict[str, Any], output: str | Path, *, width: int, h
     if width < 320 or height < 240:
         raise ValueError("Canvas is too small")
     kind = scene.get("visual_type", "illustration")
+    if scene.get("style_mode")=="brick_world" and kind in {"illustration","stickman","environment"}:
+        from .cartoon_style import resolve_style
+        from .brick_renderer import render_brick_scene
+        resolve_style(scene)
+        return render_brick_scene(scene,output,width=width,height=height,time_seconds=time_seconds)
     if kind in {"illustration", "stickman", "environment"}:
         return render_cartoon_scene(scene, output, width=width, height=height,
                                     time_seconds=time_seconds)

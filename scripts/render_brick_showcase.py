@@ -1,0 +1,39 @@
+"""Render the first actual Brick World acceptance pack."""
+import argparse
+from pathlib import Path
+import sys
+import time
+import json
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from engine.production.raster_renderer import render_scene_png
+
+SCENES={
+"01_front":{"characters":["Mira"],"composition":"front view"},
+"02_three_quarter":{"characters":["Mira"],"composition":"three-quarter view"},
+"03_side":{"characters":["Mira"],"composition":"side view"},
+"04_rear":{"characters":["Mira"],"composition":"rear view"},
+"05_wave":{"characters":["Alex"],"action":"Alex waves","composition":"three-quarter view"},
+"06_point":{"characters":["Worker Noah"],"action":"Noah points","composition":"three-quarter view"},
+"07_business":{"characters":["Business Jordan glasses"],"composition":"three-quarter view"},
+"08_portrait":{"characters":["Mira"],"camera":"close_up","composition":"three-quarter view"},
+"09_group":{"characters":["Mira","Worker Noah","Business Jordan glasses"],"camera":"wide"},
+"10_walk":{"characters":["Alex"],"action":"Alex walks"},
+"11_brick_parts":{"visual_type":"environment","characters":[]},
+"12_night":{"characters":["Worker Noah"],"setting":"night studio","composition":"light from the right"},
+}
+def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument("--output-dir",type=Path,required=True)
+    ap.add_argument("--width",type=int,default=540)
+    ap.add_argument("--height",type=int,default=960)
+    args=ap.parse_args()
+    args.output_dir.mkdir(parents=True,exist_ok=True)
+    report={}
+    for key,scene in SCENES.items():
+        start=time.perf_counter()
+        render_scene_png({"style_mode":"brick_world","studio_backdrop":True,**scene},
+                         args.output_dir/(key+".png"),width=args.width,height=args.height,time_seconds=.22)
+        report[key]=round(time.perf_counter()-start,3)
+        print(key,report[key],flush=True)
+    (args.output_dir/"render_times.json").write_text(json.dumps(report,indent=2),encoding="utf8")
+if __name__=="__main__":main()

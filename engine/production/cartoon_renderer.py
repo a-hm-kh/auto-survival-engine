@@ -1201,6 +1201,10 @@ def render_cartoon_scene(scene: dict[str, Any], output: str | Path, *,
         raise ValueError("time_seconds must be finite")
     path=Path(output)
     path.parent.mkdir(parents=True,exist_ok=True)
+    if scene.get("style_mode")=="brick_world":
+        from .brick_renderer import render_brick_scene
+        resolve_style(scene)
+        return render_brick_scene(scene,output,width=width,height=height,time_seconds=time_seconds)
     factor=3
     with tempfile.TemporaryDirectory(prefix="cartoon-hires-") as temp_dir:
         high=Path(temp_dir)/"frame.png"

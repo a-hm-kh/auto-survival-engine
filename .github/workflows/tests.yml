@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/free-visual-production-engine
+      - feature/brick-world-engine
   workflow_dispatch:
 
 permissions:
@@ -47,10 +48,10 @@ jobs:
       - name: Run complete test suite
         run: python -m unittest discover -s tests -v
       - name: Generate cartoon visual acceptance pack (Ubuntu)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && github.ref_name != 'feature/brick-world-engine'
         run: python scripts/render_cartoon_showcase.py --output-dir cartoon-showcase
       - name: Upload cartoon visual acceptance pack (Ubuntu)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && github.ref_name != 'feature/brick-world-engine'
         uses: actions/upload-artifact@v4
         with:
           name: cartoon-visual-acceptance-pack
@@ -64,3 +65,21 @@ jobs:
           if ($launcher -notmatch 'backend\.app\.main') {
             throw "Windows launcher does not start the local FastAPI application."
           }
+
+  brick-visual:
+    name: Brick foundation visual pack
+    if: github.ref_name == 'feature/brick-world-engine'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -r requirements.txt
+      - run: python scripts/render_brick_showcase.py --output-dir brick-showcase
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brick-visual-acceptance-pack
+          path: brick-showcase/
+          if-no-files-found: error

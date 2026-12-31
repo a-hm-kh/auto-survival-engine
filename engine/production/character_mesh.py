@@ -129,7 +129,8 @@ def mix(a,b,t):
 
 MATERIALS={"skin":(.11,18,.48),"cloth":(.035,12,.43),"hair":(.22,24,.35),
            "leather":(.15,24,.35),"eye":(.35,42,.56),"metal":(.28,28,.35),
-           "mouth":(.015,12,.60),"teeth":(.08,20,.55)}
+           "mouth":(.015,12,.60),"teeth":(.08,20,.55),
+           "plastic":(.12,20,.54),"print":(.025,14,.64)}
 
 def vertex_colors(normals,base,material,key,mode):
     spec,power,ambient=MATERIALS[material]
