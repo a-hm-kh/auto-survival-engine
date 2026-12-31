@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 from .cartoon_sets import draw_background, sky_palette, setting_kind
 from .cartoon_metric import metric_stage, metric_projection, pixels_per_metre, street_axis, metric_room_projection, TABLE
 from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments, hand_point, leg_pose, balance_shift
+from .cartoon_volume import paint_polygon, paint_ellipse
 from .cartoon_face import head_contour, facial_outline, eye_layout, nose_curve, mouth_expression, hairline_segments, feature_profile, face_turn, turned_eyes
 from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
                               light_background, draw_cast_shadow, add_foreground_layer, light_direction)
@@ -174,7 +175,7 @@ def _lit_palette(identity,lighting):
 
 
 def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, index,
-                    facing=1, held_phone=False, point_down=False, lighting="day", look_to=False, key_light=-1):
+                    facing=1, held_phone=False, point_down=False, lighting="day", look_to=False, key_light=-1, surface_image=None):
     """Draw a connected 390-unit silhouette, with a separate head and torso."""
     ident = _lit_palette(_identity(name),lighting)
     skin, hair, shirt = ident["skin"], ident["hair"], ident["shirt"]
@@ -229,6 +230,25 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
             _line(draw,pts+[pts[0]],outline,sw)
     def path(segments,color,outline=INK,width=sw):
         _path(draw,[tuple(p(*v) for v in seg) for seg in segments],color,outline,width)
+    def volume_path(segments,color,material,outline=INK,width=sw):
+        if surface_image is None:
+            path(segments,color,outline,width)
+            return
+        pts=[]
+        for seg in segments:
+            curve=_bezier(*(p(*v) for v in seg))
+            pts.extend(curve if not pts else curve[1:])
+        paint_polygon(surface_image,pts,color,material,key_light,lighting)
+        if outline:
+            _line(draw,pts+[pts[0]],outline,width)
+    def volume_ellipse(x0,y0,x1,y1,color,material,outline=None,width=sw):
+        if surface_image is None:
+            ellipse(x0,y0,x1,y1,color,outline,width)
+            return
+        b=box(x0,y0,x1,y1)
+        paint_ellipse(surface_image,b,color,material,key_light,lighting)
+        if outline:
+            draw.ellipse(b,outline=outline,width=width)
     def tube(points,radii,color,outline=INK,stroke=1.15):
         # Draw the union of all outer pieces first, then all interior pieces.
         # Round shared joints avoid the self-intersecting elbow polygon and
@@ -405,18 +425,18 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     part="torso"
     b=build
     sh,ch,wa,he=(dims[k] for k in ("shoulder","chest","waist","hem"))
-    path([((-neck,137),(-25*b,139),(-35*b,141),(-sh,151)),
+    volume_path([((-neck,137),(-25*b,139),(-35*b,141),(-sh,151)),
           ((-sh,151),(-sh-3,160),(-ch,173),(-ch,190)),
           ((-ch,190),(-ch,215),(-wa,238),(-he,262)),
           ((-he,262),(-15,266),(15,266),(he,262)),
           ((he,262),(wa,238),(ch,215),(ch,190)),
           ((ch,190),(ch,173),(sh+3,160),(sh,151)),
           ((sh,151),(35*b,141),(25*b,139),(neck,137)),
-          ((neck,137),(8,151),(-8,151),(-neck,137))],shirt,cloth_edge)
+          ((neck,137),(8,151),(-8,151),(-neck,137))],shirt,"cloth",cloth_edge)
     path(side_segments([((25*b,154),(34*b,156),(38*b,171),(34*b,190)),
           ((34*b,190),(32*b,217),(29*b,244),(27*b,260)),
           ((27*b,260),(21*b,261),(15*b,262),(12*b,262)),
-          ((12*b,262),(22*b,230),(23*b,185),(25*b,154))]),shirt_shadow,None)
+          ((12*b,262),(22*b,230),(23*b,185),(25*b,154))]),_shade(shirt,INK,.10) if surface_image is not None else shirt_shadow,None)
     # A tapered curved highlight follows the chest plane.
     pts=_bezier(p(-shade_side*26*b,176),p(-shade_side*28*b,185),
                 p(-shade_side*25*b,201),p(-shade_side*24*b,213))
@@ -482,14 +502,15 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         ellipse(x-8,53+nod,x+8,76+nod,skin,face_ink,face_sw)
         ellipse(x-3,59+nod,x+3,70+nod,_shade(skin,skin_shadow,.65))
         line([(x-2,64+nod),(x+1,61+nod),(x+3,65+nod)],skin_light,1)
-    hpath(head_contour(face,ident["jaw_shape"]),skin)
+    volume_path([tuple(hp(*v) for v in seg) for seg in head_contour(face,ident["jaw_shape"])],
+                skin,"skin",face_ink,face_sw)
     # Broad tonal gradients suggested by restrained translucent-colored
     # shapes; no hard triangular nose or unnatural cheek patches.
     hpath(side_segments([((face*.90,44),(face*.98,67),(face*.84,93),(face*.54,109)),
            ((face*.54,109),(face*.26,119),(face*.13,120),(0,121)),
            ((0,121),(face*.46,109),(face*.64,94),(face*.72,74)),
            ((face*.72,74),(face*.83,64),(face*.85,51),(face*.90,44))]),
-          _shade(skin,skin_shadow,.52),None)
+          _shade(skin,skin_shadow,.23 if surface_image is not None else .52),None)
     hpath(side_segments([((-face*.79,45),(-face*.89,62),(-face*.70,87),(-face*.53,91)),
            ((-face*.53,91),(-face*.60,77),(-face*.59,57),(-face*.79,45))]),
           _shade(skin,highlight,.08),None)
@@ -1087,7 +1108,7 @@ def _render_native(scene, output, width, height, time_seconds):
                         (str(scene.get("action",""))+" "+str(scene.get("motion",""))) if i==active else "breathe",i,
                         facing,actor["held_phone"],actor["point_down"],lighting,
                         look_to=(i!=active and len(actors)>1),
-                        key_light=light_direction(setting,composition))
+                        key_light=light_direction(setting,composition),surface_image=image)
     _scene_props(draw,props,prop_bounds,interactive=any(a["point_down"] for a in actors),lighting=lighting,projection=projection)
     image=add_foreground_layer(image,setting,lighting,camera,actors,prop_bounds,composition)
     if bubble:

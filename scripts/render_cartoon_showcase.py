@@ -455,6 +455,10 @@ SCENES = {
         "setting":"A bright studio room.","characters":["Mira"],"camera":"extreme_close_up",
         "action":"Mira smiles happily.","composition":"character centered",
     },
+    "96_V01_volume_portrait": {
+        "setting":"A bright studio room.","characters":["Mira"],"camera":"close_up",
+        "composition":"light from the left","action":"Mira smiles happily.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

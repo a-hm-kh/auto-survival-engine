@@ -1,0 +1,102 @@
+"""Original deterministic 2.5D material shader (Pillow, no external assets).
+
+Analytic normals on rounded surfaces, diffuse key light, ambient bounce and
+material-dependent specular lobes. Shapes remain authored 2D contours.
+"""
+from __future__ import annotations
+import math
+from functools import lru_cache
+from PIL import Image, ImageDraw, ImageChops, ImageFilter
+
+MATERIALS={
+    "skin":(.34,.20,.08,17),
+    "cloth":(.35,.19,.025,10),
+    "hair":(.44,.25,.12,15),
+    "leather":(.40,.24,.12,22),
+    "glass":(.33,.22,.19,24),
+    "stone":(.26,.15,.015,12),
+    "foliage":(.31,.20,.025,8),
+    "wood":(.28,.17,.025,10),
+}
+
+def rgb(color):
+    return tuple(int(color[i:i+2],16) for i in (1,3,5))
+
+
+def clamp(x,lo=0.,hi=1.):
+    return max(lo,min(hi,x))
+
+
+def tone(color,amount,mode="day"):
+    """Cool ambient shadow and warm diffuse highlight, without black crush."""
+    base=rgb(color) if isinstance(color,str) else color
+    target=(50,53,73) if amount<0 else ((213,229,250) if mode=="night" else (255,236,210))
+    f=abs(clamp(amount,-.85,.85))
+    return tuple(round(a+(b-a)*f) for a,b in zip(base,target))
+
+
+@lru_cache(maxsize=192)
+def material_tile(color,material,key,mode="day"):
+    shadow,light,spec,power=MATERIALS[material]
+    n=72
+    tile=Image.new("RGB",(n,n))
+    data=[]
+    for iy in range(n):
+        y=(iy/(n-1)*2-1)*.78
+        for ix in range(n):
+            x=ix/(n-1)*2-1
+            z=math.sqrt(max(0.,1.-x*x-y*y))
+            d=clamp(x*key*.58-y*.40+z*.76)
+            # Gentle ambient bounce keeps the far edge readable.
+            diffuse=(d-.53)*1.45
+            amount=diffuse*(shadow if diffuse<0 else light)
+            hx=x-key*.32; hy=y+.25
+            shine=math.exp(-(hx*hx+hy*hy)*power*.55)*spec
+            bounce=.035*max(0.,y)*max(0.,-x*key)
+            data.append(tone(color,amount+shine+bounce,mode))
+    tile.putdata(data)
+    return tile
+
+
+def _extent(image,points,pad=0):
+    x0=math.floor(min(p[0] for p in points))-pad
+    y0=math.floor(min(p[1] for p in points))-pad
+    x1=math.ceil(max(p[0] for p in points))+pad+1
+    y1=math.ceil(max(p[1] for p in points))+pad+1
+    bounds=(max(0,x0),max(0,y0),min(image.width,x1),min(image.height,y1))
+    if bounds[0]>=bounds[2] or bounds[1]>=bounds[3]:
+        return None,None
+    return (x0,y0,x1,y1),bounds
+
+
+def _sample_tile(tile,full,box):
+    x0,y0,x1,y1=full; l,t,r,b=box
+    sx=(tile.width-1)/max(1,x1-x0-1)
+    sy=(tile.height-1)/max(1,y1-y0-1)
+    return tile.transform((r-l,b-t),Image.Transform.AFFINE,
+                          (sx,0,(l-x0)*sx,0,sy,(t-y0)*sy),
+                          resample=Image.Resampling.BILINEAR)
+
+
+def paint_polygon(image,points,color,material,key=-1,mode="day"):
+    """Paint a rounded material inside the exact polygon; never outside it."""
+    full,box=_extent(image,points)
+    if box is None:
+        return
+    l,t,r,b=box
+    mask=Image.new("L",(r-l,b-t))
+    ImageDraw.Draw(mask).polygon([(x-l,y-t) for x,y in points],fill=255)
+    tile=_sample_tile(material_tile(color,material,key,mode),full,box)
+    image.paste(tile,(l,t),mask)
+
+
+def paint_ellipse(image,box,color,material,key=-1,mode="day"):
+    l,t,r,b=box
+    full,clip=_extent(image,[(l,t),(r,b)])
+    if clip is None:
+        return
+    x,y,x1,y1=clip
+    mask=Image.new("L",(x1-x,y1-y))
+    ImageDraw.Draw(mask).ellipse((l-x,t-y,r-x,b-y),fill=255)
+    tile=_sample_tile(material_tile(color,material,key,mode),full,clip)
+    image.paste(tile,(x,y),mask)

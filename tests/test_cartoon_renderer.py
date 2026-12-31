@@ -1014,6 +1014,18 @@ class CartoonRendererTests(unittest.TestCase):
         self.assertGreater(b[0]["scale"],a[0]["scale"]*1.15)
         self.assertGreaterEqual(b[0]["bounds"][1],0)
 
+    def test_volume_01_shader_has_directional_tones_and_clips_polygon(self):
+        from engine.production.cartoon_volume import material_tile,paint_polygon
+        a=material_tile("#bd8061","skin",-1)
+        b=material_tile("#bd8061","skin",1)
+        self.assertGreater(len(set(a.getdata())),70)
+        self.assertNotEqual(a.tobytes(),b.tobytes())
+        self.assertEqual(a.getpixel((7,35)),b.getpixel((64,35)))
+        im=Image.new("RGB",(90,90),"#ffffff")
+        paint_polygon(im,[(20,20),(70,30),(55,70),(25,65)],"#63866d","cloth")
+        self.assertEqual(im.getpixel((0,0)),(255,255,255))
+        self.assertGreater(len(set(im.crop((30,35,50,55)).getdata())),10)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
