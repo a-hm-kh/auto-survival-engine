@@ -60,6 +60,12 @@ def row_wall(width,height,depth,color,center):
             out.append(tile((end-left-.65,course-.65,2.4),shade,
                             (x+(left+end)/2,y-height/2+(i+.5)*course,z+depth/2+.8)))
             left=end;span=64.;j+=1
+    # Courses continue around both side walls. Shallow trim catches light
+    # at grazing angles rather than leaving a plain slab beside the facade.
+    for side in (-1,1):
+        for i in range(1,rows):
+            out.append(tile((1.1,.9,depth),mix(color,"#454751",.14),
+                            (x+side*(width/2+.5),y-height/2+i*course,z)))
     return out
 
 def window(x,y,z,w=64,h=88,frame="#eee6d5",night=False):
@@ -102,8 +108,13 @@ def building(width,storeys,color,center,style="shop",night=False):
     out.append(molded((width+16,12,d+16),"#667380",(x,h+6,z),2.))
     for xx in np.arange(-width/2+16,width/2,32):
         out.append(stud(x+xx,h+12,z+56,"#667380",4.))
+    # Raised corner columns and decorative cornice tiles unify the brickwork.
+    for side in (-1,1):
+        out.append(molded((11,h-16,10),mix(color,"#eee4cf",.32),
+                          (x+side*(width/2-7),h/2,front+2),1.4))
     if style=="shop":
-        out.append(molded((width-20,28,10),"#467d8b",(x,278,front+7),2.))
+        sign_color=mix(color,"#365d6a",.70)
+        out.append(molded((width-20,28,10),sign_color,(x,278,front+7),2.))
         for i in range(5):
             out.append(tile((18,8,1.2),"#e6d5ad",(x+(i-2)*23,278,front+12.7)))
         out.append(molded((width-12,10,44),"#ba6651",(x,253,front+21),2.))
@@ -155,10 +166,13 @@ def car(center,color="#b9504d",angle=0.):
         out.append(tile((16,4,3),"#d9e0df",(30,94,s*91)))
         out.append(molded((20,18,14),color,(86,119,s*91),3.))
     for s in (-1,1):
-        out.append(molded((4,22,126),"#7392a4",(s*124-14,128,0),1.))
+        out.append(molded((4,40,126),"#7392a4",(s*110-14,130,0),1.))
+        out.append(tile((4,2,120),"#a3bcc4",(s*112-14,147,0)))
         out.append(molded((10,22,38),"#f5e6b3" if s==1 else "#913f3c",(s*203,72,-54),2.))
         out.append(molded((10,22,38),"#f5e6b3" if s==1 else "#913f3c",(s*203,72,54),2.))
     out.append(molded((9,14,174),"#c3c7c4",(208,38,0),2.))
+    out.append(molded((9,12,174),"#a7b1b4",(-208,37,0),2.))
+    out.append(tile((3,12,42),"#eee4d1",(213,52,0)))
     return place(out,center,angle)
 
 def tree(center,color="#6e9a63"):

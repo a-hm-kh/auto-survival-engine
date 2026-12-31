@@ -62,3 +62,20 @@ class BrickWorldTests(unittest.TestCase):
                     self.assertGreater(len(set(im.getdata())),500)
                     data.append(im.tobytes())
             self.assertEqual(len(set(data)),3)
+
+    def test_continuous_world_ground_covers_portrait_foreground(self):
+        from engine.production.brick_world import grid_floor
+        floor=grid_floor(2400,-316,2700,.6,"#c9ad90","#b49b81")
+        v=floor[0].vertices
+        self.assertAlmostEqual(v[:,1].max(),.6)
+        self.assertGreater(v[:,2].max(),2500.)
+        self.assertLess(v[:,2].min(),-300.)
+        self.assertTrue(all(np.isfinite(m.vertices).all() for m in floor))
+
+    def test_world_closeup_uses_tighter_lens_than_full_body(self):
+        from engine.production.brick_world import world_camera
+        a,_=world_camera(540,960,"medium","office",1)
+        b,_=world_camera(540,960,"medium_close_up","office",1)
+        c,_=world_camera(540,960,"close_up","office",1)
+        d,_=world_camera(540,960,"extreme_close_up","office",1)
+        self.assertTrue(a<b<c<d)

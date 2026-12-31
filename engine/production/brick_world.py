@@ -42,23 +42,31 @@ class Set:
     shadow_objects:list
     indoor:bool=False
 
+def grid_floor(width,z0,z1,y,color,seam,spacing=64.):
+    """Continuous molded base with shallow seams, no visible front edge."""
+    out=[tile((width,8,z1-z0),color,(0,y-4,(z0+z1)/2))]
+    for x in np.arange(-width/2+spacing,width/2,spacing):
+        out.append(tile((.85,.10,z1-z0),seam,(x,y+.055,(z0+z1)/2)))
+    for z in np.arange(z0+spacing,z1,spacing):
+        out.append(tile((width,.10,.85),seam,(0,y+.055,z)))
+    return out
+
 def street_ground():
-    out=[tile((1800,12,1500),"#aeb8ac",(0,-16,260)),
-         tile((1800,8,360),"#626e78",(0,-8,-80)),
-         tile((1800,8,220),"#b9b8a8",(0,-4,210)),
-         tile((1800,8,160),"#b7b8a9",(0,-4,-340))]
-    for x in range(-864,865,48):
-        for z in (106,-260):
-            out.append(tile((47,8,9),"#ded7c4",(x,-4,z)))
-    for x in range(-840,841,112):
+    out=[tile((3000,12,3500),"#aeb8ac",(0,-16,1200)),
+         tile((3000,8,360),"#626e78",(0,-8,-80))]
+    out+=grid_floor(3000,110,2900,.7,"#c9c5b5","#aeb0a5")
+    out+=grid_floor(3000,-430,-260,.7,"#bfc1b4","#a5ada4")
+    for x in range(-1456,1457,48):
+        for z in (105,-265):
+            out.append(tile((47,8,10),"#ded7c4",(x,-3,z)))
+    for x in range(-1400,1401,112):
         out.append(tile((64,.8,5),"#e5dbba",(x,-3.55,-80)))
-    # Visible modular pavement joints, not a noisy full surface of studs.
-    for x in range(-864,865,64):
-        for z in (138,202,266,-303,-367):
-            out.append(tile((62,.7,62),"#c9c5b5",(x,.35,z)))
-    for z in (320,-415):
-        for x in range(-848,849,64):
-            out.append(stud(x,0,z,"#b9b8a8",3.))
+    # Recessed crossing on the distant left, and a single line of molded studs.
+    for z in range(-235,95,40):
+        out.append(tile((112,.8,19),"#e2e0cd",(-480,-3.55,z)))
+    for z in (306,-410):
+        for x in range(-864,865,64):
+            out.append(stud(x,.7,z,"#b9b8a8",3.))
     return out
 
 def outdoor(kind,night):
@@ -83,11 +91,10 @@ def outdoor(kind,night):
         for x in (-252,168):
             objects.append(molded((105,8,8),"#eee2cb",(x,43,-260),1.))
         return Set(ground,objects,((-60,1,210),(95,1,210),(250,1,210)),(0,175,115),small)
-    ground=[tile((1500,12,1380),"#87ab78",(0,-8,250)),
-            tile((800,2,172),"#c8c5a9",(0,-1,150))]
-    for x in range(-370,371,64):
-        for z in (90,154,218):
-            ground.append(tile((62,.65,59),"#d8cdb0",(x,.325,z)))
+    ground=[tile((3000,12,3500),"#87ab78",(0,-8,1200))]
+    ground+=grid_floor(3000,65,255,.6,"#d8cdb0","#b6b29a")
+    # Foreground lawn remains continuous and has subtle molded tile joints.
+    ground+=grid_floor(3000,255,2900,-.4,"#8daa78","#84a36f",128.)
     objects=[]
     for x,z in ((-315,-140),(280,-185),(-130,-370),(120,-390),(410,-320)):
         objects+=tree((x,-2,z),"#6e9a63" if x<0 else "#87a961")
@@ -100,20 +107,20 @@ def outdoor(kind,night):
     return Set(ground,objects,((-65,1,155),(90,1,155),(245,1,155)),(0,150,100),objects)
 
 def room_floor(kind):
-    out=[tile((1060,14,1200),"#b59d83" if kind=="living_room" else "#b4bab8",(0,-7,290))]
-    # Rectangular interlocking tiles maintain a consistent modular floor.
     color="#c9ad90" if kind=="living_room" else "#d0d3c9"
-    for x in range(-504,505,96):
-        for z in range(-260,501,96):
-            out.append(tile((94,.6,94),mix(color,"#ffffff",.035*((x+z)%3)),(x,.3,z)))
-    return out
+    seam="#b49b81" if kind=="living_room" else "#b5bcb4"
+    return grid_floor(2400,-316,2700,.6,color,seam,96.)
 
 def room_shell(kind,night):
     wall="#d7ded8" if kind=="office" else "#e0d2b9" if kind=="living_room" else "#d1ded8"
-    out=row_wall(1000,384,32,wall,(0,192,-302))
-    # One partial side wall to establish a room, not a closed obstructing box.
-    out.append(molded((22,384,220),mix(wall,"#6a7d86",.13),(500,192,-194),2.))
-    out.append(tile((1000,14,10),"#a6aca3",(0,7,-280)))
+    # Extend the back wall above the camera crop like an open studio set;
+    # windows, baseboards and furnishings keep the measured room scale.
+    out=row_wall(1200,640,32,wall,(0,320,-302))
+    out.append(molded((22,640,220),mix(wall,"#6a7d86",.13),(600,320,-194),2.))
+    out.append(tile((1200,14,10),"#a6aca3",(0,7,-280)))
+    out.append(molded((1200,12,12),mix(wall,"#a6aca3",.24),(0,350,-278),1.4))
+    for xx in (-450,450):
+        out.append(molded((12,336,10),mix(wall,"#f6f1e6",.25),(xx,176,-279),1.2))
     for x in (-300,300):
         out+=window(x,232,-282,128,144,frame="#f1e8d7",night=night)
     return out
@@ -171,9 +178,9 @@ def actor_slots(set_,count):
 def world_camera(width,height,camera,kind,count):
     # Orthographic miniature-set camera, common projection for every asset.
     # Wide and medium shots use real world units, never scale actors alone.
-    span=760. if camera=="wide" or count==0 else 520. if count<=2 else max(720.,count*125.)
+    span=690. if camera=="wide" or count==0 else 465. if count<=2 else max(690.,count*125.)
     if camera in ("close_up","extreme_close_up","medium_close_up") and count==1:
-        span=230.
+        span={"medium_close_up":180.,"close_up":148.,"extreme_close_up":110.}[camera]
     scale=min(width/span,height/(span*.80))
     pitch=math.radians(19 if kind in ("street","house","park") else 16)
     yaw=math.radians(11)
@@ -195,12 +202,13 @@ def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     slots=actor_slots(set_,len(names))
     target=np.array(set_.target,dtype=float)
     if camera in ("close_up","extreme_close_up","medium_close_up") and len(names)==1:
-        target=np.array(slots[0])+np.array((0.,144.,0.))
+        target=np.array(slots[0])+np.array((0.,164. if camera!="medium_close_up" else 140.,0.))
     elif names:
         target[0]=sum(p[0] for p in slots)/len(slots)*.70
     screen_target=rot@target
     cx=w*.5-screen_target[0]*s
-    floor=h*.49+screen_target[1]*s
+    close=camera in ("close_up","extreme_close_up","medium_close_up") and len(names)==1
+    floor=h*(.49 if close else .59)+screen_target[1]*s
     im=world_background(w,h,mode,set_.indoor)
     normal=rot@np.array((0.,1.,0.))
     def project(parts):return [transform(m,rotation=rot) for m in parts]

@@ -45,6 +45,8 @@ SCENES={
 "35_world_sunset":{"characters":["Mira"],"setting":"A residential house at sunset","camera":"medium","studio_backdrop":False},
 "36_world_empty_city":{"characters":[],"visual_type":"environment","setting":"A city street","camera":"wide","studio_backdrop":False},
 "37_world_office_close":{"characters":["Business Jordan glasses"],"setting":"An office","camera":"close_up","studio_backdrop":False},
+"39_world_house_detail":{"characters":["Mira","Alex"],"setting":"A residential house","camera":"medium","studio_backdrop":False},
+"40_world_city_portrait":{"characters":["Worker Noah"],"setting":"A city street","camera":"medium_close_up","studio_backdrop":False},
 "38_world_class_group":{"characters":["Mira","Alex","Worker Noah","Business Jordan glasses"],"setting":"A classroom","camera":"wide","studio_backdrop":False},
 }
 def main():
