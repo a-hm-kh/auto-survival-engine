@@ -100,3 +100,40 @@ def paint_ellipse(image,box,color,material,key=-1,mode="day"):
     ImageDraw.Draw(mask).ellipse((l-x,t-y,r-x,b-y),fill=255)
     tile=_sample_tile(material_tile(color,material,key,mode),full,clip)
     image.paste(tile,(x,y),mask)
+
+
+def paint_tube(image,polygons,circles,color,material,key=-1,mode="day"):
+    """Shade one connected limb mask, never separate elbow pieces."""
+    vertices=[v for poly in polygons for v in poly]
+    for x,y,r in circles:
+        vertices.extend(((x-r,y-r),(x+r,y+r)))
+    if not vertices:
+        return
+    radius=max((r for _,_,r in circles),default=1.)
+    pad=max(2,round(radius*.85))
+    full,box=_extent(image,vertices,pad)
+    if box is None:
+        return
+    l,t,r,b=box; size=(r-l,b-t)
+    mask=Image.new("L",size)
+    d=ImageDraw.Draw(mask)
+    for poly in polygons:
+        d.polygon([(x-l,y-t) for x,y in poly],fill=255)
+    for x,y,rad in circles:
+        d.ellipse((x-rad-l,y-rad-t,x+rad-l,y+rad-t),fill=255)
+    # A blurred occupancy field approximates cylindrical normals near edges.
+    # Its derivative gives left/right light and shared elbow continuity.
+    blur=mask.filter(ImageFilter.GaussianBlur(max(.65,radius*.36)))
+    step=max(1,round(radius*.35))
+    dx=ImageChops.offset(blur,step,0)
+    other=ImageChops.offset(blur,-step,0)
+    grad=ImageChops.subtract(dx,other,scale=1.,offset=128)
+    if key>0:
+        grad=ImageChops.invert(grad)
+    shadow,light,spec,power=MATERIALS[material]
+    shade=ImageChops.add(blur.point(lambda v:round(v*.52)),
+                         grad.point(lambda v:round(v*.48)))
+    lut=[tone(color,(i-155)/155*(shadow if i<155 else light*1.7),mode)
+         for i in range(256)]
+    pixels=Image.merge("RGB",tuple(shade.point([v[c] for v in lut]) for c in range(3)))
+    image.paste(pixels,(l,t),mask)

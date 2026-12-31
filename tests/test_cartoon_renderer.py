@@ -1026,6 +1026,18 @@ class CartoonRendererTests(unittest.TestCase):
         self.assertEqual(im.getpixel((0,0)),(255,255,255))
         self.assertGreater(len(set(im.crop((30,35,50,55)).getdata())),10)
 
+    def test_volume_02_connected_tube_has_shading_at_bent_elbow(self):
+        from engine.production.cartoon_volume import paint_tube
+        from engine.production.cartoon_anatomy import tapered_segments
+        points=[(30,30),(65,55),(70,15)]
+        radii=[9,8,6]
+        im=Image.new("RGB",(100,90),"#ffffff")
+        paint_tube(im,tapered_segments(points,radii),[(*p,r) for p,r in zip(points,radii)],
+                   "#bd8061","skin")
+        self.assertNotEqual(im.getpixel((65,55)),(255,255,255))
+        self.assertEqual(im.getpixel((5,5)),(255,255,255))
+        self.assertGreater(len(set(im.getdata())),20)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

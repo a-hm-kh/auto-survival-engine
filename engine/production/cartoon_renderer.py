@@ -18,7 +18,7 @@ from PIL import Image, ImageDraw, ImageFont
 from .cartoon_sets import draw_background, sky_palette, setting_kind
 from .cartoon_metric import metric_stage, metric_projection, pixels_per_metre, street_axis, metric_room_projection, TABLE
 from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments, hand_point, leg_pose, balance_shift
-from .cartoon_volume import paint_polygon, paint_ellipse
+from .cartoon_volume import paint_polygon, paint_ellipse, paint_tube
 from .cartoon_face import head_contour, facial_outline, eye_layout, nose_curve, mouth_expression, hairline_segments, feature_profile, face_turn, turned_eyes
 from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
                               light_background, draw_cast_shadow, add_foreground_layer, light_direction)
@@ -260,7 +260,13 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
                 ellipse(x-r,y-r,x+r,y+r,fill)
         if outline:
             layer([r+stroke for r in radii],outline)
-        layer(radii,color)
+        if surface_image is not None and isinstance(color,str):
+            material="skin" if color==skin else "cloth"
+            polygons=[[p(*q) for q in corners] for corners in tapered_segments(points,radii)]
+            circles=[(*p(x,y),r*s) for (x,y),r in zip(points,radii)]
+            paint_tube(surface_image,polygons,circles,color,material,key_light,lighting)
+        else:
+            layer(radii,color)
     def limb(points,color,width):
         radii=[width*.55,width*.43,width*.30]
         tube(points,radii,color,skin_edge)
@@ -304,7 +310,10 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
                 curve.append(((1-t)**2*start[0]+2*(1-t)*t*b[0]+t*t*end[0],
                               (1-t)**2*start[1]+2*(1-t)*t*b[1]+t*t*end[1]))
         screen=[p(*v) for v in curve]
-        draw.polygon(screen,fill=skin)
+        if surface_image is not None:
+            paint_polygon(surface_image,screen,skin,"skin",key_light,lighting)
+        else:
+            draw.polygon(screen,fill=skin)
         _line(draw,screen+[screen[0]],skin_edge,max(1,round(1.25*s)))
         line([q(-4,10),q(0,13),q(4,11)],skin_shadow,.9)
         if shape=="wave":
