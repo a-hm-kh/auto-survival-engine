@@ -348,12 +348,12 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         # Keep shoes slender relative to the shins, with a coherent sole.
         part="body"
         end*=profile["stance"]
-        path([((end-9,366-lift),(end-14,369-lift),(end-19,375-lift),(end-19,381-lift)),
-              ((end-19,381-lift),(end-19,388-lift),(end-13,390-lift),(end-5,390-lift)),
-              ((end-5,390-lift),(end+7,390-lift),(end+18,390-lift),(end+19,385-lift)),
-              ((end+19,385-lift),(end+20,378-lift),(end+10,373-lift),(end+7,367-lift)),
-              ((end+7,367-lift),(end,365-lift),(end-5,365-lift),(end-9,366-lift))],"#303944")
-        line([(end-16,385-lift),(end-6,387-lift),(end+16,385-lift)],"#a0a9a9",1.8)
+        path([((end-8,366-lift),(end-11,370-lift),(end-16,375-lift),(end-16,381-lift)),
+              ((end-16,381-lift),(end-16,388-lift),(end-11,390-lift),(end-4,390-lift)),
+              ((end-4,390-lift),(end+7,390-lift),(end+15,390-lift),(end+16,385-lift)),
+              ((end+16,385-lift),(end+17,378-lift),(end+9,373-lift),(end+7,367-lift)),
+              ((end+7,367-lift),(end,365-lift),(end-5,365-lift),(end-8,366-lift))],"#303944", "#27333c")
+        line([(end-13,385-lift),(end-5,387-lift),(end+13,385-lift)],"#919da0",1.3)
         for d in (-4,1,6):
             line([(end+d-3,373-lift),(end+d+1,375-lift)],"#85949b",1.1)
         part="rig"

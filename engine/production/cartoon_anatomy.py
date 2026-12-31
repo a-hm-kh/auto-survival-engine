@@ -48,8 +48,10 @@ def gait(phase):
     angle=phase*math.tau*1.25
     stride=math.cos(angle)
     # Rounded swing arc avoids a hard corner at the lift transition.
-    return [(-1,-33-22*stride,20*max(0,stride)**1.5),
-            (1,33-22*stride,20*max(0,-stride)**1.5)]
+    # A frontal walking view compresses the sagittal stride. Large lateral
+    # swings read as crossed or deformed knees, not forward movement.
+    return [(-1,-31-11*stride,11*max(0,stride)**1.5),
+            (1,31-11*stride,11*max(0,-stride)**1.5)]
 
 
 def torso_dimensions(profile,build):

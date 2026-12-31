@@ -439,6 +439,14 @@ SCENES = {
         "setting":"A studio room at sunset.","characters":["Ava"],"camera":"close_up",
         "composition":"light from the right","action":"Ava smiles.",
     },
+    "92_D2_walking_phase_a": {
+        "setting":"A sunny residential neighborhood city street.","characters":["Noah"],
+        "camera":"wide","composition":"character on the left","action":"Noah walks along the pavement.","sample_time":0.0,
+    },
+    "93_D2_walking_phase_b": {
+        "setting":"A sunny residential neighborhood city street.","characters":["Noah"],
+        "camera":"wide","composition":"character on the left","action":"Noah walks along the pavement.","sample_time":0.4,
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

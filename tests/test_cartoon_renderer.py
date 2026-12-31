@@ -997,6 +997,16 @@ class CartoonRendererTests(unittest.TestCase):
         self.assertEqual(ImageChops.difference(bg,frames[0]).getbbox(),
                          ImageChops.difference(bg,frames[1]).getbbox())
 
+    def test_d2_front_gait_preserves_separate_leg_lanes(self):
+        from engine.production.cartoon_anatomy import gait
+        for i in range(160):
+            left,right=gait(i/160)
+            self.assertLess(left[1],-15)
+            self.assertGreater(right[1],15)
+            self.assertGreater(right[1]-left[1],50)
+            self.assertLessEqual(max(left[2],right[2]),11)
+            self.assertEqual(min(left[2],right[2]),0)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
