@@ -16,3 +16,6 @@ or deletion of legacy code until replacement acceptance.
 
 ## First visual review revision
 Rounded molded headwear and shoulder caps, additional printed garment details, supported grid-aligned blocks, per-figure contact shadows, and a staggered portrait cast composition. 14 review scenes; stage 2 remains a separate material and lighting pass.
+
+## Stage 1.1 — cap and wardrobe polish
+The owner accepted the underlying toy design and requested limited cap and clothing refinements. A fitted rounded-rectangle crown and one curved solid visor replace the intersecting rectangular brim pieces. Three coherent printed outfits use contained decal bounds, restrained seams, lapels, pockets, fasteners and reflective-style stripes. No changes to body dimensions, hinges, faces, camera, environment or general material shader. Six additional scenes isolate cap views and outfits (20 total). Two regression tests check cap geometry and garment bounds. Stage 2 lighting remains separate.

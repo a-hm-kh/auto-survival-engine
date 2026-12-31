@@ -93,3 +93,38 @@ class BrickFoundationTests(unittest.TestCase):
         self.assertEqual(len(slots),3)
         self.assertEqual(sum(y==0 for _,y,_,_ in slots),2)
         self.assertTrue(any(y>0 and z<0 and k<1 for _,y,z,k in slots))
+
+    def test_polished_cap_is_fitted_and_visor_curves_forward(self):
+        from engine.production.brick_wardrobe import cap_meshes
+        crown,top,bottom,rim=cap_meshes()
+        self.assertAlmostEqual(crown.vertices[:,1].min(),180.)
+        self.assertGreater(crown.vertices[:,1].max(),188.)
+        self.assertGreater(crown.vertices[:,0].max(),28.)
+        self.assertGreater(crown.vertices[:,2].max(),26.)
+        self.assertGreater(top.vertices[:,2].max(),40.)
+        self.assertGreaterEqual(bottom.vertices[:,1].min(),178.)
+        np.testing.assert_allclose(top.vertices-bottom.vertices,
+                                   np.tile([0.,2.15,0.],(len(top.vertices),1)),atol=1e-6)
+        self.assertTrue(np.all(top.normals[:,1]>0))
+        self.assertTrue(np.all(bottom.normals[:,1]<0))
+        for m in (crown,top,bottom,rim):
+            self.assertTrue(np.isfinite(m.vertices).all())
+            np.testing.assert_allclose(np.linalg.norm(m.normals,axis=1),1.,atol=1e-5)
+
+    def test_polished_wardrobe_decals_stay_on_torso_and_are_distinct(self):
+        from engine.production.brick_wardrobe import garment,TORSO_PRINT_Z
+        palettes=[]
+        for name in ("Mira","Worker Noah","Business Jordan glasses"):
+            p=identity(name)
+            parts=garment(p)
+            v=np.concatenate([m.vertices for m in parts])
+            self.assertGreater(len(parts),10)
+            self.assertGreaterEqual(v[:,0].min(),-28.)
+            self.assertLessEqual(v[:,0].max(),28.)
+            self.assertGreaterEqual(v[:,1].min(),80.)
+            self.assertLessEqual(v[:,1].max(),128.)
+            self.assertGreaterEqual(v[:,2].min(),TORSO_PRINT_Z)
+            self.assertLess(v[:,2].max(),19.5)
+            self.assertTrue(all(m.material=="print" for m in parts))
+            palettes.append({m.color for m in parts})
+        self.assertEqual(len({frozenset(p) for p in palettes}),3)

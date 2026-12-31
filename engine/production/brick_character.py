@@ -8,7 +8,8 @@ import hashlib
 import math
 import numpy as np
 from .brick_geometry import box,cylinder,print_disk,print_line,print_polygon,transform,rx,ry,rz
-from .character_mesh import ellipsoid,loft,mix
+from .character_mesh import ellipsoid,mix
+from .brick_wardrobe import cap_meshes,garment
 
 HEIGHT=200.
 PALETTES=("#377c9e","#c56a42","#487c68","#7d6ea4","#d6a83e","#b94f57")
@@ -108,31 +109,7 @@ def _face(mood,phase,gesture,glasses):
     return out
 
 def _garment(p):
-    z=19.2; out=[]
-    # Bonded graphic panels, not free-floating patches.
-    if p["uniform"]=="business":
-        out.append(print_polygon([(-17,129),(17,129),(8,92),(-8,92)],"#f1eadc",z))
-        out.append(print_polygon([(-3.5,119),(3.5,119),(5,99),(0,94),(-5,99)],"#536d89",z+.1))
-        out.append(print_polygon([(-4,124),(4,124),(3.5,119),(-3.5,119)],"#536d89",z+.1))
-        for s in (-1,1):
-            out.extend(print_line([(s*22,128),(s*9,109),(s*19,95)],1.3,"#233d50",z+.1))
-    elif p["uniform"]=="work":
-        for y in (100,111):
-            out.append(print_polygon([(-28,y),(28,y),(28,y+4),(-28,y+4)],"#e9dc9b",z))
-        out.extend(print_line([(0,80),(0,130)],1.5,"#42535a",z+.1))
-    else:
-        out.extend(print_line([(0,79),(0,129)],1.6,"#d4e2df",z))
-        for s in (-1,1):
-            x=s*17
-            out.extend(print_line([(x-6,105),(x+6,105),(x+6,96),(x-6,96),(x-6,105)],1.4,"#d4e2df",z))
-        # Printed shirt neckline, pocket flaps and zipper trim.
-        out.append(print_polygon([(-10,128),(10,128),(5,119),(-5,119)],"#e4d5be",z+.08))
-        for s in (-1,1):
-            out.extend(print_line([(s*11,128),(s*6,120),(s*18,122)],1.7,"#e4d5be",z+.12))
-            out.extend(print_line([(s*17-6,102),(s*17+6,102)],1.1,"#e4d5be",z+.12))
-        for y in (88,101,114):
-            out.append(print_disk(0,y,1.4,1.4,"#f3e1bd",z+.14,12))
-    return out
+    return garment(p)
 
 def model(name,mood="happy",gesture="rest",phase=0.):
     p=identity(name)
@@ -145,12 +122,7 @@ def model(name,mood="happy",gesture="rest",phase=0.):
     ]
     # Rounded molded toy headwear, distinct from the rectangular head.
     if p["hat"]=="cap":
-        cap="#d6a83e"
-        core.extend([loft([(181,0,-1,28,25),(184,0,-1,30,27),
-                           (190,0,-1,28,25),(196,0,-1,19,18),
-                           (199,0,-1,.2,.2)],cap,"plastic",32,3),
-                     box((50.,5.,23.),mix(cap,"#55442b",.14),2.,(0,183.,29.)),
-                     box((57.,5.,53.),cap,2.,(0,182.,-1.))])
+        core.extend(cap_meshes())
     else:
         hair=p["hair"]
         core.extend([box((59.,22.,55.),hair,10.,(0,185.,-4.)),

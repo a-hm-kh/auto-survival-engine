@@ -22,6 +22,12 @@ SCENES={
 "12_night":{"characters":["Worker Noah"],"setting":"night studio","composition":"light from the right"},
 "13_group_wide":{"characters":["Mira","Alex","Worker Noah","Business Jordan glasses"],"camera":"wide"},
 "14_worker_portrait":{"characters":["Worker Noah"],"camera":"close_up","composition":"three-quarter view"},
+"15_cap_front":{"characters":["Worker Noah"],"camera":"close_up","composition":"front view"},
+"16_cap_side":{"characters":["Worker Noah"],"camera":"close_up","composition":"side view"},
+"17_cap_rear":{"characters":["Worker Noah"],"camera":"medium","composition":"rear view"},
+"18_work_uniform":{"characters":["Worker Noah"],"camera":"medium","composition":"front view"},
+"19_business_uniform":{"characters":["Business Jordan glasses"],"camera":"medium","composition":"front view"},
+"20_casual_uniform":{"characters":["Mira"],"camera":"medium","composition":"front view"},
 }
 def main():
     ap=argparse.ArgumentParser()
