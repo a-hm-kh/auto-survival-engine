@@ -19,7 +19,7 @@ from .cartoon_sets import draw_background, sky_palette, setting_kind
 from .cartoon_metric import metric_stage, metric_projection, pixels_per_metre, street_axis, metric_room_projection, TABLE
 from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments, hand_point, leg_pose, balance_shift
 from .cartoon_volume import paint_polygon, paint_ellipse, paint_tube
-from .cartoon_face import head_contour, facial_outline, eye_layout, nose_curve, mouth_expression, hairline_segments, feature_profile, face_turn, turned_eyes
+from .cartoon_face import head_contour, facial_outline, eye_layout, nose_curve, mouth_expression, hairline_segments, feature_profile, face_turn, turned_eyes, view_yaw, projected_head, view_eyes
 from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
                               light_background, draw_cast_shadow, add_foreground_layer, light_direction)
 
@@ -175,7 +175,7 @@ def _lit_palette(identity,lighting):
 
 
 def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, index,
-                    facing=1, held_phone=False, point_down=False, lighting="day", look_to=False, key_light=-1, surface_image=None):
+                    facing=1, held_phone=False, point_down=False, lighting="day", look_to=False, key_light=-1, surface_image=None, view=0.):
     """Draw a connected 390-unit silhouette, with a separate head and torso."""
     ident = _lit_palette(_identity(name),lighting)
     skin, hair, shirt = ident["skin"], ident["hair"], ident["shirt"]
@@ -512,11 +512,14 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     def hpath(segments,color,outline=face_ink,width=face_sw):
         path([tuple(hp(*v) for v in seg) for seg in segments],color,outline,width)
     for sign in (-1,1):
-        x=sign*face*.94
-        volume_ellipse(x-8,53+nod,x+8,76+nod,skin,"skin",face_ink,face_sw)
+        if view>.24 and sign==1:
+            continue
+        x=sign*face*(.94-view*.30 if sign==1 else .94)
+        ear=8*(1-view*.65 if sign==1 else 1)
+        volume_ellipse(x-ear,53+nod,x+ear,76+nod,skin,"skin",face_ink,face_sw)
         ellipse(x-3,59+nod,x+3,70+nod,_shade(skin,skin_shadow,.65))
         line([(x-2,64+nod),(x+1,61+nod),(x+3,65+nod)],skin_light,1)
-    volume_path([tuple(hp(*v) for v in seg) for seg in head_contour(face,ident["jaw_shape"])],
+    volume_path([tuple(hp(*v) for v in seg) for seg in projected_head(face,ident["jaw_shape"],view)],
                 skin,"skin",face_ink,face_sw)
     # Broad tonal gradients suggested by restrained translucent-colored
     # shapes; no hard triangular nose or unnatural cheek patches.
@@ -563,11 +566,12 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
 
     features=feature_profile(name)
     eyes=features["eye_y"]+nod
-    yaw=face_turn(look_to,held_phone,gesture)
-    turn=face*yaw
+    yaw=max(view,face_turn(look_to,held_phone,gesture))
+    turn=face*yaw*.94
     blink_phase=(phase+(index%5)*.41)%3.7
     blink=2.82 < blink_phase < 2.98
-    eye_data=turned_eyes(face,ident["eye_shape"],mood,yaw,features)
+    eye_data=(view_eyes(face,ident["eye_shape"],mood,view,features) if view else
+              turned_eyes(face,ident["eye_shape"],mood,yaw,features))
     for sign,(x,ew,eh) in zip((-1,1),eye_data):
         by=eyes-features["brow_height"]-(4 if mood=="surprised" else 0)
         tilt=sign*(3.6 if mood in ("sad","worried") else -3 if mood=="angry" else 0)
@@ -1129,7 +1133,8 @@ def _render_native(scene, output, width, height, time_seconds):
                         (str(scene.get("action",""))+" "+str(scene.get("motion",""))) if i==active else "breathe",i,
                         facing,actor["held_phone"],actor["point_down"],lighting,
                         look_to=(i!=active and len(actors)>1),
-                        key_light=light_direction(setting,composition),surface_image=image)
+                        key_light=light_direction(setting,composition),surface_image=image,
+                        view=view_yaw(composition,i!=active and len(actors)>1,actor["held_phone"]))
     _scene_props(draw,props,prop_bounds,interactive=any(a["point_down"] for a in actors),lighting=lighting,projection=projection)
     image=add_foreground_layer(image,setting,lighting,camera,actors,prop_bounds,composition)
     if bubble:

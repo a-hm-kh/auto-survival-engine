@@ -112,3 +112,29 @@ def turned_eyes(face,shape,mood,turn,profile):
     return [(x,w*profile["eye_width"]*(1+sign*turn*.72),
              opening*(1+sign*turn*.35))
             for sign,(x,w,opening) in zip((-1,1),data)]
+
+
+def view_yaw(composition,look_to=False,held=False):
+    text=str(composition).lower()
+    if "three-quarter" in text or "three quarter" in text or "3/4 view" in text:
+        return .32
+    return .14 if look_to else .12 if held else 0.
+
+
+def projected_head(face,jaw_shape,yaw):
+    """Compress the far cheek, move the chin toward the view direction."""
+    segs=head_contour(face,jaw_shape)
+    if not yaw:
+        return segs
+    def p(x,y):
+        amount=max(0,min(1,(y-36)/86))
+        return (x*(1-yaw*.38 if x>0 else 1-yaw*.10)+face*yaw*.27*amount,y)
+    return [tuple(p(x,y) for x,y in seg) for seg in segs]
+
+
+def view_eyes(face,shape,mood,yaw,profile):
+    """Near eye remains readable; far eye is foreshortened in the turn."""
+    data=eye_layout(face,shape,mood,face*yaw*.62)
+    return [(x,w*profile["eye_width"]*(1-yaw*(.63 if sign==1 else .12)),
+             opening*(1-yaw*(.37 if sign==1 else .06)))
+            for sign,(x,w,opening) in zip((-1,1),data)]

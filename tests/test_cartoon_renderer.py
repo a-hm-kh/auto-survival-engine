@@ -1060,6 +1060,18 @@ class CartoonRendererTests(unittest.TestCase):
         self.assertNotEqual(a.tobytes(),b.tobytes())
         self.assertEqual(a.tobytes(),material_tile("#344957","cloth",1).tobytes())
 
+    def test_volume_06_three_quarter_head_is_closed_and_far_eye_foreshortened(self):
+        from engine.production.cartoon_face import projected_head,view_eyes,view_yaw,feature_profile
+        v=view_yaw("three-quarter view")
+        self.assertGreater(v,.25)
+        c=projected_head(50,1,v)
+        for a,b in zip(c,c[1:]+c[:1]):
+            self.assertEqual(a[-1],b[0])
+        l,r=view_eyes(50,1,"neutral",v,feature_profile("Mira"))
+        self.assertGreater(l[1],r[1])
+        self.assertGreater(l[2],r[2])
+        self.assertLess(r[0]+r[1],50)
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

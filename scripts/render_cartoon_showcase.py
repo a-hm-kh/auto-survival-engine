@@ -475,6 +475,11 @@ SCENES = {
         "setting":"A bright studio room.","characters":["Noah","Sam","Taylor"],
         "camera":"medium","composition":"light from the right","action":"Noah stands with Sam and Taylor.",
     },
+    "101_V06_three_quarter_view": {
+        "setting":"A quiet office at sunset.","characters":["Mira"],"camera":"close_up",
+        "composition":"three-quarter view, character on the left, light from the left",
+        "action":"Mira smiles happily.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",
