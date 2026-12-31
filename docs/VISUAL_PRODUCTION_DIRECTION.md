@@ -1,5 +1,7 @@
 # Visual Production Direction
 
+> **Current development direction (2026-12-31):** Original Brick World construction-toy style. The previous stickman/human visual direction below is historical; see [Brick World migration decision](BRICK_WORLD_MIGRATION.md) for the active architecture, acceptance gates and compatibility rules. The script-to-video pipeline remains in scope.
+
 ## Product decision
 
 The product is a script-to-video production system. Character animation is a supporting visual layer, not the centre of the product. Prioritize script intelligence, visual storytelling, voice-over, sound design, editing, and reliable final rendering.
