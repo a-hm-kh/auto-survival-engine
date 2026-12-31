@@ -23,6 +23,7 @@ class StyleProfile:
 
 LEGACY=StyleProfile("legacy_2_5d",1.,1.,1.,1.,1.,0.,1.,1.,1.)
 STYLIZED=StyleProfile("stylized_3d_cartoon",1.18,1.30,1.12,1.12,1.35,.72,.56,1.04,1.08)
+CHARACTER_V2=StyleProfile("character_v2",1.,1.,1.,1.,1.,0.,1.,1.,1.)
 LIMITS={"head_scale":(1.08,1.23),"eye_scale":(1.10,1.40),
         "limb_roundness":(1.,1.16),"hair_volume":(1.,1.16),
         "material_softness":(1.,1.55),"face_roundness":(.25,1.),
@@ -31,11 +32,15 @@ LIMITS={"head_scale":(1.08,1.23),"eye_scale":(1.10,1.40),
 def resolve_style(scene=None):
     scene=scene or {}
     name=scene.get("style_mode",LEGACY.name)
-    if name not in (LEGACY.name,STYLIZED.name):
+    if name not in (LEGACY.name,STYLIZED.name,CHARACTER_V2.name):
         raise ValueError("Unsupported style_mode: "+str(name))
     controls=scene.get("style_controls",{})
     if not isinstance(controls,Mapping):
         raise ValueError("style_controls must be an object")
+    if name==CHARACTER_V2.name:
+        if controls:
+            raise ValueError("character_v2 uses spatial model profiles, not 2.5D style_controls")
+        return CHARACTER_V2
     if name==LEGACY.name:
         if controls:
             raise ValueError("style_controls require stylized_3d_cartoon")

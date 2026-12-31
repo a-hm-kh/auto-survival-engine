@@ -142,7 +142,9 @@ def assemble_video(
     effects_gain: float = 0.12,
     ffmpeg: str = "ffmpeg",
 ) -> dict[str, Any]:
-    scenes=blueprint.get("scenes",[])
+    # Explicit scene settings override the blueprint; preserve old defaults.
+    scenes=[{**{key:blueprint[key] for key in ("style_mode","style_controls","studio_backdrop")
+                if key in blueprint},**scene} for scene in blueprint.get("scenes",[])]
     if not scenes:
         raise ValueError("Blueprint has no scenes")
     narration=Path(narration_audio).resolve()

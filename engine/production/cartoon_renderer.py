@@ -15,7 +15,7 @@ import tempfile
 
 from PIL import Image, ImageDraw, ImageFont
 
-from .cartoon_style import LEGACY, resolve_style, styled_body, styled_eyes, rounded_head, studio_backdrop
+from .cartoon_style import LEGACY, CHARACTER_V2, resolve_style, styled_body, styled_eyes, rounded_head, studio_backdrop
 from .cartoon_sets import draw_background, sky_palette, setting_kind
 from .cartoon_metric import metric_stage, metric_projection, pixels_per_metre, street_axis, metric_room_projection, TABLE
 from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments, hand_point, leg_pose, balance_shift
@@ -1164,6 +1164,12 @@ def _render_native(scene, output, width, height, time_seconds):
         if i!=active:
             facing=1 if actors[active]["cx"]>actor["cx"] else -1
         reaction="neutral" if mood in ("angry","sad","worried") else "happy" if mood=="happy" and len(actors)>1 else "neutral"
+        if style_profile.name==CHARACTER_V2.name:
+            from .character_model import render_character
+            render_character(image,actor,name,mood if i==active else reaction,
+                             max(0.,float(time_seconds)),composition,lighting,
+                             light_direction(setting,composition),facing)
+            continue
         _draw_character(draw,actor["cx"],actor["floor"],actor["scale"],name,
                         mood if i==active else reaction,actor["gesture"],
                         max(0.0,float(time_seconds)),
@@ -1188,7 +1194,7 @@ def _render_native(scene, output, width, height, time_seconds):
 def render_cartoon_scene(scene: dict[str, Any], output: str | Path, *,
                          width: int = 1080, height: int = 1920,
                          time_seconds: float = 0.0) -> Path:
-    """Render a polished, supersampled 2D cartoon frame without network access."""
+    """Render an offline frame with the selected illustration or 3D character mode."""
     if width < 320 or height < 240:
         raise ValueError("Canvas is too small")
     if not math.isfinite(float(time_seconds)):
