@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .cartoon_sets import draw_background, sky_palette
 from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments, hand_point, leg_pose, balance_shift
+from .cartoon_face import head_contour, facial_outline
 from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
                               light_background, draw_cast_shadow, add_foreground_layer)
 
@@ -452,34 +453,29 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         line([(sign*30*b,173),(sign*26*b,180),(sign*25*b,187)],seam,1)
         line([(sign*27*b,245),(sign*20*b,249),(sign*15*b,249)],shirt_light,1)
 
-    # Face contour: distinct widths and jaw shapes, hair on top of the scalp.
+    # Rounded face geometry with modest ears and curved jaw planes.
     part="head"
+    face_ink=facial_outline(skin)
+    face_sw=max(1,round(1.65*s))
     def hp(x,y): return (x,y+nod)
-    def hpath(segments,color,outline=INK,width=sw):
+    def hpath(segments,color,outline=face_ink,width=face_sw):
         path([tuple(hp(*v) for v in seg) for seg in segments],color,outline,width)
     for sign in (-1,1):
-        x=sign*face
-        ellipse(x-10,52+nod,x+10,79+nod,skin,INK)
-        ellipse(x-4,59+nod,x+4,73+nod,skin_shadow)
-        line([(x-2,63+nod),(x+1,61+nod),(x+3,66+nod)],skin_light,1.5)
-    jaw=face*(.60,.76,.91)[ident["jaw_shape"]]
-    chin=face*(.12,.22,.34)[ident["jaw_shape"]]
-    hpath([((0,5),(-face,2),(-face-3,26),(-face,60)),
-           ((-face,60),(-face,84),(-jaw,110),(-chin,120)),
-           ((-chin,120),(-chin*.5,124),(chin*.5,124),(chin,120)),
-           ((chin,120),(jaw,110),(face,84),(face,60)),
-           ((face,60),(face+3,26),(face,2),(0,5))],skin)
-    # Soft cel-shading shapes follow the cheek and brow planes.
-    hpath([((face-3,45),(face-2,78),(jaw,106),(chin,119)),
-           ((chin,119),(20,112),(face*.65,86),(face*.70,64)),
-           ((face*.70,64),(face*.76,56),(face*.92,47),(face-3,45))],
-          _shade(skin,skin_shadow,.66),None)
-    hpath([((-face*.76,44),(-face*.89,65),(-face*.65,90),(-face*.42,94)),
-           ((-face*.42,94),(-face*.57,76),(-face*.46,53),(-face*.76,44))],
-          _shade(skin,highlight,.15),None)
-    hpath([((-face*.39,107),(-face*.21,114),(face*.10,116),(face*.29,111)),
-           ((face*.29,111),(face*.10,119),(-face*.25,119),(-face*.39,107))],
-          _shade(skin,skin_shadow,.31),None)
+        x=sign*face*.94
+        ellipse(x-8,53+nod,x+8,76+nod,skin,face_ink,face_sw)
+        ellipse(x-3,59+nod,x+3,70+nod,_shade(skin,skin_shadow,.65))
+        line([(x-2,64+nod),(x+1,61+nod),(x+3,65+nod)],skin_light,1)
+    hpath(head_contour(face,ident["jaw_shape"]),skin)
+    # Broad tonal gradients suggested by restrained translucent-colored
+    # shapes; no hard triangular nose or unnatural cheek patches.
+    hpath([((face*.90,44),(face*.98,67),(face*.84,93),(face*.54,109)),
+           ((face*.54,109),(face*.26,119),(face*.13,120),(0,121)),
+           ((0,121),(face*.46,109),(face*.64,94),(face*.72,74)),
+           ((face*.72,74),(face*.83,64),(face*.85,51),(face*.90,44))],
+          _shade(skin,skin_shadow,.42),None)
+    hpath([((-face*.79,45),(-face*.89,62),(-face*.70,87),(-face*.53,91)),
+           ((-face*.53,91),(-face*.60,77),(-face*.59,57),(-face*.79,45))],
+          _shade(skin,highlight,.08),None)
     style=ident["hair_style"]
     hpath([((-face,54),(-face-10,27),(-face-4,-3),(0,0)),
            ((0,0),(face+10,-6),(face+9,27),(face,54)),

@@ -355,6 +355,10 @@ SCENES = {
         "setting":"A quiet studio room.","characters":["Alex"],"camera":"medium",
         "action":"Alex walks calmly.","sample_time":.4,
     },
+    "71_B1_oval_head": {
+        "setting":"A bright studio room.","characters":["Ava"],"camera":"extreme_close_up",
+        "action":"Ava waits calmly.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

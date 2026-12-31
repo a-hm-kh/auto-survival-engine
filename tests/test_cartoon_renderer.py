@@ -867,6 +867,17 @@ class CartoonRendererTests(unittest.TestCase):
                 for arm in arm_pose(p,build,"rest"):
                     self.assertGreater(joint_angle(*arm),165)
 
+    def test_b1_head_contour_has_closed_continuous_distinct_jaws(self):
+        from engine.production.cartoon_face import head_contour,facial_outline
+        curves=[head_contour(50,i) for i in range(3)]
+        self.assertEqual(len({tuple(c) for c in curves}),3)
+        for c in curves:
+            for a,b in zip(c,c[1:]+c[:1]):
+                self.assertEqual(a[-1],b[0])
+            self.assertLessEqual(max(abs(x) for segment in c for x,y in segment),52)
+            self.assertEqual(max(y for segment in c for x,y in segment),122)
+        self.assertNotEqual(facial_outline("#f1c5a2"),facial_outline("#9b654d"))
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])
