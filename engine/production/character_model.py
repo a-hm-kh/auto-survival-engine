@@ -9,7 +9,7 @@ import hashlib
 import math
 import numpy as np
 from PIL import Image
-from .character_mesh import Mesh,unit,mix,ellipsoid,loft,swept,patch,grid_mesh,rasterize,rotation_y
+from .character_mesh import Mesh,unit,mix,ellipsoid,loft,swept,patch,grid_mesh,rasterize,rotation_y,loft_front
 
 @dataclass(frozen=True)
 class Body:
@@ -29,7 +29,7 @@ def identity(name):
     return {
       "body":Body((34.,36.,38.)[d[0]%3] if feminine else (37.,39.,41.)[d[0]%3],
                   (28.,30.,32.)[d[1]%3] if feminine else (27.,29.,30.)[d[1]%3],
-                  (22.,24.,25.)[d[2]%3],(35.,36.,37.)[d[3]%3],(17.,18.,19.)[d[4]%3]),
+                  (24.,26.,27.)[d[2]%3],(35.,36.,37.)[d[3]%3],(21.,22.,23.)[d[4]%3]),
       "skin":("#e9b18c","#c98e6b","#f2c3a1","#a66d50","#dc9d78")[d[5]%5],
       "hair":("#593328","#352b29","#71452e","#272e34","#9d6941")[d[6]%5],
       "cloth":("#477eaa","#965746","#597e68","#c7923e","#76668d","#48888a")[d[7]%6],
@@ -60,8 +60,8 @@ def pose(body,gesture="rest",phase=0.,held=False):
     arms=[]; legs=[]
     stride=math.cos(phase*math.tau*1.25)
     for sign in (-1,1):
-        root=(sign*body.shoulder,275.,0.)
-        target=(sign*(body.shoulder+5),168.,5.)
+        root=(sign*(body.shoulder-5),273.5,0.)
+        target=(sign*(body.shoulder+4),166.5,2.)
         hint=(sign*.5,0.,1.)
         if held and sign==1:
             target=(55.,238.,39.); hint=(1.,-1.,0.)
@@ -80,7 +80,7 @@ def pose(body,gesture="rest",phase=0.,held=False):
         # One sole remains exactly grounded throughout the gait.
         lift=10*max(0.,swing)**1.6
         ankle=(sign*20.,14.+lift,swing*22)
-        legs.append(solve_limb((sign*17.,158.,0.),ankle,body.thigh,body.shin,(0.,0.,1.)))
+        legs.append(solve_limb((sign*17.,159.7,0.),ankle,body.thigh,body.shin,(0.,0.,1.)))
     return arms,legs
 
 def tube_model(points,radii,color,material="skin",segments=22):
@@ -117,10 +117,7 @@ def hand_model(elbow,wrist,sign,shape,skin):
     return result
 
 def profile_z(rows,x,y):
-    a=np.asarray(rows)
-    rx=max(.5,np.interp(y,a[:,0],a[:,3]))
-    rz=np.interp(y,a[:,0],a[:,4]); center=np.interp(y,a[:,0],a[:,2])
-    return center+rz*math.sqrt(max(.02,1-(x/rx)**2))
+    return loft_front(rows,x,y)
 
 def surface_strip(rows,left,right,y0,y1,color,material,offset=.7,steps=22):
     grid=[]
@@ -133,7 +130,7 @@ def surface_strip(rows,left,right,y0,y1,color,material,offset=.7,steps=22):
 def face_model(identity,mood,gesture,phase):
     skin,hair=identity["skin"],identity["hair"]
     h=identity["body"].head
-    rows=[(303,0,-1,.1,.1),(308,0,4,13,13),(316,0,3,25,24),
+    rows=[(303,0,-1,.1,.1),(308,0,4,16,16),(316,0,3,28,25),
           (329,0,0,h*.96,29),(346,0,-1,h,31),(361,0,-3,h*.96,30),
           (375,0,-4,h*.72,25),(383,0,-5,h*.37,14),(386,0,-5,.1,.1)]
     out=[loft(rows,skin,segments=44,steps=4)]
@@ -141,24 +138,45 @@ def face_model(identity,mood,gesture,phase):
         out.append(ellipsoid((sign*(h-1),340.,-1.),(7.,12.,7.),skin))
         out.append(ellipsoid((sign*(h+3),341.,3.),(3.4,7.,3.4),mix(skin,"#b36b63",.22)))
     blink=2.82<phase%3.7<2.98
-    open_y=(11.2 if mood=="surprised" else 8.5 if mood=="angry" else 9.4)
-    if blink: open_y=.7
+    open_y=(9.8 if mood=="surprised" else 7.0 if mood=="angry" else 8.2)
     for sign in (-1,1):
-        x=sign*15.2; y=350.
-        z=profile_z(rows,x,y)
-        angle=sign*.24
-        basis=rotation_y(angle); forward=basis[:,2]
-        center=np.array([x,y,z-.7])
-        # Soft orbital rim; eye projects only a few units above facial surface.
-        out.append(ellipsoid(center,(11.4,open_y+1.7,4.3),mix(skin,"#966350",.12),basis=basis))
+        x=sign*15.2; y=349.5; ew=10.7
+        def eye_z(xx,yy):
+            u=(xx-x)/ew; v=(yy-y)/open_y
+            return profile_z(rows,xx,yy)+.72+1.7*math.sqrt(max(0.,1-u*u-v*v))
+        def disk(cx,cy,rx,ry,color,offset):
+            theta=np.arange(40)*math.tau/40
+            g=[]
+            for rad in np.linspace(.001,1.,9):
+                ring=[]
+                for a in theta:
+                    xx=cx+rx*rad*math.cos(a); yy=cy+ry*rad*math.sin(a)
+                    ring.append((xx,yy,eye_z(xx,yy)+offset))
+                g.append(ring)
+            g=np.asarray(g)
+            du=np.gradient(g,axis=0); dv=np.roll(g,-1,axis=1)-np.roll(g,1,axis=1)
+            n=unit(np.cross(du,dv))
+            n=np.where((n[:,:,2]<0)[:,:,None],-n,n)
+            return grid_mesh(g,n,color,"eye")
         if not blink:
-            eye=center+forward*.8
-            out.append(ellipsoid(eye,(10.2,open_y,4.5),"#fff5e7","eye",basis=basis))
-            iris=eye+forward*4.0+np.array([.8,0.,0.])
-            out.append(ellipsoid(iris,(5.9,6.4,1.65),identity["iris"],"eye",basis=basis))
-            out.append(ellipsoid(iris+forward*1.45,(3.7,4.0,.75),"#22282a","eye",basis=basis))
-            out.append(ellipsoid(iris+forward*2.1+np.array([-1.8,2.3,0.]),(1.5,1.55,.45),"#fffdf5","eye",basis=basis,rings=9,segments=16))
-            out.append(ellipsoid(iris+forward*2.05+np.array([1.9,-1.8,0.]),(.65,.65,.3),"#f8fbff","eye",basis=basis,rings=8,segments=12))
+            out.append(disk(x,y,ew,open_y,"#fff5e7",0.))
+            iris_x=x+.55; iris_y=y+.15
+            iris_r=min(6.3,open_y*.83)
+            out.append(disk(iris_x,iris_y,iris_r,iris_r*.99,identity["iris"],.27))
+            out.append(disk(iris_x,iris_y,iris_r*.57,iris_r*.60,"#23292b",.50))
+            out.append(disk(iris_x-1.65,iris_y+2.05,1.45,1.45,"#fffdf5",.74))
+            out.append(disk(iris_x+1.9,iris_y-1.8,.62,.62,"#f8fbff",.74))
+            for upper in (True,False):
+                pts=[]
+                for a in np.linspace(0,math.pi,17):
+                    xx=x+ew*math.cos(a); yy=y+(1 if upper else -1)*open_y*math.sin(a)
+                    pts.append((xx,yy,eye_z(xx,yy)+.12))
+                rad=[.28]+[1.05 if upper else .65]*15+[.28]
+                out.append(tube_model(pts,rad,mix(skin,hair,.40 if upper else .13),"skin",14))
+        else:
+            pts=[(x+ew*t,y+.8*(1-t*t),profile_z(rows,x+ew*t,y+.8*(1-t*t))+.8)
+                 for t in np.linspace(-1,1,9)]
+            out.append(tube_model(pts,[.3]+[.85]*7+[.3],mix(skin,hair,.48),"skin",14))
         # Sculpted eyebrow; curved across the orbital plane.
         brow_y=364.+(2.5 if mood=="surprised" else -1.5 if mood=="angry" else 0.)
         brow=[]
@@ -168,10 +186,10 @@ def face_model(identity,mood,gesture,phase):
             brow.append((xx,yy,profile_z(rows,xx,yy)+1.8))
         out.append(tube_model(brow,[.35,1.5,2.0,2.05,1.7,1.1,.3],hair,"hair",16))
     # Anatomical nose bridge and tip, each partially embedded into the head.
-    out.append(ellipsoid((0,343,30.),(4.8,9.5,5.8),skin))
-    out.append(ellipsoid((0,336,33.5),(6.4,5.4,6.8),mix(skin,"#d58367",.11)))
+    out.append(ellipsoid((0,343,29.),(4.4,9.0,4.5),skin))
+    out.append(ellipsoid((0,336,32.5),(5.8,5.0,5.5),mix(skin,"#d58367",.11)))
     for sign in (-1,1):
-        out.append(ellipsoid((sign*3.8,333.6,36.1),(2.,1.25,1.65),mix(skin,"#8e5046",.43)))
+        out.append(ellipsoid((sign*3.5,333.6,35.0),(1.7,1.0,1.3),mix(skin,"#8e5046",.43)))
     smile=mood=="happy"
     opening=3.8 if smile else 5.8 if mood=="surprised" else 1.0
     if gesture=="talk":
@@ -188,7 +206,7 @@ def face_model(identity,mood,gesture,phase):
             if teeth:
                 bottom=top-opening*.42*arch
                 top-=.25
-            g.append([(x,yy,profile_z(rows,x,yy)+(1.25 if teeth else .95)) for yy in np.linspace(bottom,top,5)])
+            g.append([(x,yy,profile_z(rows,x,yy)+(1.8 if teeth else 1.35)) for yy in np.linspace(bottom,top,5)])
         return g
     out.append(patch(mouth_grid(),mix(skin,"#713d38",.75),"mouth"))
     if opening>3.0 and mood!="surprised":
@@ -206,46 +224,52 @@ def face_model(identity,mood,gesture,phase):
             ring=[]
             for t in np.linspace(0,math.tau,33):
                 xx=x+12.6*math.cos(t); yy=350+12*math.sin(t)
-                ring.append((xx,yy,profile_z(rows,xx,yy)+7.3))
+                ring.append((xx,yy,profile_z(rows,xx,yy)+4.1))
             out.append(tube_model(ring,[1.45]*len(ring),frame,"leather",10))
-        out.append(tube_model([(-3.5,351.,35.5),(0,353.,37.),(3.5,351.,35.5)],[1.3]*3,frame,"leather",12))
+        out.append(tube_model([(-3.5,351.,33.),(0,353.,34.),(3.5,351.,33.)],[1.3]*3,frame,"leather",12))
     return out
 
 def hair_model(ident):
-    """Continuous scalp shell with sculpted swept locks, not flat lines."""
+    """Continuous sculpted scalp and integrated strands."""
     h=ident["body"].head; color=ident["hair"]
-    grid=[]
-    n=48
-    for t in np.linspace(.001,1,23):
+    shell=[(310,0,-5,h*.76,24),(325,0,-3,h+3,34),
+           (346,0,-2,h+5,35),(361,0,-2,h+5,35),
+           (375,0,-3,h*.86,29),(385,0,-4,h*.65,21),
+           (393,0,-5,h*.36,12),(399,0,-5,.1,.1)]
+    sh=np.asarray(shell)
+    grid=[]; n=72
+    for t in np.linspace(0,1,35):
         ring=[]
         for a in np.arange(n)*math.tau/n:
             front=math.sin(a)
-            end=1.55-.34*front
-            p=t*end
-            x=(h+3)*math.sin(p)*math.cos(a)
-            y=350+41*math.cos(p)
-            z=-5+34*math.sin(p)*math.sin(a)
-            ring.append((x,y,z))
+            end=344+20*front+2.6*math.sin(2*a+.65)*max(0.,front)
+            if ident["long"]:
+                end-=8*max(0.,-front)
+            y=399+(end-399)*t
+            rx=np.interp(y,sh[:,0],sh[:,3]); rz=np.interp(y,sh[:,0],sh[:,4]); cz=np.interp(y,sh[:,0],sh[:,2])
+            ridge=(.5+.5*math.cos(5*a+4.2*t))**2
+            amount=2.6*ridge*math.sin(math.pi*t)**.7
+            ring.append(((rx+amount)*math.cos(a),y,cz+(rz+amount)*math.sin(a)))
         grid.append(ring)
     grid=np.asarray(grid)
-    normal=unit((grid-np.array((0,350,-5)))/np.array(((h+3)**2,41**2,34**2)))
+    du=np.gradient(grid,axis=0); dv=np.roll(grid,-1,axis=1)-np.roll(grid,1,axis=1)
+    normal=unit(np.cross(du,dv))
+    radial=grid-np.array((0,350,-3))
+    normal=np.where((np.sum(normal*radial,axis=-1)<0)[:,:,None],-normal,normal)
     out=[grid_mesh(grid,normal,color,"hair")]
-    # Sculpted broad locks follow a common swept direction.
-    for j in range(5):
-        x=-26+j*7.2
-        points=[(x-5,368,20-j*.8),(x-6,378,20-j*.3),(x+3,389-j*.8,13),
-                (x+16,391-j*.9,2),(x+22,383,-7)]
-        out.append(swept([(*p,r,r*.70) for p,r in zip(points,(.5,5.8,6.0,4.3,.4))],
-                         mix(color,"#c59165",.045+(j%2)*.035),"hair",20,3))
     if ident["long"]:
+        out.append(loft([(286,0,-14,.1,.1),(295,0,-17,h*.80,9),
+                         (314,0,-22,h*.94,16),(340,0,-23,h*.98,17),
+                         (362,0,-19,h*.87,15),(375,0,-12,h*.58,12),
+                         (387,0,-8,.1,.1)],color,"hair",40,4))
         for sign in (-1,1):
-            for j in range(3):
-                x=sign*(h-3+j*4)
-                pts=[(sign*(h-7),365,-8-j*3),(x,349,-12-j*3),
-                     (x+sign*2,325,-14-j*3),(x-sign*2,305,-10-j*3),
-                     (x+sign*4,288+j*4,-6-j*3)]
-                out.append(swept([(*p,r,r*.85) for p,r in zip(pts,(5.,9.,10.,8.,.8))],
-                                 mix(color,"#a96f49",.04*j),"hair",22,3))
+            for j in range(2):
+                x=sign*(h-3+j*5)
+                pts=[(sign*(h-9),371,-5-j*6),(x,350,-9-j*7),
+                     (x+sign*2,329,-9-j*7),(x-sign*3,308,-6-j*8),
+                     (x+sign*3,289+j*5,-1-j*7)]
+                out.append(swept([(*p,r,r*.90) for p,r in zip(pts,(2.,10.,11.,9.,.3))],
+                                 mix(color,"#a96f49",.035*j),"hair",26,4))
     return out
 
 def body_model(ident,arms,legs,gesture,held):
@@ -258,24 +282,29 @@ def body_model(ident,arms,legs,gesture,held):
     torso=[(152,0,0,.2,.2),(157,0,0,b.hip*.78,b.depth*.78),
            (174,0,0,b.hip,b.depth),(199,0,0,b.waist,b.depth*.80),
            (224,0,0,b.waist+3,b.depth*.89),(253,0,1,b.shoulder*.87,b.depth),
-           (272,0,0,b.shoulder,b.depth*.88),(284,0,-1,b.shoulder*.76,b.depth*.62),
+           (272,0,0,b.shoulder,b.depth*.94),(280,0,-1,b.shoulder*.93,b.depth*.83),
+           (286,0,-1,b.shoulder*.66,b.depth*.64),
            (291,0,0,13,10),(294,0,0,.2,.2)]
-    out.append(loft([(137,0,0,.3,.3),(148,0,0,b.hip*.85,15),
-                     (166,0,0,b.hip,17),(177,0,0,b.hip*.93,14),(179,0,0,.3,.3)],
+    out.append(loft([(137,0,0,.3,.3),(148,0,0,b.hip*.85,18),
+                     (166,0,0,b.hip,21),(177,0,0,b.hip*.93,18),(179,0,0,.3,.3)],
                      pants,"cloth",32,3))
     for sign,(a,k,w) in zip((-1,1),legs):
-        out.append(limb_model(a,k,w,pants,[15.,15.,11.5,10.2,11.,8.2,7.9],"cloth"))
+        out.append(limb_model(a,k,w,pants,[16.5,16.2,13.3,11.8,12.3,9.5,8.6],"cloth"))
         # Rounded toe box and separate sole, anchored to the ankle.
         x,y,z=w
-        out.append(ellipsoid((x,y-10.6,z+8),(10.2,3.4,18.5),"#303136","leather"))
-        out.append(ellipsoid((x,y-5.6,z+7),(10.,8.1,17.4),"#494344","leather"))
-        out.append(ellipsoid((x,y-3.6,z-1),(9.3,9.2,10.),"#494344","leather"))
+        out.append(ellipsoid((x,y-10.6,z+8),(12.1,3.4,22.0),"#303136","leather"))
+        out.append(ellipsoid((x,y-5.6,z+7),(11.7,8.1,20.7),"#494344","leather"))
+        out.append(ellipsoid((x,y-3.6,z-1),(10.6,9.2,12.),"#494344","leather"))
     out.append(loft(torso,outer if jacket else shirt,"cloth",40,4))
     # Cylindrical neck sinks into the clavicle and supports the head.
     out.append(loft([(278,0,-1,11.,10.),(289,0,0,10.4,9.7),(308,0,0,10.5,10.),
                      (315,0,0,8.,8.)],skin,material="skin",segments=28,steps=3))
     for sign,(a,e,w) in zip((-1,1),arms):
         out.append(limb_model(a,e,w,skin,[10.2,10.4,8.6,7.6,8.1,5.8,5.1],"skin"))
+        # Inset shoulder socket and rounded cap overlap the sleeve and torso.
+        cap=a+np.array((-sign*2.8,4.3,0.))
+        out.append(ellipsoid(cap,(13.,15.,12.8),outer if jacket else shirt,
+                             "cloth",rings=18,segments=30))
         if jacket:
             cuff=e+(w-e)*.83
             out.append(limb_model(a,e,cuff,outer,[12.,12.4,10.5,9.3,9.7,7.6,7.3],"cloth"))
@@ -289,24 +318,24 @@ def body_model(ident,arms,legs,gesture,held):
         out.extend(hand_model(e,w,sign,shape,skin))
     if jacket:
         out.append(surface_strip(torso,lambda t:-9-3*(1-t),lambda t:9+3*(1-t),
-                                 161,289,shirt,"cloth",.8))
+                                 161,286,shirt,"cloth",1.6))
         for sign in (-1,1):
             def l(t):
                 return min(sign*(9+3*(1-t)),sign*(15+5*t))
             def r(t):
                 return max(sign*(9+3*(1-t)),sign*(15+5*t))
-            out.append(surface_strip(torso,l,r,165,285,mix(outer,"#ffffff",.07),"cloth",1.15))
+            out.append(surface_strip(torso,l,r,165,283,mix(outer,"#ffffff",.07),"cloth",2.15))
         if ident["outfit"] in ("business","student"):
             tie="#485d78" if ident["outfit"]=="student" else "#66514c"
             out.append(surface_strip(torso,lambda t:-(2.8+2.6*(1-t)),lambda t:2.8+2.6*(1-t),
-                                     194,281,tie,"cloth",1.8))
-            out.append(ellipsoid((0,283,profile_z(torso,0,283)+1.2),(4.6,4.5,2.2),tie,"cloth"))
+                                     194,281,tie,"cloth",2.8))
+            out.append(ellipsoid((0,283,profile_z(torso,0,283)+2.3),(4.6,4.5,2.2),tie,"cloth"))
     # Shaped collar wings and subtle placket details.
     for sign in (-1,1):
         g=[]
         for t in np.linspace(0,1,9):
             y=277+12*t; x=sign*(6+6*t)
-            g.append([(xx,y,profile_z(torso,xx,y)+1.3) for xx in np.linspace(x-4*(1-t),x+4*(1-t),7)])
+            g.append([(xx,y,profile_z(torso,xx,y)+2.5) for xx in np.linspace(x-4*(1-t),x+4*(1-t),7)])
         out.append(patch(g,mix(shirt,"#ffffff",.08),"cloth"))
     if not jacket:
         for y in (195,218,241,263):

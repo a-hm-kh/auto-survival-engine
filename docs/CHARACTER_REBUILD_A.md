@@ -26,3 +26,6 @@ Example scene:
 ```json
 {"style_mode":"character_v2","studio_backdrop":true,"characters":["Mira"],"camera":"medium","composition":"three-quarter view","action":"Mira smiles happily."}
 ```
+
+## Visual correction after the first 234-test pass
+The first review revealed shoulder gaps, bulging eyes, scalp holes and garment intersections. The revision uses inset shoulder sockets and caps, shared loft attachment geometry, shallow surface-conforming eyes with lids, a continuous sculpted scalp, thicker torso and legs, and wider shoes. Acceptance remains conditional on new images.

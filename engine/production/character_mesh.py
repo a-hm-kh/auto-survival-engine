@@ -72,9 +72,30 @@ def swept(rows,color,material="skin",segments=24,steps=3):
     normals=np.where((np.sum(normals*radial,axis=-1)<0)[:,:,None],-normals,normals)
     return grid_mesh(grid,normals,color,material)
 
-def loft(rows,color,material="skin",segments=36,steps=3):
-    """Vertical ring model, with separate width, front/back depth and offset."""
-    return swept([(x,y,z,rx,rz) for y,x,z,rx,rz in rows],color,material,segments,steps)
+@lru_cache(maxsize=128)
+def loft_rings(rows,steps=4):
+    return interp_rows(rows,steps)
+
+def loft(rows,color,material="skin",segments=36,steps=4):
+    """Horizontal rings: attachments use the same underlying surface."""
+    r=loft_rings(tuple(tuple(row) for row in rows),steps)
+    theta=np.arange(segments)*math.tau/segments
+    x=r[:,1,None]+r[:,3,None]*np.cos(theta)[None,:]
+    y=np.broadcast_to(r[:,0,None],x.shape)
+    z=r[:,2,None]+r[:,4,None]*np.sin(theta)[None,:]
+    grid=np.stack((x,y,z),axis=-1)
+    tangent=np.roll(grid,-1,axis=1)-np.roll(grid,1,axis=1)
+    n=unit(np.cross(np.gradient(grid,axis=0),tangent))
+    radial=grid-np.stack((r[:,1],r[:,0],r[:,2]),axis=-1)[:,None,:]
+    n=np.where((np.sum(n*radial,axis=-1)<0)[:,:,None],-n,n)
+    return grid_mesh(grid,n,color,material)
+
+def loft_front(rows,x,y,steps=4):
+    r=loft_rings(tuple(tuple(row) for row in rows),steps)
+    cx=np.interp(y,r[:,0],r[:,1])
+    rx=max(.05,np.interp(y,r[:,0],r[:,3]))
+    rz=np.interp(y,r[:,0],r[:,4]); cz=np.interp(y,r[:,0],r[:,2])
+    return cz+rz*math.sqrt(max(0.,1-((x-cx)/rx)**2))
 
 @lru_cache(maxsize=12)
 def sphere_grid(rings,segments):

@@ -79,3 +79,19 @@ class CharacterV2Tests(unittest.TestCase):
                 self.assertEqual(i.size,(320,480))
                 self.assertEqual(i.tobytes(),j.tobytes())
                 self.assertGreater(len(set(i.getdata())),200)
+
+    def test_loft_surface_and_attachment_sampler_agree(self):
+        from engine.production.character_mesh import loft,loft_front
+        rows=[(0,0,0,4,3),(10,0,1,9,5),(20,0,2,6,4),(30,0,0,2,1)]
+        m=loft(rows,'#aaaaaa',segments=40,steps=4)
+        for i in range(0,len(m.vertices),40):
+            p=m.vertices[i+10]
+            self.assertAlmostEqual(p[2],loft_front(rows,p[0],p[1]),places=6)
+
+    def test_inset_shoulder_sockets_and_deeper_torso(self):
+        for name in ('Mira','Alex','Business Jordan'):
+            b=identity(name)['body']
+            arms,_=pose(b)
+            self.assertGreaterEqual(b.depth,21)
+            for a,_,_ in arms:
+                self.assertAlmostEqual(abs(a[0]),b.shoulder-5)
