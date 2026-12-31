@@ -16,7 +16,7 @@ import tempfile
 from PIL import Image, ImageDraw, ImageFont
 
 from .cartoon_sets import draw_background, sky_palette, setting_kind
-from .cartoon_metric import metric_stage, metric_projection, pixels_per_metre, street_axis
+from .cartoon_metric import metric_stage, metric_projection, pixels_per_metre, street_axis, metric_room_projection
 from .cartoon_anatomy import anatomical_y, body_profile, body_x, stature_factors, gait, torso_dimensions, arm_pose, tapered_segments, hand_point, leg_pose, balance_shift
 from .cartoon_face import head_contour, facial_outline, eye_layout, nose_curve, mouth_expression, hairline_segments, feature_profile, face_turn, turned_eyes
 from .cartoon_cinema import (camera_name, camera_geometry, perspective_cast, apply_background_focus,
@@ -1033,6 +1033,10 @@ def _render_native(scene, output, width, height, time_seconds):
         else:
             projection=metric_projection(width,height,actors,camera,composition,
                                          horizon=projection["horizon"])
+    if actors and setting_kind(setting)=="indoor":
+        room_projection=metric_room_projection(width,height,actors,camera,composition)
+        if room_projection is not None:
+            projection=room_projection
     street_mode=_city_ground_mode(actors,width,setting)
     if projection.get("metric"):
         projection["street_axis"]=street_axis(width,actors,projection,street_mode)

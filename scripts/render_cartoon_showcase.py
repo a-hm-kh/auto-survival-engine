@@ -411,6 +411,14 @@ SCENES = {
         "setting":"A modern city pedestrian plaza.","characters":["Ava","Mira","Noah"],
         "camera":"wide","composition":"foreground and background, deep focus","action":"Mira talks to Ava.",
     },
+    "85_C4_door_and_windows": {
+        "setting":"A residential neighborhood city street.","characters":["Sam"],
+        "camera":"wide","composition":"character on the right","action":"Sam stands near the building entrance.",
+    },
+    "86_C4_room_door": {
+        "setting":"A bright living room.","characters":["Mira"],
+        "camera":"medium","composition":"character on the left","action":"Mira stands near the doorway.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

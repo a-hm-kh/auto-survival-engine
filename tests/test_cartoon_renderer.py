@@ -959,6 +959,21 @@ class CartoonRendererTests(unittest.TestCase):
             self.assertAlmostEqual((v[0][1]-v[3][1])/(v[1][1]-v[2][1]),2)
             self.assertEqual(project(x,1.55,4,p)[1],p["horizon"])
 
+    def test_c4_doors_windows_and_tables_use_real_dimensions(self):
+        from engine.production.cartoon_metric import opening_dimensions,metric_room_projection,DOOR,HUMAN,TABLE
+        from engine.production.cartoon_renderer import _scene_layout
+        actors,_=_scene_layout(540,960,["Ava"],"medium","center","rest",[])
+        p=metric_room_projection(540,960,actors,"medium")
+        if p is not None:
+            d=opening_dimensions(actors[0]["floor"],p)
+            self.assertAlmostEqual(d["door_h"]/(390*actors[0]["scale"]),DOOR/HUMAN)
+            self.assertAlmostEqual(d["table_h"]/d["door_h"],TABLE/DOOR)
+        for k in (30,100,200):
+            d=opening_dimensions(400+k*1.55,{"horizon":400,"eye_m":1.55})
+            self.assertAlmostEqual(d["door_h"],k*2.12)
+            self.assertAlmostEqual(d["table_h"],k*.76)
+            self.assertGreater(d["door_h"],d["window_h"])
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

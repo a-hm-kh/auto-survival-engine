@@ -108,6 +108,7 @@ def draw_metric_city(draw,w,h,mode,street_mode,district,projection):
             traditional_house(draw,l,t,r,b,k*.52,color,mode,district=="historic")
         else:
             facade(draw,l,t,r,b,k*.65,color,mode,"glass" if i%2 else "stone")
+        draw_metric_openings(draw,l,t,r,b,k,height,mode,color)
     base=projection["base"]
     paving="#b9b4a7" if mode=="day" else "#777c86"
     draw.rectangle((0,base,w,h),fill=paving)
@@ -241,3 +242,80 @@ def draw_metric_side_walls(draw,w,h,mode,district,projection):
                 wall(z+.50,z+.56,y+1.12,y+2.30,tint(color,"#e1d5c1",.54))
                 z+=1.85
         wall(z_near,far_depth,height-.15,height,tint(color,"#efe3ce",.38))
+
+
+def opening_dimensions(row,projection):
+    k=pixels_per_metre(row,projection)
+    return {"door_h":DOOR*k,"door_w":.92*k,"window_h":1.18*k,"window_w":1.24*k,
+            "table_h":TABLE*k,"storey":STOREY*k}
+
+
+def draw_metric_openings(draw,l,t,r,b,k,height,mode,color):
+    from .cartoon_architecture import tint
+    # Replace arbitrary miniature lower floors with measured entrances.
+    bw=r-l; ground_top=b-STOREY*k
+    dark=tint(color,"#394857",.51); trim=tint(color,"#e7d9c0",.45)
+    sw=max(1,round(k*.035))
+    draw.rectangle((l+bw*.04,ground_top,r-bw*.04,b),fill=tint(color,dark,.16))
+    x=l+bw*.50
+    dh=DOOR*k; dw=.92*k
+    draw.rectangle((x-dw*.5,b-dh,x+dw*.5,b),fill=dark)
+    draw.rectangle((x-dw*.43,b-dh+k*.06,x+dw*.43,b-k*.04),fill="#839ca2" if mode=="day" else "#c8b98f")
+    draw.ellipse((x+dw*.25-sw,b-.95*k-sw,x+dw*.25+sw,b-.95*k+sw),fill=trim)
+    for sign in (-1,1):
+        cx=x+sign*bw*.28
+        ww=min(1.24*k,bw*.24); wh=1.18*k
+        y=b-.86*k-wh
+        draw.rectangle((cx-ww/2,y,cx+ww/2,y+wh),fill=dark,outline=trim,width=sw)
+        draw.rectangle((cx-ww*.43,y+sw,cx+ww*.43,y+wh-sw),fill="#91b0b8" if mode=="day" else "#e4c791")
+        draw.line((cx,y,cx,y+wh),fill=trim,width=sw)
+        draw.line((cx-ww/2,y+wh*.55,cx+ww/2,y+wh*.55),fill=trim,width=sw)
+
+
+def metric_room_projection(w,h,actors,camera,composition=""):
+    if not actors or camera in ("close_up","medium_close_up","extreme_close_up"):
+        return None
+    # Rear wall lies at ~70% of the closest full-height actor's magnification.
+    lead=max(actors,key=lambda a:a["floor"])
+    k=lead["scale"]/lead.get("stature",1)*RIG/HUMAN
+    eye=1.48
+    horizon=lead["floor"]-eye*k
+    base=horizon+eye*k*.70
+    if base<h*.20 or base>h*.90 or horizon<0:
+        return None
+    return {"vx":w*.50,"horizon":horizon,"base":base,"reference":k*HUMAN/RIG,
+            "eye":eye*RIG/HUMAN,"eye_m":eye,"focal":h*.88,
+            "metric_room":True}
+
+
+def draw_room_scale_cues(image,projection,words,mode):
+    """A full-sized door and grounded cabinet/desk on a calibrated rear wall."""
+    from PIL import ImageDraw
+    from .cartoon_architecture import tint
+    w,h=image.size
+    d=ImageDraw.Draw(image)
+    base=projection["base"]
+    k=pixels_per_metre(base,projection)
+    if k<=0:
+        return
+    cool=any(word in words for word in ("office","classroom","library"))
+    wall="#d1d9d3" if cool else "#ddc7ae"
+    if mode=="night":
+        wall=tint(wall,"#60718a",.40)
+    dim=opening_dimensions(base,projection)
+    # Clear a bounded wall patch before painting a door. On narrow views
+    # retain the window on the left and place the doorway on the right.
+    dw=dim["door_w"]; dh=dim["door_h"]
+    cx=w*.81
+    if dw>w*.28:
+        # The camera crop may show only part of a physically wide doorway.
+        cx=w*.96
+    l=cx-dw/2;r=cx+dw/2;t=base-dh
+    d.rectangle((l-k*.10,t-k*.10,r+k*.10,base),fill=wall)
+    frame=tint(wall,"#665d51",.48); leaf=tint(wall,"#9a8163",.45)
+    sw=max(1,round(k*.04))
+    d.rectangle((l,t,r,base),fill=frame)
+    d.rectangle((l+sw*2,t+sw*2,r-sw*2,base),fill=leaf)
+    d.rectangle((l+k*.14,t+k*.16,r-k*.14,base-k*.13),outline=tint(leaf,frame,.40),width=sw)
+    handle_x=l+dw*.79; handle_y=base-.98*k
+    d.ellipse((handle_x-sw,handle_y-sw,handle_x+sw,handle_y+sw),fill="#d8c59d",outline=frame)

@@ -8,7 +8,7 @@ from .cartoon_architecture import facade, architecture_style, historical_trim, p
 from .cartoon_nature import landscape
 from .cartoon_landmarks import seaside, draw_landmark
 from .cartoon_cinema import ground_x, ground_rows
-from .cartoon_metric import draw_metric_city
+from .cartoon_metric import draw_metric_city, draw_room_scale_cues
 
 
 def mix(a,b,t):
@@ -389,6 +389,8 @@ def draw_background(image,setting,visual_type,ground_ratio=None,visual_intent=""
     ground=int(h*((.72 if kind in ("city","coast") else .70) if ground_ratio is None else ground_ratio))
     if kind=="indoor":
         room(image,ground,words or intent,mode,projection)
+        if projection and projection.get("metric_room"):
+            draw_room_scale_cues(image,projection,words or intent,mode)
         return kind
     gradient(image,top,bottom)
     draw=ImageDraw.Draw(image)
