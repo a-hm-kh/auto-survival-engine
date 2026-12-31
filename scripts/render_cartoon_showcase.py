@@ -471,6 +471,10 @@ SCENES = {
         "setting":"A studio room at sunset.","characters":["Ava"],"camera":"close_up",
         "composition":"light from the left","action":"Ava smiles.",
     },
+    "100_V05_fabric_and_shoes": {
+        "setting":"A bright studio room.","characters":["Noah","Sam","Taylor"],
+        "camera":"medium","composition":"light from the right","action":"Noah stands with Sam and Taylor.",
+    },
     "07_wide_group": {
         "setting": "A city street.", "characters": ["Alex", "Mira", "Jordan", "Noah"],
         "action": "Alex waves hello to the group.",

@@ -1053,6 +1053,13 @@ class CartoonRendererTests(unittest.TestCase):
         self.assertNotEqual(a.tobytes(),b.tobytes())
         self.assertGreater(len(set(a.getdata())),len(set(b.getdata())))
 
+    def test_volume_05_fabric_and_leather_are_distinct_and_deterministic(self):
+        from engine.production.cartoon_volume import material_tile
+        a=material_tile("#344957","cloth",1)
+        b=material_tile("#344957","leather",1)
+        self.assertNotEqual(a.tobytes(),b.tobytes())
+        self.assertEqual(a.tobytes(),material_tile("#344957","cloth",1).tobytes())
+
     def test_prop_aliases_do_not_match_unrelated_words(self):
         from engine.production.cartoon_renderer import _prop_kinds
         self.assertEqual(_prop_kinds("cardboard box"),["box"])

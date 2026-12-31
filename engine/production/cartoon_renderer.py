@@ -357,10 +357,10 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     hip=profile["hip"]
     waist=profile["waist"]*build
     part="pelvis"
-    path([((-30*waist,hip-14),(-34*waist,hip-5),(-34*waist,hip+8),(-26*waist,hip+19)),
+    volume_path([((-30*waist,hip-14),(-34*waist,hip-5),(-34*waist,hip+8),(-26*waist,hip+19)),
           ((-26*waist,hip+19),(-12,hip+22),(12,hip+22),(26*waist,hip+19)),
           ((26*waist,hip+19),(34*waist,hip+8),(34*waist,hip-5),(30*waist,hip-14)),
-          ((30*waist,hip-14),(12,hip-18),(-12,hip-18),(-30*waist,hip-14))],pants)
+          ((30*waist,hip-14),(12,hip-18),(-12,hip-18),(-30*waist,hip-14))],pants,"cloth",_shade(pants,INK,.62))
     part="rig"
     for sign,end,lift in sorted(stepping,key=lambda item:-item[2]):
         root,knee,ankle=leg_pose(profile,build,sign,end,lift,shift)
@@ -377,11 +377,11 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         # Keep shoes slender relative to the shins, with a coherent sole.
         part="body"
         end*=profile["stance"]
-        path([((end-8,366-lift),(end-11,370-lift),(end-16,375-lift),(end-16,381-lift)),
+        volume_path([((end-8,366-lift),(end-11,370-lift),(end-16,375-lift),(end-16,381-lift)),
               ((end-16,381-lift),(end-16,388-lift),(end-11,390-lift),(end-4,390-lift)),
               ((end-4,390-lift),(end+7,390-lift),(end+15,390-lift),(end+16,385-lift)),
               ((end+16,385-lift),(end+17,378-lift),(end+9,373-lift),(end+7,367-lift)),
-              ((end+7,367-lift),(end,365-lift),(end-5,365-lift),(end-8,366-lift))],"#303944", "#27333c")
+              ((end+7,367-lift),(end,365-lift),(end-5,365-lift),(end-8,366-lift))],"#303944","leather","#27333c")
         line([(end-13,385-lift),(end-5,387-lift),(end+13,385-lift)],"#919da0",1.3)
         for d in (-4,1,6):
             line([(end+d-3,373-lift),(end+d+1,375-lift)],"#85949b",1.1)
@@ -455,10 +455,10 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
     line([(-30*b,257),(-14*b,260),(14*b,260),(30*b,257)],seam,1.2)
     if outerwear==2:
         # Fitted open jacket; small lapels are connected to the collar.
-        path([((-neck,137),(-7,145),(7,145),(neck,137)),
+        volume_path([((-neck,137),(-7,145),(7,145),(neck,137)),
               ((neck,137),(12,180),(11,221),(12,263)),
               ((12,263),(5,264),(-5,264),(-12,263)),
-              ((-12,263),(-11,221),(-12,180),(-neck,137))],pale,None)
+              ((-12,263),(-11,221),(-12,180),(-neck,137))],pale,"cloth",None)
         for sign in (-1,1):
             poly([(sign*neck,137),(sign*24*b,144),(sign*13*b,176),
                   (sign*7,153)],shirt_light,seam)
@@ -474,10 +474,10 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
         for sign in (-1,1):
             line([(sign*9,155),(sign*11,174)],pale,1.4)
             ellipse(sign*11-1,173,sign*11+1,177,seam)
-        path([((-25,222),(-15,220),(15,220),(25,222)),
+        volume_path([((-25,222),(-15,220),(15,220),(25,222)),
               ((25,222),(22,234),(22,239),(24,243)),
               ((24,243),(12,246),(-12,246),(-24,243)),
-              ((-24,243),(-22,239),(-22,234),(-25,222))],_shade(shirt,highlight,.06),seam,max(1,round(s)))
+              ((-24,243),(-22,239),(-22,234),(-25,222))],_shade(shirt,highlight,.06),"cloth",seam,max(1,round(s)))
         line([(-30*b,257),(-12,259),(12,259),(30*b,257)],seam,1.4)
     elif garment==0:
         # Fold-down collar with a narrow centre placket.
@@ -494,10 +494,15 @@ def _draw_character(draw, cx, floor, s, name, mood, gesture, phase, motion, inde
                   ((-10,194),(-10,201),(-10,208),(-10,214)),
                   ((-10,214),(-16,219),(-22,219),(-27,214)),
                   ((-27,214),(-27,208),(-27,200),(-27,194))],_shade(shirt,highlight,.06),seam,max(1,round(s)))
-    # Local cloth folds taper away from load-bearing seams.
+    # Soft, narrow fabric folds emanate from the armhole and hem.
     for sign in (-1,1):
-        line([(sign*30*b,173),(sign*26*b,180),(sign*25*b,187)],seam,1)
-        line([(sign*27*b,245),(sign*20*b,249),(sign*15*b,249)],shirt_light,1)
+        q=sign*b
+        path([((30*q,171),(28*q,175),(24*q,184),(22*q,190)),
+              ((22*q,190),(26*q,185),(30*q,177),(30*q,171))],
+             _shade(shirt,INK,.13),None)
+        path([((28*q,243),(25*q,248),(20*q,251),(13*q,251)),
+              ((13*q,251),(19*q,249),(25*q,245),(28*q,243))],
+             _shade(shirt,highlight,.17),None)
 
     # Rounded face geometry with modest ears and curved jaw planes.
     part="head"
