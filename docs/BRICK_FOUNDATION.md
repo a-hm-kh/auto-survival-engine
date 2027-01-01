@@ -40,3 +40,7 @@ Owner accepted first motion sample but requested smoother motion and higher reso
 
 ## Environment A — static enrichment
 The owner accepted motion smoothing and requested richer sets. New planned Brick scenes use brick_environment rich; old direct scenes without metadata retain classic. The option is inherited in video export and included in the static view cache. Six sets gain distinct architecture, skyline, planters, conifers, fountain, street furniture, cabinets, wall art and clocks, away from cast corridors and road lanes. Ten additional visual scenes; three regression tests. No character geometry, frame rate, shader or dependency changes. Groups B–D handle crowds, interactions and cinematic staging. Visual approval remains required.
+
+
+## Environment A.1 — continuous world and depth
+Owner requested removal of visible world edges and clearer spatial separation. Rich sets now use a true pinhole perspective with near-plane triangle clipping and reciprocal-depth interpolation; classic remains orthographic and unchanged. Infinite ray-plane ground continuation blends with distant finite ground and atmospheric color, with the same depth buffer and perspective for shadows. Staggered city buildings and three skyline rows, distant conifers and residential silhouettes add physical depth. Tests cover distance scale, occlusion, near clipping and continuous ground. Visual acceptance required. No change to output FPS or character geometry.

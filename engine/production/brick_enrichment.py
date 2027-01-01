@@ -48,9 +48,9 @@ def sign(x,y,z):
             tile((13,4,1),"#f0ead6",(x+10,y+213,z+3.2),rz(.6))]
 
 def city_fronts(night):
-    out=building(320,2,"#c3a58c",(-392,0,-456),"shop",night)
+    out=building(320,2,"#c3a58c",(-350,0,-494),"shop",night)
     out+=building(320,2,"#b1c7c4",(0,0,-456),"office",night)
-    out+=building(320,1,"#c19b83",(392,0,-456),"shop",night)
+    out+=building(320,1,"#c19b83",(350,0,-410),"shop",night)
     z=-379.
     out.append(molded((138,13,42),"#456f80",(0,257,z+16),2.))
     out.append(molded((136,24,6),"#d6d9c9",(0,284,z+3),2.))
@@ -61,12 +61,16 @@ def city_fronts(night):
         for xx in np.linspace(x-33,x+33,5):
             out.append(tile((3,32,3),"#546873",(xx,430,z+26)))
         out.append(molded((74,5,5),"#546873",(x,447,z+26),1.))
-    for x,h,c in ((-190,775,"#9aaeb4"),(205,590,"#a8b9b5")):
+    for x,h,c in ((-430,690,"#9aaeb4"),(-190,775,"#9aaeb4"),(205,590,"#a8b9b5"),(430,750,"#b0b4ae")):
         out.append(tile((230,h,120),c,(x,h/2,-680)))
         out.append(tile((238,12,128),"#758c96",(x,h+6,-680)))
         for y in range(370,int(h)-30,92):
             for dx in (-68,0,68):
                 out.append(tile((34,55,2),"#e2c785" if night else "#7797a6",(x+dx,y,-619)))
+    # A third row of inexpensive skyline volumes closes distant gaps.
+    for x,h,c in ((-650,860,"#a4b4bb"),(-320,940,"#9eafb9"),(60,840,"#b0bdc0"),(390,990,"#9aaeb8"),(680,720,"#a9b7b9")):
+        out.append(tile((280,h,150),c,(x,h/2,-1030)))
+        out.append(tile((290,12,160),mix(c,"#6f8594",.22),(x,h+6,-1030)))
     return out
 
 def fountain(x,y,z):
@@ -111,6 +115,10 @@ def additions(kind,night):
         add(planter(-305,0,-325));add(planter(76,0,-292,True))
         add(planter(-191,.7,126,True));add(planter(176,.7,127))
         add(bin_(385,.7,125))
+        for x,z,h in ((-410,-620,250),(0,-670,280),(365,-690,260),(610,-620,245)):
+            add(pine(x,0,z,h),False)
+        for x,h in ((-510,330),(35,355),(530,320)):
+            add([tile((250,h,160),"#b8b5a0",(x,h/2,-820))],False)
         for x,z in ((-110,-276),(280,-306)):
             add([molded((54,43,6),"#e6d6b9",(x,329,z+4),2.),
                  tile((42,31,2),"#7899a7",(x,329,z+8))],False)
@@ -121,6 +129,8 @@ def additions(kind,night):
         add(planter(-125,-2,-205));add(planter(145,-2,-210))
         add(planter(-125,-2,25,True));add(planter(130,-2,25,True))
         add(bin_(314,-2,12))
+        for x,z,h in ((-550,-780,330),(-300,-710,280),(-60,-900,340),(230,-760,300),(510,-810,350)):
+            add(pine(x,-2,z,h),False)
     else:
         add(clock(0,330,-272),False)
         if kind=="office":

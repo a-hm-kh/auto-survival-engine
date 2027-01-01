@@ -114,7 +114,7 @@ def project_shadow(vertices,normal,key,contact=False):
     heights=np.maximum(0.,v@n)
     return v-heights[:,None]*light[None,:]/denom
 
-def _project_mask(im,meshes,normal,key,scale,cx,floor,origin,mode,contact=False):
+def _project_mask(im,meshes,normal,key,scale,cx,floor,origin,mode,contact=False,perspective=None):
     """Rasterize the projected mesh silhouette into a bounded local mask."""
     items=[]
     origin=np.asarray(origin)
@@ -122,8 +122,14 @@ def _project_mask(im,meshes,normal,key,scale,cx,floor,origin,mode,contact=False)
         v=m.vertices-origin
         if contact and float(np.min(v@normal))>2.0:continue
         p=project_shadow(v,normal,key,contact)+origin
-        points=np.stack((cx+p[:,0]*scale,floor-p[:,1]*scale),axis=1)
-        items.append((points,m.triangles))
+        if perspective is None:
+            points=np.stack((cx+p[:,0]*scale,floor-p[:,1]*scale),axis=1)
+            items.append((points,m.triangles))
+        else:
+            from .brick_perspective import screen_points,clip_triangle
+            for ids in m.triangles:
+                for tri,_ in clip_triangle(p[ids],m.normals[ids],perspective):
+                    items.append((screen_points(tri,scale,cx,floor,perspective),((0,1,2),)))
     if not items:return
     allp=np.concatenate([p for p,_ in items])
     blur=max(.7,scale*(1.15 if contact else 4.2 if mode=="overcast" else 3.2))
@@ -142,9 +148,9 @@ def _project_mask(im,meshes,normal,key,scale,cx,floor,origin,mode,contact=False)
     color=(31,39,60) if mode=="night" else (72,66,68) if mode=="dusk" else (65,75,88)
     im.paste(color,(l,t,r,b),mask)
 
-def ground_shadows(im,meshes,normal,key,scale,cx,floor,origin,mode):
-    _project_mask(im,meshes,normal,key,scale,cx,floor,origin,mode)
-    _project_mask(im,meshes,normal,key,scale,cx,floor,origin,mode,contact=True)
+def ground_shadows(im,meshes,normal,key,scale,cx,floor,origin,mode,*,perspective=None):
+    _project_mask(im,meshes,normal,key,scale,cx,floor,origin,mode,perspective=perspective)
+    _project_mask(im,meshes,normal,key,scale,cx,floor,origin,mode,contact=True,perspective=perspective)
 
 def studio_background(w,h,mode):
     """Seamless cyclorama with mild upper softbox and lower floor falloff."""

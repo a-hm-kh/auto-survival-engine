@@ -151,11 +151,13 @@ def vertex_colors(normals,base,material,key,mode):
         illumination*=np.array((1.,.83,.72))
     return np.clip(illumination,0,1)**(1/2.2)*255.
 
-def rasterize(meshes,width,height,scale,cx,floor,yaw=0.,key=-1,mode="day",*,pixel_shader=None):
+def rasterize(meshes,width,height,scale,cx,floor,yaw=0.,key=-1,mode="day",*,pixel_shader=None,perspective=None):
     """Returns RGBA image and a depth buffer. Positive z wins at each pixel."""
     zbuf=np.full((height,width),-np.inf,dtype=np.float32)
     rgb=np.zeros((height,width,4),dtype=np.uint8)
     rot=rotation_y(yaw)
+    if perspective is not None:
+        from .brick_perspective import screen_points,clip_triangle
     if pixel_shader is not None:
         # Deferred shading: record only the nearest surface normal/material.
         # Shade visible pixels in batches, not repeatedly per triangle.
@@ -173,41 +175,54 @@ def rasterize(meshes,width,height,scale,cx,floor,yaw=0.,key=-1,mode="day",*,pixe
         p=mesh.vertices@rot.T
         norms=mesh.normals@rot.T
         colors=vertex_colors(norms,mesh.color,mesh.material,key,mode) if pixel_shader is None else None
-        p[:,0]=p[:,0]*scale+cx
-        p[:,1]=floor-p[:,1]*scale
+        if perspective is None:
+            p[:,0]=p[:,0]*scale+cx
+            p[:,1]=floor-p[:,1]*scale
         for ids in mesh.triangles:
-            a,b,c=p[ids]
-            l=max(0,int(math.floor(min(a[0],b[0],c[0]))))
-            r=min(width,int(math.ceil(max(a[0],b[0],c[0])))+1)
-            t=max(0,int(math.floor(min(a[1],b[1],c[1]))))
-            d=min(height,int(math.ceil(max(a[1],b[1],c[1])))+1)
-            if l>=r or t>=d:
-                continue
-            den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1])
-            if abs(den)<1e-9:
-                continue
-            xx=np.arange(l,r)[None,:]+.5
-            yy=np.arange(t,d)[:,None]+.5
-            w0=((b[1]-c[1])*(xx-c[0])+(c[0]-b[0])*(yy-c[1]))/den
-            w1=((c[1]-a[1])*(xx-c[0])+(a[0]-c[0])*(yy-c[1]))/den
-            w2=1-w0-w1
-            z=w0*a[2]+w1*b[2]+w2*c[2]
-            view=zbuf[t:d,l:r]
-            m=(w0>=-1e-7)&(w1>=-1e-7)&(w2>=-1e-7)&(z>view)
-            if not m.any():
-                continue
-            view[m]=z[m]
-            patch_rgb=rgb[t:d,l:r]
-            if pixel_shader is None:
-                col=colors[ids]
-                values=w0[m,None]*col[0]+w1[m,None]*col[1]+w2[m,None]*col[2]
-                patch_rgb[m,:3]=np.clip(values,0,255).astype(np.uint8)
-            else:
-                n=norms[ids]
-                interpolated=w0[m,None]*n[0]+w1[m,None]*n[1]+w2[m,None]*n[2]
-                normalbuf[t:d,l:r][m]=interpolated
-                materialbuf[t:d,l:r][m]=mid
-            patch_rgb[m,3]=255
+            triangles=[(p[ids],norms[ids])] if perspective is None else clip_triangle(p[ids],norms[ids],perspective)
+            for tri,tri_n in triangles:
+                if perspective is not None:
+                    xy=screen_points(tri,scale,cx,floor,perspective)
+                    tri=np.column_stack((xy,tri[:,2]))
+                a,b,c=tri
+                l=max(0,int(math.floor(min(a[0],b[0],c[0]))))
+                r=min(width,int(math.ceil(max(a[0],b[0],c[0])))+1)
+                t=max(0,int(math.floor(min(a[1],b[1],c[1]))))
+                d=min(height,int(math.ceil(max(a[1],b[1],c[1])))+1)
+                if l>=r or t>=d:
+                    continue
+                den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1])
+                if abs(den)<1e-9:
+                    continue
+                xx=np.arange(l,r)[None,:]+.5
+                yy=np.arange(t,d)[:,None]+.5
+                w0=((b[1]-c[1])*(xx-c[0])+(c[0]-b[0])*(yy-c[1]))/den
+                w1=((c[1]-a[1])*(xx-c[0])+(a[0]-c[0])*(yy-c[1]))/den
+                w2=1-w0-w1
+                if perspective is None:
+                    z=w0*a[2]+w1*b[2]+w2*c[2]
+                else:
+                    inv=1./(perspective[2]-np.array([a[2],b[2],c[2]]))
+                    q=w0*inv[0]+w1*inv[1]+w2*inv[2]
+                    q=np.maximum(q,1e-12)
+                    w0,w1,w2=w0*inv[0]/q,w1*inv[1]/q,w2*inv[2]/q
+                    z=perspective[2]-1./q
+                view=zbuf[t:d,l:r]
+                m=(w0>=-1e-7)&(w1>=-1e-7)&(w2>=-1e-7)&(z>view)
+                if not m.any():
+                    continue
+                view[m]=z[m]
+                patch_rgb=rgb[t:d,l:r]
+                if pixel_shader is None:
+                    col=colors[ids] if perspective is None else vertex_colors(tri_n,mesh.color,mesh.material,key,mode)
+                    values=w0[m,None]*col[0]+w1[m,None]*col[1]+w2[m,None]*col[2]
+                    patch_rgb[m,:3]=np.clip(values,0,255).astype(np.uint8)
+                else:
+                    n=tri_n
+                    interpolated=w0[m,None]*n[0]+w1[m,None]*n[1]+w2[m,None]*n[2]
+                    normalbuf[t:d,l:r][m]=interpolated
+                    materialbuf[t:d,l:r][m]=mid
+                patch_rgb[m,3]=255
     if pixel_shader is not None:
         flat=materialbuf.ravel()
         normals=normalbuf.reshape(-1,3)

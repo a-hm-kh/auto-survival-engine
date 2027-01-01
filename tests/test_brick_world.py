@@ -116,3 +116,33 @@ class BrickWorldTests(unittest.TestCase):
                     self.assertEqual(im.size,(320,480))
                     frames.append(np.asarray(im).copy())
             self.assertGreater(np.count_nonzero(np.any(frames[0]!=frames[1],axis=-1)),1500)
+
+    def test_rich_perspective_scale_and_occlusion(self):
+        from engine.production.brick_perspective import lens,screen_points,clip_triangle
+        from engine.production.character_mesh import rasterize
+        cam=lens((0,0,0),1.,540)
+        a=screen_points(np.array([[-50.,0.,0.],[50.,0.,0.]]),1.,270,480,cam)
+        b=screen_points(np.array([[-50.,0.,-500.],[50.,0.,-500.]]),1.,270,480,cam)
+        self.assertLess(b[1,0]-b[0,0],a[1,0]-a[0,0])
+        near=tile((30,30,2),"#bb4422",(0,0,30))
+        far=tile((60,60,2),"#2244bb",(0,0,-80))
+        im,z=rasterize([near,far],120,120,1.,60,60,perspective=cam)
+        self.assertGreater(z[60,60],25.)
+        p=np.array([[0.,0.,0.],[20.,0.,cam[2]+10.],[0.,20.,0.]])
+        tris=clip_triangle(p,np.ones((3,3)),cam)
+        self.assertEqual(len(tris),2)
+        self.assertTrue(all(np.max(v[:,2])<=cam[2]-8.+1e-7 for v,n in tris))
+
+    def test_endless_ground_covers_foreground_and_has_no_finite_edge(self):
+        from engine.production.brick_perspective import endless_ground,lens
+        from engine.production.brick_geometry import rx
+        rot=rx(math.radians(19))
+        target=rot@np.array((0.,180.,100.))
+        cam=lens(target,1.,320)
+        im=Image.new("RGB",(320,480),"#b4c8d0")
+        rgb,z,mask=endless_ground(320,480,1.,160-target[0],280+target[1],cam,
+                                 rot@np.array((0.,1.,0.)),(140,160,130),im)
+        self.assertTrue(mask[-1].all())
+        self.assertTrue(np.isfinite(z[-1]).all())
+        self.assertTrue(np.any(~mask))
+        self.assertEqual(rgb.shape,(480,320,3))
