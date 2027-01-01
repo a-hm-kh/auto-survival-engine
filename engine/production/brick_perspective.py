@@ -6,8 +6,9 @@ The tuple (target_x,target_y,camera_z,distance) is immutable for cache keys.
 import numpy as np
 import math
 
-def lens(target,scale,width):
-    distance=max(450.,width/scale*1.75)
+def lens(target,scale,width,*,focal_ratio=1.75):
+    if not math.isfinite(focal_ratio) or focal_ratio<=0:raise ValueError("invalid focal ratio")
+    distance=max(450.,width/scale*focal_ratio)
     return (float(target[0]),float(target[1]),float(target[2])+distance,distance)
 
 def screen_points(p,scale,cx,floor,camera):

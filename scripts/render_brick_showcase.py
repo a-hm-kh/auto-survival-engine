@@ -69,6 +69,10 @@ SCENES={
 "59_aerial_traffic":{"style_mode":"brick_world","characters":[],"visual_type":"environment","setting":"A city street","narration":"في المدينة يوجد ازدحام مروري خانق","camera":"wide","brick_environment":"rich","studio_backdrop":False},
 "60_eye_park_wide":{"style_mode":"brick_world","characters":["Mira"],"setting":"A garden park","camera":"wide","composition":"left three-quarter","brick_environment":"rich","studio_backdrop":False},
 "61_eye_office_close":{"style_mode":"brick_world","characters":["Business Jordan glasses"],"setting":"An office","camera":"close_up","composition":"front view","brick_environment":"rich","studio_backdrop":False},
+"62_metric_city_wide":{"characters":["Mira"],"setting":"A city street","camera":"wide","brick_environment":"rich","studio_backdrop":False},
+"63_metric_city_aerial":{"characters":[],"visual_type":"environment","setting":"A city street","narration":"There is heavy traffic in the city","camera":"wide","brick_environment":"rich","studio_backdrop":False},
+"64_metric_residential":{"characters":["Alex"],"setting":"A residential house","camera":"wide","brick_environment":"rich","studio_backdrop":False},
+"65_metric_park":{"characters":["Mira","Alex"],"setting":"A garden park","camera":"wide","brick_environment":"rich","studio_backdrop":False},
 }
 def main():
     ap=argparse.ArgumentParser()

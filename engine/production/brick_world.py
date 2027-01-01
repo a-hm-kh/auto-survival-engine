@@ -20,6 +20,7 @@ from .brick_enrichment import profile as environment_profile, additions, city_fr
 from .brick_perspective import lens,endless_ground,distance_haze
 from .brick_director import camera_pose,traffic_overview,shot_kind
 from .brick_traffic import queue_assets
+from .brick_scale import affine,road_anchor,road_z,FRONT_LANE,ROAD_MAX,ROAD_MIN
 
 KINDS=("street","house","office","living_room","classroom","park")
 def world_kind(scene):
@@ -84,21 +85,25 @@ def outdoor(kind,night,rich=False):
             buildings+=building(320,s,c,(x,0,-456),"shop",night)
         if rich:
             buildings=city_fronts(night)
-        car_parts=car((120,-4,-79),"#bf6350")
+        car_parts=car((120,-4,-79),"#bf6350",metric=rich)
         objects=buildings+car_parts
-        small=lamp((-278,0,190),night)+bench((270,0,260))+tree((-410,0,220))
+        small=lamp((-278,0,190),night,metric=rich)+bench((270,0,260))+tree((-410,0,220),metric=rich)
         objects+=small
         return Set(ground,objects,((-75,1,205),(80,1,205),(230,1,205)),(0,210,100),car_parts+small,vehicle=tuple(car_parts),vehicle_origin=(120,-4,-79))
     if kind=="house":
         ground=street_ground()
-        objects=house((-110,0,-380),night)+house((280,0,-410),night)
-        small=tree((-340,0,220))+tree((350,0,-300))+bench((275,0,240))
-        car_parts=car((-125,-4,-80),"#648fa5")
+        if rich:
+            objects=house((-360,0,-576),night,width=600.,depth=600.)+house((380,0,-606),night,width=600.,depth=600.)
+            small=tree((-740,0,220),metric=True)+tree((740,0,-300),metric=True)+bench((275,0,240))
+        else:
+            objects=house((-110,0,-380),night)+house((280,0,-410),night)
+            small=tree((-340,0,220))+tree((350,0,-300))+bench((275,0,240))
+        car_parts=car((-125,-4,-80),"#648fa5",metric=rich)
         objects+=small+car_parts
         # Short front garden fence segments, leaving the entrance open.
-        for x in (-300,-252,-204,120,168,216):
+        for x in ((-660,-612,-564,620,668,716) if rich else (-300,-252,-204,120,168,216)):
             objects.append(molded((9,62,9),"#eee2cb",(x,31,-260),1.))
-        for x in (-252,168):
+        for x in ((-612,668) if rich else (-252,168)):
             objects.append(molded((105,8,8),"#eee2cb",(x,43,-260),1.))
         return Set(ground,objects,((-60,1,210),(95,1,210),(250,1,210)),(0,175,115),small,vehicle=tuple(car_parts),vehicle_origin=(-125,-4,-80))
     ground=[tile((3000,12,3500),"#87ab78",(0,-8,1200))]
@@ -107,7 +112,7 @@ def outdoor(kind,night,rich=False):
     ground+=grid_floor(3000,255,2900,-.4,"#8daa78","#84a36f",128.)
     objects=[]
     for x,z in ((-315,-140),(280,-185),(-130,-370),(120,-390),(410,-320)):
-        objects+=tree((x,-2,z),"#6e9a63" if x<0 else "#87a961")
+        objects+=tree((x,-2,z),"#6e9a63" if x<0 else "#87a961",metric=rich)
     objects+=bench((-220,0,30))+bench((225,0,40))
     for x in (-300,300):
         objects.append(molded((72,24,72),"#b48160",(x,10,-60),3.))
@@ -179,6 +184,24 @@ def build_set(kind,night=False,environment="classic"):
         for parts,shadow in additions(kind,night):
             result.objects.extend(parts)
             if shadow:result.shadow_objects.extend(parts)
+    if rich and kind in ("street","house"):
+        # Preserve geometry within each sidewalk object and keep vehicle
+        # geometry rigid. All references share the same transformed meshes.
+        original_vehicle={id(m) for m in result.vehicle}
+        vehicle_delta=FRONT_LANE-result.vehicle_origin[2]
+        mapped={}
+        for mesh in result.objects+result.ground+result.shadow_objects:
+            if id(mesh) in mapped:continue
+            z=float(mesh.vertices[:,2].mean())
+            dz=vehicle_delta if id(mesh) in original_vehicle else road_z(z)-z
+            mapped[id(mesh)]=transform(mesh,(0.,0.,dz))
+        result.objects=[mapped[id(m)] for m in result.objects]
+        result.shadow_objects=[mapped[id(m)] for m in result.shadow_objects]
+        result.vehicle=tuple(mapped[id(m)] for m in result.vehicle)
+        result.ground=[mapped[id(m)] for m in result.ground]
+        result.vehicle_origin=(result.vehicle_origin[0],-4.,FRONT_LANE)
+        result.slots=tuple(road_anchor(slot) for slot in result.slots)
+        result.target=road_anchor(result.target)
     return result
 
 def actor_slots(set_,count):
@@ -220,7 +243,7 @@ def world_background(w,h,mode,indoor,rich=False):
     return Image.fromarray(p[:,None,:],"RGB").resize((w,h),Image.Resampling.BILINEAR)
 
 def rich_lens(environment,target,s,w):
-    return lens(target,s,w) if environment=="rich" else None
+    return lens(target,s,w,focal_ratio=3.0) if environment=="rich" else None
 
 def floor_pass(im,ground,w,h,s,cx,floor,key,mode,normal,perspective,kind,rotation):
     if perspective is None:
@@ -345,7 +368,7 @@ def draw_animated_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     if traffic:
         dx=traffic_offset(scene,time)*(48./420. if overview else 1.)
         center=np.array(set_.vehicle_origin)+np.array((dx,0,0))
-        car_parts=[transform(m,(dx,0,0)) for m in set_.vehicle]+rolling_details(center,dx)
+        car_parts=[transform(m,(dx,0,0)) for m in set_.vehicle]+rolling_details(center,dx,metric=rich)
         car_parts=[transform(m,rotation=rot) for m in car_parts]
         dynamic.extend(car_parts)
         ground_shadows(shadowed,car_parts,normal,key,s,cx,floor,rot@np.array((0.,-4.,0.)),mode,perspective=perspective)

@@ -48,9 +48,11 @@ def sign(x,y,z):
             tile((13,4,1),"#f0ead6",(x+10,y+213,z+3.2),rz(.6))]
 
 def city_fronts(night):
-    out=building(320,2,"#c3a58c",(-350,0,-494),"shop",night)
-    out+=building(320,2,"#b1c7c4",(0,0,-456),"office",night)
-    out+=building(320,1,"#c19b83",(350,0,-410),"shop",night)
+    # Same facade elevations/door sizes, but real shop widths and deep
+    # footprints. Keep the front faces fixed as the buildings grow rearward.
+    out=building(560,2,"#c3a58c",(-640,0,-662),"shop",night,depth=480.)
+    out+=building(580,3,"#b1c7c4",(0,0,-684),"office",night,depth=600.)
+    out+=building(520,2,"#c19b83",(640,0,-566),"shop",night,depth=456.)
     z=-379.
     out.append(molded((138,13,42),"#456f80",(0,257,z+16),2.))
     out.append(molded((136,24,6),"#d6d9c9",(0,284,z+3),2.))
@@ -61,29 +63,29 @@ def city_fronts(night):
         for xx in np.linspace(x-33,x+33,5):
             out.append(tile((3,32,3),"#546873",(xx,430,z+26)))
         out.append(molded((74,5,5),"#546873",(x,447,z+26),1.))
-    for x,h,c in ((-430,690,"#9aaeb4"),(-190,775,"#9aaeb4"),(205,590,"#a8b9b5"),(430,750,"#b0b4ae")):
-        out.append(tile((230,h,120),c,(x,h/2,-680)))
-        out.append(tile((238,12,128),"#758c96",(x,h+6,-680)))
+    for x,h,c in ((-920,960,"#9aaeb4"),(-310,1100,"#9aaeb4"),(310,850,"#a8b9b5"),(920,1050,"#b0b4ae")):
+        out.append(tile((510,h,320),c,(x,h/2,-1250)))
+        out.append(tile((518,12,328),"#758c96",(x,h+6,-1250)))
         for y in range(370,int(h)-30,92):
             for dx in (-68,0,68):
-                out.append(tile((34,55,2),"#e2c785" if night else "#7797a6",(x+dx,y,-619)))
+                out.append(tile((34,55,2),"#e2c785" if night else "#7797a6",(x+dx,y,-1089)))
     # Varied deep city blocks, with facade detail even in the far rows.
     from .brick_assets import place
-    for x,h,c,z,angle in ((-790,860,"#7295a9",-1050,.18),(-440,940,"#b58e75",-1170,-.12),
-                         (-65,840,"#82a49e",-1100,.08),(320,990,"#768fae",-1280,-.17),
-                         (690,720,"#c1a27d",-1080,.20),(1030,825,"#829e9b",-1190,-.12)):
-        parts=[tile((260,h,165),c,(0,h/2,0)),
-               tile((272,14,177),mix(c,"#536879",.25),(0,h+7,0))]
+    for x,h,c,z,angle in ((-1550,1180,"#7295a9",-1840,.18),(-930,1340,"#b58e75",-1940,-.12),
+                         (-310,1080,"#82a49e",-1870,.08),(310,1390,"#768fae",-2040,-.17),
+                         (930,1120,"#c1a27d",-1870,.20),(1550,1225,"#829e9b",-1950,-.12)):
+        parts=[tile((450,h,340),c,(0,h/2,0)),
+               tile((462,14,352),mix(c,"#536879",.25),(0,h+7,0))]
         for yy in range(90,h-40,112):
             for dx in (-80,0,80):
-                parts.append(tile((43,62,2),"#eaca7b" if night else "#4b798f",(dx,yy,83.8)))
-            parts.append(tile((2,62,62),"#eaca7b" if night else "#5c8596",(131,yy,0)))
+                parts.append(tile((43,62,2),"#eaca7b" if night else "#4b798f",(dx,yy,170.8)))
+            parts.append(tile((2,62,62),"#eaca7b" if night else "#5c8596",(226,yy,0)))
         out+=place(parts,(x,0,z),angle)
-    for x,z,h in ((-1200,-1750,1180),(-600,-1900,1450),(0,-1850,1200),(610,-1980,1380),(1240,-1800,1100)):
-        out.append(tile((510,h,240),"#7796a4",(x,h/2,z)))
+    for x,z,h in ((-1800,-2750,1480),(-900,-2900,1750),(0,-2850,1500),(910,-2980,1680),(1840,-2800,1400)):
+        out.append(tile((740,h,480),"#7796a4",(x,h/2,z)))
         for yy in range(150,h-50,180):
             for dx in (-155,0,155):
-                out.append(tile((68,88,2),"#e0b96b" if night else "#557f91",(x+dx,yy,z+121)))
+                out.append(tile((68,88,2),"#e0b96b" if night else "#557f91",(x+dx,yy,z+241)))
     return out
 
 def fountain(x,y,z):
@@ -149,9 +151,9 @@ def additions(kind,night):
         for x,h in ((-510,330),(35,355),(530,320)):
             add([tile((250,h,160),"#b8b5a0",(x,h/2,-820))],False)
         add(distant_landscape(kind),False)
-        for x,z in ((-110,-276),(280,-306)):
-            add([molded((54,43,6),"#e6d6b9",(x,329,z+4),2.),
-                 tile((42,31,2),"#7899a7",(x,329,z+8))],False)
+        for x,z in ((-360,-276),(380,-306)):
+            add([molded((54,43,6),"#e6d6b9",(x,350,z+4),2.),
+                 tile((42,31,2),"#7899a7",(x,350,z+8))],False)
     elif kind=="park":
         for x,z,h in ((-235,-465,270),(65,-500,310),(340,-510,280)):
             add(pine(x,-2,z,h))

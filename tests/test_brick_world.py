@@ -88,8 +88,14 @@ class BrickWorldTests(unittest.TestCase):
             rich=build_set(kind,False,"rich")
             self.assertGreater(len(rich.objects),before+15,kind)
             self.assertEqual(len(old.objects),before)
-            self.assertEqual(old.slots,rich.slots)
-            self.assertEqual(old.vehicle_origin,rich.vehicle_origin)
+            if kind in ("street","house"):
+                from engine.production.brick_scale import road_anchor,FRONT_LANE
+                self.assertEqual(tuple(road_anchor(slot) for slot in old.slots),rich.slots)
+                self.assertEqual(rich.vehicle_origin,(old.vehicle_origin[0],-4.,FRONT_LANE))
+                self.assertTrue(set(map(id,rich.vehicle)).issubset(set(map(id,rich.objects))))
+            else:
+                self.assertEqual(old.slots,rich.slots)
+                self.assertEqual(old.vehicle_origin,rich.vehicle_origin)
             self.assertTrue(all(np.isfinite(m.vertices).all() for m in rich.objects))
             for parts,_ in additions(kind,False):
                 v=np.concatenate([m.vertices for m in parts])
@@ -195,3 +201,56 @@ class BrickWorldTests(unittest.TestCase):
         self.assertGreater(np.mean(new[:,0]-new[:,2]),np.mean(old[:,0]-old[:,2]))
         day=rich_shade_pixels(n,"#d6a83e","plastic",-1,"day")
         self.assertLess(new.mean(),day.mean())
+
+    def test_metric_asset_dimensions_in_metres(self):
+        from engine.production.brick_scale import metres,bounds,LANE_WIDTH,ROAD_MIN,ROAD_MAX
+        from engine.production.brick_character import model
+        def size(parts):
+            lo,hi=bounds(parts)
+            return metres(hi-lo)
+        person=size(model("Mira"))
+        self.assertTrue(1.65<person[1]<1.82)
+        vehicle=size(car((0,0,0),metric=True))
+        self.assertTrue(4.2<vehicle[0]<4.6)
+        self.assertTrue(1.7<vehicle[2]<2.05)
+        self.assertTrue(1.4<vehicle[1]<1.65)
+        self.assertTrue(2.9<metres(LANE_WIDTH)<3.5)
+        self.assertAlmostEqual(ROAD_MAX-ROAD_MIN,2*LANE_WIDTH)
+        self.assertTrue(4.<size(tree((0,0,0),metric=True))[1]<5.)
+        self.assertTrue(5.5<size(lamp((0,0,0),metric=True))[1]<6.5)
+        self.assertTrue(2.0<metres(DOOR)<2.2)
+        self.assertTrue(2.6<metres(STOREY)<3.2)
+        self.assertTrue(.72<size(desk((0,0,0)))[1]<.85)
+        self.assertTrue(.43<metres(57)<.53)
+
+    def test_metric_road_car_clearance_and_static_motion_identity(self):
+        from engine.production.brick_scale import bounds,ROAD_MIN,ROAD_MAX,FRONT_LANE,LANE_WIDTH
+        from engine.production.brick_terrain import bands
+        from engine.production.brick_traffic import QUEUE_X
+        for kind in ("street","house"):
+            scene=build_set(kind,False,"rich")
+            lo,hi=bounds(scene.vehicle)
+            self.assertGreaterEqual(lo[2],FRONT_LANE-LANE_WIDTH/2)
+            self.assertLessEqual(hi[2],ROAD_MAX)
+            self.assertAlmostEqual(lo[1],-4.)
+            self.assertGreater(scene.slots[0][2]-ROAD_MAX,95.)
+            self.assertTrue(set(map(id,scene.vehicle)).issubset(set(map(id,scene.objects))))
+            self.assertEqual((ROAD_MIN,ROAD_MAX),bands(kind)[2][:2])
+        lo,hi=bounds(car((0,0,0),metric=True))
+        self.assertGreater(min(np.diff(QUEUE_X)),hi[0]-lo[0]+75.)
+
+    def test_metric_camera_reduces_foreground_exaggeration(self):
+        from engine.production.brick_perspective import lens,screen_points
+        old=lens((0,0,0),1.,540)
+        new=lens((0,0,0),1.,540,focal_ratio=3.)
+        v=np.array([[-50.,0.,0.],[50.,0.,0.],[-50.,0.,-400.],[50.,0.,-400.]])
+        def ratios(cam):
+            x=screen_points(v,1.,270,480,cam)
+            return (x[1,0]-x[0,0])/(x[3,0]-x[2,0])
+        self.assertLess(ratios(new),ratios(old))
+        self.assertGreater(ratios(new),1.)
+        # Equal-depth geometry must project in exact physical ratios.
+        v=np.array([[0,0,0],[0,200,0],[0,240,0],[0,640,0]],dtype=float)
+        y=screen_points(v,1.,270,480,new)[:,1]
+        self.assertAlmostEqual((y[0]-y[2])/(y[0]-y[1]),1.2)
+        self.assertAlmostEqual((y[0]-y[3])/(y[0]-y[1]),3.2)

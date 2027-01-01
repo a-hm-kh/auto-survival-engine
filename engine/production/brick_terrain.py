@@ -7,17 +7,18 @@ subpixel seam coverage is filtered; ground color never blends into sky.
 import numpy as np
 from PIL import Image
 from .brick_lighting import rich_shade_pixels
+from .brick_scale import ROAD_MIN,ROAD_MAX,ROAD_CENTER,CURB
 
 # (minimum z, maximum z, y, color, seam, grid spacing)
 def bands(kind):
     inf=float("inf")
     if kind in ("street","house"):
         return [
-            (-inf,-260.,.7,"#c9c5b5","#aeb0a5",64.),
-            (-260.,-250.,0.7,"#ded7c4","#b5b3a7",48.),
-            (-250.,100.,-4.,"#626e78",None,0.),
-            (100.,110.,.7,"#ded7c4","#b5b3a7",48.),
-            (110.,inf,.7,"#c9c5b5","#aeb0a5",64.)]
+            (-inf,ROAD_MIN-CURB,.7,"#c9c5b5","#aeb0a5",64.),
+            (ROAD_MIN-CURB,ROAD_MIN,.7,"#ded7c4","#b5b3a7",48.),
+            (ROAD_MIN,ROAD_MAX,-4.,"#626e78",None,0.),
+            (ROAD_MAX,ROAD_MAX+CURB,.7,"#ded7c4","#b5b3a7",48.),
+            (ROAD_MAX+CURB,inf,.7,"#c9c5b5","#aeb0a5",64.)]
     if kind=="park":
         return [(-inf,65.,-2.,"#8daa78","#84a36f",128.),
                 (65.,255.,.6,"#d8cdb0","#b6b29a",64.),
@@ -70,7 +71,7 @@ def continuous_floor(w,h,s,cx,floor,camera,rotation,kind,key,mode,sky):
             pixels+=(lit(seam)-base)*coverage[:,None]
         elif kind in ("street","house"):
             # Endless dashed center line, on the road only.
-            line=np.clip((2.5+footprint*.5-np.abs(zz+80.))/footprint,0.,1.)
+            line=np.clip((2.5+footprint*.5-np.abs(zz-ROAD_CENTER))/footprint,0.,1.)
             dash=np.clip((32.+footprint*.5-np.abs((wx+56.)%112.-56.))/footprint,0.,1.)
             pixels+=(lit("#e5dbba")-base)*(line*dash)[:,None]
         rgb[valid]=np.clip(np.round(pixels),0,255).astype(np.uint8)

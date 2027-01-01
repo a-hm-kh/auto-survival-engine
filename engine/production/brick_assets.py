@@ -90,9 +90,9 @@ def door(x,z,color="#557e83",night=False):
          molded((132,8,24),"#b4b2a9",(x,4,z+10),1.8)]
     return out
 
-def building(width,storeys,color,center,style="shop",night=False):
+def building(width,storeys,color,center,style="shop",night=False,*,depth=144.):
     """An actual 3D building with a front-facing modular facade and roof."""
-    x,_,z=center;h=STOREY*storeys;d=144.
+    x,_,z=center;h=STOREY*storeys;d=depth
     out=row_wall(width,h,d,color,(x,h/2,z))
     front=z+d/2+2.5
     out+=door(x,front,"#466a7a" if style=="shop" else "#775a49",night)
@@ -107,7 +107,7 @@ def building(width,storeys,color,center,style="shop",night=False):
                           (x,i*STOREY-7,z),2.))
     out.append(molded((width+16,12,d+16),"#667380",(x,h+6,z),2.))
     for xx in np.arange(-width/2+16,width/2,32):
-        out.append(stud(x+xx,h+12,z+56,"#667380",4.))
+        out.append(stud(x+xx,h+12,z+d/2-16,"#667380",4.))
     # Raised corner columns and decorative cornice tiles unify the brickwork.
     for side in (-1,1):
         out.append(molded((11,h-16,10),mix(color,"#eee4cf",.32),
@@ -123,14 +123,14 @@ def building(width,storeys,color,center,style="shop",night=False):
                 out.append(tile(((width-12)/7-1,2,44),"#f0dec2",(x+(i-3)*(width-12)/7,259,front+21)))
     return out
 
-def house(center,night=False):
-    x,_,z=center;w=320.;h=304.;d=208.
+def house(center,night=False,*,width=320.,depth=208.):
+    x,_,z=center;w=width;h=304.;d=depth
     out=row_wall(w,h,d,"#d7ae78",(x,h/2,z))
     front=z+d/2+2.5
-    out+=door(x-77,front,"#8b5c4b",night)
-    out+=window(x+84,160,front,94,112,night=night)
+    out+=door(x-w*77/320,front,"#8b5c4b",night)
+    out+=window(x+w*84/320,160,front,94,112,night=night)
     # Two interlocking pitched roof slabs with a ridge and visible tile seams.
-    rise=80.;run=w/2+16.;angle=math.atan2(rise,run)
+    rise=80.*w/320.;run=w/2+16.;angle=math.atan2(rise,run)
     length=math.hypot(rise,run)
     for sign in (-1,1):
         a=-sign*angle
@@ -149,7 +149,7 @@ def house(center,night=False):
     out.append(molded((35,87,35),"#b47c5a",(x+80,h+68,z-25),2.))
     return out
 
-def car(center,color="#b9504d",angle=0.):
+def car(center,color="#b9504d",angle=0.,*,metric=False):
     """Roadworthy toy car, nominal 3.54 m long at the actor scale."""
     out=[molded((CAR_LENGTH,42,176),"#394651",(0,35,0),6.),
          molded((CAR_LENGTH-12,56,180),color,(0,70,0),9.),
@@ -173,13 +173,27 @@ def car(center,color="#b9504d",angle=0.):
     out.append(molded((9,14,174),"#c3c7c4",(208,38,0),2.))
     out.append(molded((9,12,174),"#a7b1b4",(-208,37,0),2.))
     out.append(tile((3,12,42),"#eee4d1",(213,52,0)))
+    if metric:
+        from .brick_scale import affine,CAR_SCALE
+        # Keep wheels round: stretch the hull and wheelbase, not the tires.
+        wheels=[]
+        for part in out:
+            if part.color in ("#30363d","#a9b2b5","#66737e"):
+                xx=132. if part.vertices[:,0].mean()>0 else -132.
+                wheels+=affine([part],(1.,1.,1.),offset=(xx*(CAR_SCALE[0]-1),0,0))
+            else:
+                wheels+=affine([part],CAR_SCALE)
+        out=wheels
     return place(out,center,angle)
 
-def tree(center,color="#6e9a63"):
+def tree(center,color="#6e9a63",*,metric=False):
     x,y,z=center
     out=[cylinder(16,100,"#927353",(x,y+50,z),bevel=3.,segments=16)]
     for dx,dy,dz,r in ((0,123,0,48),(-31,112,4,33),(30,120,-6,35),(0,164,0,31)):
         out.append(ellipsoid((x+dx,y+dy,z+dz),(r,r*.82,r),color,"plastic",rings=10,segments=18))
+    if metric:
+        from .brick_scale import affine,TREE_SCALE
+        return affine(out,TREE_SCALE,center)
     return out
 
 def bench(center):
@@ -191,12 +205,13 @@ def bench(center):
         out.append(molded((8,42,8),"#596c71",(x+s*55,y+76,z-24),1.))
     return out
 
-def lamp(center,night=False):
+def lamp(center,night=False,*,metric=False):
     x,y,z=center
+    height=675. if metric else 290.
     return [molded((32,10,32),"#687680",(x,y+5,z),2.),
-            cylinder(5,290,"#687680",(x,y+145,z),bevel=1.1,segments=12),
-            molded((44,9,26),"#687680",(x+18,y+289,z),2.),
-            molded((36,9,20),"#fff1b7" if night else "#dadcce",(x+18,y+281,z),1.)]
+            cylinder(5,height,"#687680",(x,y+height/2,z),bevel=1.1,segments=12),
+            molded((44,9,26),"#687680",(x+18,y+height-1,z),2.),
+            molded((36,9,20),"#fff1b7" if night else "#dadcce",(x+18,y+height-9,z),1.)]
 
 def desk(center,w=160,d=80,color="#b98861"):
     x,y,z=center

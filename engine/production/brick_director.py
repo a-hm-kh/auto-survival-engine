@@ -58,12 +58,12 @@ def camera_pose(scene,width,height,camera,kind,slots,target):
     count=len(slots)
     target=np.array(target,dtype=float)
     if shot=="aerial":
-        span=1750. if kind in ("street","house") else 1050.
-        target=np.array((0.,85.,-240. if kind in ("street","house") else -170.))
+        span=2600. if kind in ("street","house") else 1350.
+        target=np.array((0.,100.,-250. if kind in ("street","house") else -170.))
         pitch=50.
         yaw=19.
     else:
-        span={"wide":475.,"medium":270.,"tracking":320.,"medium_close_up":180.,
+        span={"wide":600.,"medium":325.,"tracking":390.,"medium_close_up":180.,
               "close_up":145.,"extreme_close_up":100.}.get(camera,300.)
         if count>1:span=max(span,count*145.+85.)
         if not count:span=max(span,650.)
@@ -71,7 +71,7 @@ def camera_pose(scene,width,height,camera,kind,slots,target):
         yaw=10.
         if slots:
             target=np.mean(np.asarray(slots),axis=0)
-            target[1]+=164. if camera in CLOSE else 142.
+            target[1]+=164. if camera in CLOSE else 152.
     composition=str(scene.get("composition","")).lower()
     composition=re.sub(r"light(?:ing)? from the (left|right)","",composition)
     if shot!="aerial":

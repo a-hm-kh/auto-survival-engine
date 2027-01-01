@@ -86,11 +86,14 @@ def hand_prop(name,wrist,lower):
     else:raise ValueError("unsupported prop")
     return [transform(m,wrist,lower) for m in parts]
 
-def rolling_details(center,offset):
+def rolling_details(center,offset,*,metric=False):
     """Visible spokes rotate consistently with translation and wheel radius."""
     angle=-offset/35.
     out=[]
     for x in (-132.,132.):
+        if metric:
+            from .brick_scale import CAR_SCALE
+            x*=CAR_SCALE[0]
         for sign in (-1,1):
             origin=np.array(center)+np.array((x,35.,sign*106.6))
             for k in range(3):
