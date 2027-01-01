@@ -41,6 +41,8 @@ class Set:
     target:tuple
     shadow_objects:list
     indoor:bool=False
+    vehicle:tuple=()
+    vehicle_origin:tuple=()
 
 def grid_floor(width,z0,z1,y,color,seam,spacing=64.):
     """Continuous molded base with shallow seams, no visible front edge."""
@@ -79,18 +81,19 @@ def outdoor(kind,night):
         objects=buildings+car_parts
         small=lamp((-278,0,190),night)+bench((270,0,260))+tree((-410,0,220))
         objects+=small
-        return Set(ground,objects,((-75,1,205),(80,1,205),(230,1,205)),(0,210,100),car_parts+small)
+        return Set(ground,objects,((-75,1,205),(80,1,205),(230,1,205)),(0,210,100),car_parts+small,vehicle=tuple(car_parts),vehicle_origin=(120,-4,-79))
     if kind=="house":
         ground=street_ground()
         objects=house((-110,0,-380),night)+house((280,0,-410),night)
         small=tree((-340,0,220))+tree((350,0,-300))+bench((275,0,240))
-        objects+=small+car((-125,-4,-80),"#648fa5")
+        car_parts=car((-125,-4,-80),"#648fa5")
+        objects+=small+car_parts
         # Short front garden fence segments, leaving the entrance open.
         for x in (-300,-252,-204,120,168,216):
             objects.append(molded((9,62,9),"#eee2cb",(x,31,-260),1.))
         for x in (-252,168):
             objects.append(molded((105,8,8),"#eee2cb",(x,43,-260),1.))
-        return Set(ground,objects,((-60,1,210),(95,1,210),(250,1,210)),(0,175,115),small)
+        return Set(ground,objects,((-60,1,210),(95,1,210),(250,1,210)),(0,175,115),small,vehicle=tuple(car_parts),vehicle_origin=(-125,-4,-80))
     ground=[tile((3000,12,3500),"#87ab78",(0,-8,1200))]
     ground+=grid_floor(3000,65,255,.6,"#d8cdb0","#b6b29a")
     # Foreground lawn remains continuous and has subtle molded tile joints.
@@ -197,6 +200,9 @@ def world_background(w,h,mode,indoor):
     return Image.fromarray(p[:,None,:],"RGB").resize((w,h),Image.Resampling.BILINEAR)
 
 def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
+    from .brick_motion import options
+    if options(scene)[0]:
+        return draw_animated_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind)
     set_=build_set(kind,mode=="night")
     s,rot=world_camera(w,h,camera,kind,len(names))
     slots=actor_slots(set_,len(names))
@@ -232,5 +238,75 @@ def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
         # An actual floor tile may occlude a low object; do not paint through it.
         pix=np.array(ambient_occlusion(layer,depth,s))
         pix[:,:,3]=np.where(depth>=ground_depth-1e-4,pix[:,:,3],0)
+        im.paste(Image.fromarray(pix,"RGBA"),(0,0),Image.fromarray(pix[:,:,3],"L"))
+    return im
+
+
+@lru_cache(maxsize=1)
+def static_world_frame(kind,mode,key,w,h,s,cx,floor,rotation,traffic):
+    """One bounded cached camera view. Cached images/depth are never mutated."""
+    rot=np.array(rotation).reshape(3,3)
+    set_=build_set(kind,mode=="night")
+    normal=rot@np.array((0.,1.,0.))
+    excluded={id(m) for m in set_.vehicle} if traffic else set()
+    def project(parts):
+        return [transform(m,rotation=rot) for m in parts if id(m) not in excluded]
+    im=world_background(w,h,mode,set_.indoor)
+    layer,gd=rasterize(project(set_.ground),w,h,s,cx,floor,0,key,mode,pixel_shader=shade_pixels)
+    im.paste(layer,(0,0),layer)
+    ground_mask=layer.getchannel("A")
+    shadowed=im.copy()
+    shadow=project(set_.shadow_objects)
+    if shadow:ground_shadows(shadowed,shadow,normal,key,s,cx,floor,(0,0,0),mode)
+    im.paste(shadowed,(0,0),ground_mask)
+    layer,depth=rasterize(project(set_.objects),w,h,s,cx,floor,0,key,mode,pixel_shader=shade_pixels)
+    pix=np.array(ambient_occlusion(layer,depth,s))
+    pix[:,:,3]=np.where(depth>=gd-1e-4,pix[:,:,3],0)
+    objects=Image.fromarray(pix,"RGBA")
+    return im,ground_mask,objects,np.maximum(gd,depth)
+
+def draw_animated_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
+    from .brick_motion import options,gesture_for,walking_slot,camera_adjust,traffic_offset,rolling_details
+    _,cam,traffic,prop=options(scene)
+    set_=build_set(kind,mode=="night")
+    if traffic and not set_.vehicle:
+        raise ValueError("brick_traffic requires a road scene")
+    gesture=gesture_for(scene,gesture)
+    s,rot=world_camera(w,h,camera,kind,len(names))
+    slots=actor_slots(set_,len(names))
+    moved=[walking_slot(slot,scene,time,kind,len(names),gesture if i==0 else "rest")
+           for i,slot in enumerate(slots)]
+    target=np.array(set_.target,dtype=float)
+    close=camera in ("close_up","extreme_close_up","medium_close_up") and len(names)==1
+    if close:target=np.array(slots[0])+np.array((0.,164. if camera!="medium_close_up" else 140.,0.))
+    elif names:target[0]=sum(p[0] for p in slots)/len(slots)*.70
+    s,rot,target=camera_adjust(s,rot,target,scene,time,cam,moved[0][0] if moved else None)
+    screen_target=rot@target
+    cx=w*.5-screen_target[0]*s
+    floor=h*(.49 if close else .59)+screen_target[1]*s
+    base,mask,static,depth=static_world_frame(kind,mode,key,w,h,s,cx,floor,tuple(rot.ravel()),traffic)
+    im=base.copy()
+    shadowed=im.copy()
+    normal=rot@np.array((0.,1.,0.))
+    dynamic=[]
+    for i,(name,(slot,angle)) in enumerate(zip(names,moved)):
+        actor=place(model(name,mood if i==0 else "happy",gesture if i==0 else "rest",time,
+                          animated=True,prop=prop if i==0 else "none"),slot,angle)
+        actor=[transform(m,rotation=rot) for m in actor]
+        dynamic.extend(actor)
+        ground_shadows(shadowed,actor,normal,key,s,cx,floor,rot@np.array(slot),mode)
+    if traffic:
+        dx=traffic_offset(scene,time)
+        center=np.array(set_.vehicle_origin)+np.array((dx,0,0))
+        car_parts=[transform(m,(dx,0,0)) for m in set_.vehicle]+rolling_details(center,dx)
+        car_parts=[transform(m,rotation=rot) for m in car_parts]
+        dynamic.extend(car_parts)
+        ground_shadows(shadowed,car_parts,normal,key,s,cx,floor,rot@np.array((0.,-4.,0.)),mode)
+    im.paste(shadowed,(0,0),mask)
+    im.paste(static,(0,0),static)
+    if dynamic:
+        layer,z=rasterize(dynamic,w,h,s,cx,floor,0,key,mode,pixel_shader=shade_pixels)
+        pix=np.array(ambient_occlusion(layer,z,s))
+        pix[:,:,3]=np.where(z>=depth-1e-4,pix[:,:,3],0)
         im.paste(Image.fromarray(pix,"RGBA"),(0,0),Image.fromarray(pix[:,:,3],"L"))
     return im

@@ -34,6 +34,8 @@ def arm_pose(sign,gesture="rest",phase=0.):
         plane=-math.pi/2;shoulder=sign*72.;elbow=sign*12.
     elif gesture=="talk":
         plane=-sign*math.pi/3;shoulder=sign*35.;elbow=sign*48.
+    elif gesture=="carry" and sign==1:
+        plane=-math.pi/2;shoulder=sign*25.;elbow=sign*42.
     elif gesture=="walk":
         plane=-sign*math.pi/2;shoulder=sign*(14*math.cos(phase*math.tau));elbow=sign*9.
     a=np.array((sign*35.,124.,0.))
@@ -43,7 +45,7 @@ def arm_pose(sign,gesture="rest",phase=0.):
     w=e+lower@np.array((0.,-24.,0.))
     return a,e,w,rot,lower,abs(elbow)
 
-def _arm(sign,gesture,phase,p):
+def _arm(sign,gesture,phase,p,prop="none"):
     a,e,w,upper,lower,_=arm_pose(sign,gesture,phase)
     body=p["body"]; hand=p["head"]
     out=[
@@ -62,13 +64,16 @@ def _arm(sign,gesture,phase,p):
     for s in (-1,1):
         out.append(box((6.5,11.,14.),hand,2.4,w+lower@np.array((s*6,-13.,0)),lower))
         out.append(box((7.,5.,14.),hand,1.8,w+lower@np.array((s*4.8,-17.,0)),lower))
+    if sign==1 and prop!="none":
+        from .brick_motion import hand_prop
+        out+=hand_prop(prop,w,lower)
     return out
 
-def _legs(p,gesture,phase):
+def _legs(p,gesture,phase,animated=False):
     out=[]
     stride=math.sin(phase*math.tau)
     for sign in (-1,1):
-        angle=math.radians(15*max(0.,sign*stride)) if gesture=="walk" else 0.
+        angle=math.radians((22*sign*stride if animated else 15*max(0.,sign*stride))) if gesture=="walk" else 0.
         anchor=np.array((sign*16.,63.,0.))
         rot=rx(-angle)
         out.append(cylinder(9.5,27.,p["pants"],anchor,rz(math.pi/2),bevel=1.2))
@@ -111,9 +116,9 @@ def _face(mood,phase,gesture,glasses):
 def _garment(p):
     return garment(p)
 
-def model(name,mood="happy",gesture="rest",phase=0.):
+def model(name,mood="happy",gesture="rest",phase=0.,*,animated=False,prop="none"):
     p=identity(name)
-    out,lift=_legs(p,gesture,phase)
+    out,lift=_legs(p,gesture,phase,animated)
     core=[
         box((59.,16.,36.),p["pants"],3.,(0,68.,0)),
         box((66.,58.,38.),p["body"],5.,(0,104.,0)),
@@ -137,6 +142,6 @@ def model(name,mood="happy",gesture="rest",phase=0.):
                         "plastic",basis=rz(-.13),rings=12,segments=24))
     core+=_face(mood,phase,gesture,p["glasses"])+_garment(p)
     for sign in (-1,1):
-        core+=_arm(sign,gesture,phase,p)
+        core+=_arm(sign,gesture,phase,p,prop)
     out.extend(transform(m,(0,lift,0)) for m in core)
     return out

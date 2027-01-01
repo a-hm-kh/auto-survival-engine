@@ -80,6 +80,9 @@ def render_brick_scene(scene,output,*,width,height,time_seconds=0.):
     if isinstance(names,str):names=[names]
     names=[str(n) for n in names[:8]]
     mood,gesture=performance(scene)
+    from .brick_motion import options,gesture_for
+    animated,cam,traffic,prop=options(scene)
+    gesture=gesture_for(scene,gesture)
     from .brick_world import world_kind,draw_world
     kind=world_kind(scene)
     if kind is not None:
@@ -87,6 +90,8 @@ def render_brick_scene(scene,output,*,width,height,time_seconds=0.):
         camera=str(scene.get("camera","medium")).lower().replace(" ","_")
         im=draw_world(scene,w,h,names,mood,gesture,float(time_seconds),mode,key,camera,kind)
         return _save_frame(im,scene,output,width,height)
+    if animated and (cam!="locked" or traffic):
+        raise ValueError("moving camera/traffic require a Brick World environment")
     yaw,pitch=view(scene)
     key=1 if "light from the right" in words else -1
     camera=str(scene.get("camera","medium")).lower().replace(" ","_")
@@ -108,7 +113,8 @@ def render_brick_scene(scene,output,*,width,height,time_seconds=0.):
         x,y,z,k=slots[i]
         g=gesture if i==0 else "rest"
         actor=[]
-        for m in model(name,mood if i==0 else "happy",g,float(time_seconds)):
+        for m in model(name,mood if i==0 else "happy",g,float(time_seconds),
+                       animated=animated,prop=prop if i==0 else "none"):
             q=transform(m,rotation=rot)
             q.vertices=q.vertices*k
             actor.append(transform(q,(x,y,z)))

@@ -15,6 +15,7 @@ from typing import Any
 
 from .raster_renderer import render_scene_png
 from .cartoon_renderer import scene_has_cartoon_motion
+from .brick_motion import OPTIONS as BRICK_OPTIONS
 
 
 def _seconds(value: float) -> str:
@@ -34,6 +35,18 @@ def scene_frame_schedule(duration: float, fps: int) -> list[tuple[float, float]]
         schedule.append((index / fps, frame_duration))
         remaining -= frame_duration
     return schedule
+
+
+def production_frame_schedule(scene,duration,fps,brick_motion_fps=12):
+    if scene.get("style_mode")=="brick_world" and scene.get("visual_type","illustration") in {"illustration","stickman","environment"}:
+        from .brick_renderer import performance
+        from .brick_motion import animated as brick_animated,options
+        _,gesture=performance(scene)
+        active=options(scene)[0]
+        moving=brick_animated(scene,gesture) if active else scene_has_cartoon_motion(scene)
+        if not moving:return [(0.,duration)],False
+        return scene_frame_schedule(duration,min(fps,brick_motion_fps) if active else fps),True
+    return scene_frame_schedule(duration,fps),scene_has_cartoon_motion(scene)
 
 
 def fit_scene_durations_to_audio(blueprint: dict[str, Any], audio_duration: float) -> dict[str, Any]:
@@ -141,10 +154,10 @@ def assemble_video(
     music_gain: float = 0.16,
     effects_gain: float = 0.12,
     ffmpeg: str = "ffmpeg",
+    render_size: tuple[int,int] | None = None,
+    brick_motion_fps: int = 12,
 ) -> dict[str, Any]:
-    # Explicit scene settings override the blueprint; preserve old defaults.
-    scenes=[{**{key:blueprint[key] for key in ("style_mode","style_controls","studio_backdrop")
-                if key in blueprint},**scene} for scene in blueprint.get("scenes",[])]
+    scenes=blueprint.get("scenes",[])
     if not scenes:
         raise ValueError("Blueprint has no scenes")
     narration=Path(narration_audio).resolve()
@@ -164,11 +177,18 @@ def assemble_video(
     width,height=(1080,1920) if fmt=="short" else (1920,1080)
     if fps<1 or fps>60:
         raise ValueError("Invalid fps")
+    if type(brick_motion_fps) is not int or not 1<=brick_motion_fps<=30:
+        raise ValueError("Invalid brick motion fps")
+    if render_size is not None:
+        if len(render_size)!=2 or any(type(v) is not int or v%2 or not 320<=v<=1920 for v in render_size):
+            raise ValueError("render_size must contain two even dimensions (320–1920)")
+        width,height=render_size
     out=Path(output_mp4).resolve()
     out.parent.mkdir(parents=True,exist_ok=True)
     audio_duration=probe_media_duration(narration)
     timed_blueprint=fit_scene_durations_to_audio(blueprint,audio_duration)
-    scenes=timed_blueprint["scenes"]
+    scenes=[{**{key:timed_blueprint[key] for key in BRICK_OPTIONS if key in timed_blueprint},**scene}
+            for scene in timed_blueprint["scenes"]]
     duration=sum(float(s["duration_seconds"]) for s in scenes)
     subtitle_path=out.with_suffix(".srt")
     _write_srt(scenes,subtitle_path)
@@ -176,13 +196,15 @@ def assemble_video(
         work=Path(temp)
         concat=work/"scenes.txt"
         entries=[]
+        rendered_frames=0
         for index,scene in enumerate(scenes):
             scene_duration = float(scene["duration_seconds"])
-            animated = scene_has_cartoon_motion(scene)
-            for frame_index, (local_time, frame_duration) in enumerate(scene_frame_schedule(scene_duration, fps)):
+            schedule,animated=production_frame_schedule(scene,scene_duration,fps,brick_motion_fps)
+            for frame_index, (local_time, frame_duration) in enumerate(schedule):
                 frame = work / f"scene-{index:04d}-frame-{frame_index:05d}.png"
                 render_scene_png(scene, frame, width=width, height=height,
                                  time_seconds=local_time if animated else 0.0)
+                rendered_frames+=1
                 escaped = str(frame).replace("\\", "/").replace("'", "'\\''")
                 entries.append(f"file '{escaped}'\nduration {_seconds(frame_duration)}\n")
         # Concat demuxer uses the final image once more to honor the last duration.
@@ -210,6 +232,6 @@ def assemble_video(
         raise RuntimeError("FFmpeg did not create a valid output file")
     return {
         "output":str(out),"duration_seconds":round(duration,3),
-        "resolution":f"{width}x{height}","fps":fps,"size_bytes":out.stat().st_size,"subtitle":str(subtitle_path),
+        "resolution":f"{width}x{height}","fps":fps,"rendered_frames":rendered_frames,"size_bytes":out.stat().st_size,"subtitle":str(subtitle_path),
         "audio_tracks":{"narration":True,"music":bool(music),"effects":bool(effects)},
     }
