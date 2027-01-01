@@ -50,6 +50,14 @@ def prepare_scene(scene,*,production=False):
         result["camera"]="wide"
         if result.get("brick_animation") is True:
             result.setdefault("brick_traffic",True)
+    if production:
+        # Store the effective supported action, not just the "auto" request,
+        # so video metadata and actual frame rendering agree.
+        from .brick_interaction import resolve
+        from .brick_world import world_kind
+        count=len(result.get("characters") or ([] if result.get("visual_type")=="environment" else ["Main character"]))
+        kind=world_kind(result)
+        result["brick_interaction"]=resolve(result,kind,count).name if kind else "none"
     return result
 
 def traffic_overview(scene,kind):

@@ -40,14 +40,18 @@ def arm_pose(sign,gesture="rest",phase=0.,*,animated=False):
             shoulder+=sign*5.*math.sin(beat)
             elbow+=sign*10.*math.sin(beat+.7)
     elif gesture=="desk_work":
-        plane=-sign*math.pi/2;shoulder=sign*39.;elbow=sign*60.
+        plane=-sign*math.pi/2;shoulder=sign*41.;elbow=sign*62.
         if animated:
             shoulder+=sign*1.5*math.sin(phase*math.tau*2.+sign)
             elbow+=sign*1.5*math.sin(phase*math.tau*2.3-sign)
     elif gesture=="phone" and sign==1:
         plane=-math.pi/2;shoulder=sign*65.;elbow=sign*70.
+        if animated:elbow+=sign*3.*math.sin(phase*math.tau*.8)
     elif gesture=="read" and sign==1:
         plane=-math.pi/2;shoulder=sign*45.;elbow=sign*45.
+        if animated:
+            shoulder+=sign*2.5*math.sin(phase*math.tau*.65)
+            elbow+=sign*3.5*math.sin(phase*math.tau*.65+.6)
     elif gesture=="carry" and sign==1:
         plane=-math.pi/2;shoulder=sign*25.;elbow=sign*42.
     elif gesture=="walk":

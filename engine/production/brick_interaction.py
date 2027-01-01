@@ -31,12 +31,12 @@ class Interaction:
 
 # x, ground y, z of actual seat center, top surface y, forward offset
 SEATS={
-    "street":(270.,.7,440.,57.,8.),
-    "house":(275.,.7,420.,57.,8.),
-    "park":(-220.,-2.,30.,57.,8.),
-    "office":(-155.,.6,-158.,53.,8.),
-    "classroom":(-206.,.6,-153.,53.,8.),
-    "living_room":(-135.,.6,-152.,56.,12.),
+    "street":(270.,.7,440.,57.,10.),
+    "house":(275.,.7,420.,57.,10.),
+    "park":(-220.,-2.,30.,57.,10.),
+    "office":(-155.,.6,-158.,53.,12.),
+    "classroom":(-206.,.6,-153.,53.,12.),
+    "living_room":(-135.,.6,-152.,56.,22.),
 }
 
 def resolve(scene,kind,count):
@@ -60,6 +60,7 @@ def actor_setup(scene,kind,slots,gesture,prop):
     slots=list(slots)
     if interaction.slot:slots[0]=interaction.slot
     if interaction.name!="none":
-        gesture=interaction.gesture
+        # A seated speaker can still talk, point or wave without standing.
+        gesture=gesture if interaction.name=="sit" and gesture in ("talk","point","wave") else interaction.gesture
         prop=interaction.prop
     return slots,interaction,gesture,prop

@@ -66,3 +66,28 @@ class BrickInteractionTests(unittest.TestCase):
                     images.append(np.array(im))
             self.assertGreater(np.count_nonzero(np.any(images[0]!=images[1],axis=-1)),1000)
             self.assertGreater(np.count_nonzero(np.any(images[1]!=images[2],axis=-1)),20)
+
+    def test_seated_shins_and_shoes_clear_seat_front(self):
+        from engine.production.brick_character import seated_legs,identity
+        fronts={"street":24.,"house":24.,"park":24.,"office":28.5,
+                "classroom":28.5,"living_room":39.}
+        for kind,(x,y,z,top,offset) in SEATS.items():
+            parts=seated_legs(identity("Mira"),top-y)
+            for part in parts:
+                # All geometry below the seat top (apart from the tiny
+                # hip-joint overlap) must be beyond the front edge.
+                if part.vertices[:,1].min()<top-y-1.:
+                    self.assertGreaterEqual(offset+part.vertices[:,2].min(),fronts[kind],kind)
+
+    def test_production_records_effective_interaction(self):
+        from engine.production.brick_director import prepare_scene
+        base={"style_mode":"brick_world","setting":"An office","characters":["Jordan"],
+              "action":"Jordan works at the desk","brick_animation":True}
+        self.assertEqual(prepare_scene(base,production=True)["brick_interaction"],"work")
+        self.assertEqual(prepare_scene({**base,"setting":"A garden park"},production=True)["brick_interaction"],"none")
+        self.assertEqual(prepare_scene({**base,"studio_backdrop":True},production=True)["brick_interaction"],"none")
+        self.assertEqual(prepare_scene({**base,"brick_interaction":"none"},production=True)["brick_interaction"],"none")
+        for gesture in ("read","phone"):
+            a=arm_pose(1,gesture,0.,animated=True)[2]
+            b=arm_pose(1,gesture,.3,animated=True)[2]
+            self.assertGreater(np.linalg.norm(a-b),.1)
