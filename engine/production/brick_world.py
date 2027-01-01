@@ -195,10 +195,22 @@ def build_set(kind,night=False,environment="classic"):
             z=float(mesh.vertices[:,2].mean())
             dz=vehicle_delta if id(mesh) in original_vehicle else road_z(z)-z
             mapped[id(mesh)]=transform(mesh,(0.,0.,dz))
+        # Extend crossing stripes through the full width of the wider road.
+        # Leave studs and all solid sidewalk objects at their original size.
+        crossing=[m for m in result.ground if m.color=="#e2e0cd"]
+        for mesh in crossing:
+            # The old crossing occupies most of the old carriageway.
+            # Retain each stripe width; shift and duplicate across new lanes.
+            z=float(mesh.vertices[:,2].mean())
+            mapped[id(mesh)]=transform(mesh,(0.,0.,road_z(z)-z))
         result.objects=[mapped[id(m)] for m in result.objects]
         result.shadow_objects=[mapped[id(m)] for m in result.shadow_objects]
         result.vehicle=tuple(mapped[id(m)] for m in result.vehicle)
         result.ground=[mapped[id(m)] for m in result.ground]
+        # Replace the old sparse stripes with a full road crossing.
+        result.ground=[m for m in result.ground if m.color!="#e2e0cd"]
+        for z in np.arange(ROAD_MIN+22.,ROAD_MAX-10.,44.):
+            result.ground.append(tile((112,.8,21),"#e2e0cd",(-480,-3.55,z)))
         result.vehicle_origin=(result.vehicle_origin[0],-4.,FRONT_LANE)
         result.slots=tuple(road_anchor(slot) for slot in result.slots)
         result.target=road_anchor(result.target)

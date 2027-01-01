@@ -143,13 +143,13 @@ def additions(kind,night):
         add(bin_(-120,.7,-299));add(sign(310,.7,-330))
         add(planter(-185,.7,125,True));add(planter(184,.7,128))
     elif kind=="house":
-        add(planter(-305,0,-325));add(planter(76,0,-292,True))
+        add(planter(-10,0,-325));add(planter(735,0,-390,True))
         add(planter(-191,.7,126,True));add(planter(176,.7,127))
         add(bin_(385,.7,125))
-        for x,z,h in ((-410,-620,250),(0,-670,280),(365,-690,260),(610,-620,245)):
+        for x,z,h in ((-850,-1000,450),(0,-1040,480),(790,-1050,460),(1090,-900,445)):
             add(pine(x,0,z,h),False)
-        for x,h in ((-510,330),(35,355),(530,320)):
-            add([tile((250,h,160),"#b8b5a0",(x,h/2,-820))],False)
+        for x,h in ((-800,420),(0,455),(830,440)):
+            add([tile((480,h,320),"#b8b5a0",(x,h/2,-1470))],False)
         add(distant_landscape(kind),False)
         for x,z in ((-360,-276),(380,-306)):
             add([molded((54,43,6),"#e6d6b9",(x,350,z+4),2.),

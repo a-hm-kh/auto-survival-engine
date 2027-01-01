@@ -254,3 +254,12 @@ class BrickWorldTests(unittest.TestCase):
         y=screen_points(v,1.,270,480,new)[:,1]
         self.assertAlmostEqual((y[0]-y[2])/(y[0]-y[1]),1.2)
         self.assertAlmostEqual((y[0]-y[3])/(y[0]-y[1]),3.2)
+
+    def test_wide_road_crossing_spans_both_lanes(self):
+        from engine.production.brick_scale import bounds,ROAD_MIN,ROAD_MAX
+        s=build_set("street",False,"rich")
+        stripes=[m for m in s.ground if m.color=="#e2e0cd"]
+        lo,hi=bounds(stripes)
+        self.assertGreaterEqual(lo[2],ROAD_MIN)
+        self.assertLessEqual(hi[2],ROAD_MAX)
+        self.assertGreater(hi[2]-lo[2],(ROAD_MAX-ROAD_MIN)*.9)

@@ -58,8 +58,8 @@ def camera_pose(scene,width,height,camera,kind,slots,target):
     count=len(slots)
     target=np.array(target,dtype=float)
     if shot=="aerial":
-        span=2600. if kind in ("street","house") else 1350.
-        target=np.array((0.,100.,-250. if kind in ("street","house") else -170.))
+        span=2400. if kind in ("street","house") else 1350.
+        target=np.array((0.,100.,-490. if kind in ("street","house") else -170.))
         pitch=50.
         yaw=19.
     else:
