@@ -22,6 +22,7 @@ from .brick_director import camera_pose,traffic_overview,shot_kind,vertical_anch
 from .brick_traffic import queue_assets,aerial_city_assets
 from .brick_crowd import density,plan as plan_crowd,stationary,walking,ordinary_vehicles,parked_vehicles,secondary_traffic_meshes
 from .brick_scale import affine,road_anchor,road_z,FRONT_LANE,ROAD_MAX,ROAD_MIN
+from .brick_interaction import actor_setup
 
 KINDS=("street","house","office","living_room","classroom","park")
 def world_kind(scene):
@@ -291,7 +292,7 @@ def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
         return draw_animated_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind)
     set_=build_set(kind,mode=="night",environment_profile(scene))
     s,rot=world_camera(w,h,camera,kind,len(names))
-    slots=actor_slots(set_,len(names))
+    slots,interaction,gesture,prop=actor_setup(scene,kind,actor_slots(set_,len(names)),gesture,"none")
     target=np.array(set_.target,dtype=float)
     if camera in ("close_up","extreme_close_up","medium_close_up") and len(names)==1:
         target=np.array(slots[0])+np.array((0.,164. if camera!="medium_close_up" else 140.,0.))
@@ -300,6 +301,10 @@ def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     rich=environment_profile(scene)=="rich"
     overview=traffic_overview(scene,kind)
     if rich:s,rot,target=camera_pose(scene,w,h,camera,kind,slots,target)
+    if interaction.seat and shot_kind(scene)!="aerial":
+        target[1]+=interaction.seat-60.
+        # Show the furniture instead of only the seated actor's face.
+        if camera=="medium":s=min(s,w/360.)
     screen_target=rot@target
     perspective=rich_lens(environment_profile(scene),screen_target,s,w)
     cx=w*.5-screen_target[0]*s
@@ -321,7 +326,8 @@ def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     if set_.shadow_objects:
         ground_shadows(shadowed,project(set_.shadow_objects),normal,key,s,cx,floor,(0,0,0),mode,perspective=perspective)
     for i,(name,slot) in enumerate(zip(names,slots)):
-        actor=place(model(name,mood if i==0 else "happy",gesture if i==0 else "rest",time),slot)
+        actor=place(model(name,mood if i==0 else "happy",gesture if i==0 else "rest",time,
+                          seat=interaction.seat if i==0 else 0.,prop=prop if i==0 else "none"),slot)
         actor=project(actor)
         ground_shadows(shadowed,actor,normal,key,s,cx,floor,rot@np.array(slot),mode,perspective=perspective)
         objects.extend(actor)
@@ -378,7 +384,7 @@ def draw_animated_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
         raise ValueError("brick_traffic requires a road scene")
     gesture=gesture_for(scene,gesture)
     s,rot=world_camera(w,h,camera,kind,len(names))
-    slots=actor_slots(set_,len(names))
+    slots,interaction,gesture,prop=actor_setup(scene,kind,actor_slots(set_,len(names)),gesture,prop)
     moved=[walking_slot(slot,scene,time,kind,len(names),gesture if i==0 else "rest")
            for i,slot in enumerate(slots)]
     target=np.array(set_.target,dtype=float)
@@ -388,6 +394,9 @@ def draw_animated_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     rich=environment_profile(scene)=="rich"
     overview=traffic_overview(scene,kind)
     if rich:s,rot,target=camera_pose(scene,w,h,camera,kind,slots,target)
+    if interaction.seat and shot_kind(scene)!="aerial":
+        target[1]+=interaction.seat-60.
+        if camera=="medium":s=min(s,w/360.)
     # A wide establishing shot cannot accidentally track a tiny narrator.
     if rich and shot_kind(scene)=="aerial" and cam=="track":cam="locked"
     s,rot,target=camera_adjust(s,rot,target,scene,time,cam,moved[0][0] if moved else None)
@@ -407,7 +416,7 @@ def draw_animated_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     dynamic=[]
     for i,(name,(slot,angle)) in enumerate(zip(names,moved)):
         actor=place(model(name,mood if i==0 else "happy",gesture if i==0 else "rest",time,
-                          animated=True,prop=prop if i==0 else "none"),slot,angle)
+                          animated=True,prop=prop if i==0 else "none",seat=interaction.seat if i==0 else 0.),slot,angle)
         actor=[transform(m,rotation=rot) for m in actor]
         dynamic.extend(actor)
         ground_shadows(shadowed,actor,normal,key,s,cx,floor,rot@np.array(slot),mode,perspective=perspective)

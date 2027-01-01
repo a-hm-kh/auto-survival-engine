@@ -39,6 +39,15 @@ def arm_pose(sign,gesture="rest",phase=0.,*,animated=False):
             beat=math.tau*phase*.85+(0. if sign==1 else math.pi*.72)
             shoulder+=sign*5.*math.sin(beat)
             elbow+=sign*10.*math.sin(beat+.7)
+    elif gesture=="desk_work":
+        plane=-sign*math.pi/2;shoulder=sign*39.;elbow=sign*60.
+        if animated:
+            shoulder+=sign*1.5*math.sin(phase*math.tau*2.+sign)
+            elbow+=sign*1.5*math.sin(phase*math.tau*2.3-sign)
+    elif gesture=="phone" and sign==1:
+        plane=-math.pi/2;shoulder=sign*65.;elbow=sign*70.
+    elif gesture=="read" and sign==1:
+        plane=-math.pi/2;shoulder=sign*45.;elbow=sign*45.
     elif gesture=="carry" and sign==1:
         plane=-math.pi/2;shoulder=sign*25.;elbow=sign*42.
     elif gesture=="walk":
@@ -121,9 +130,31 @@ def _face(mood,phase,gesture,glasses):
 def _garment(p):
     return garment(p)
 
-def model(name,mood="happy",gesture="rest",phase=0.,*,animated=False,prop="none"):
+def seated_legs(p,seat):
+    """Articulated seated toy: molded thighs, connected knees and shins.
+
+    The pelvic block rests on the measured seat surface. Toy feet can
+    hang above the floor, rather than lengthening the approved limbs.
+    """
+    out=[]
+    for sign in (-1,1):
+        x=sign*16.
+        out.extend([
+            cylinder(9.5,27.,p["pants"],(x,seat+9.,0.),rz(math.pi/2),bevel=1.2),
+            box((27.,18.,31.),p["pants"],3.2,(x,seat+9.,15.5)),
+            cylinder(9.,27.,p["pants"],(x,seat+9.,30.),rz(math.pi/2),bevel=1.2),
+            box((27.,30.,24.),p["pants"],3.,(x,seat-6.,30.)),
+            box((28.,12.,35.),"#303b44",2.6,(x,seat-24.,35.))
+        ])
+    return out
+
+def model(name,mood="happy",gesture="rest",phase=0.,*,animated=False,prop="none",seat=0.):
     p=identity(name)
-    out,lift=_legs(p,gesture,phase,animated)
+    if seat:
+        if not math.isfinite(seat) or not 35.<=seat<=75.:raise ValueError("invalid seat height")
+        out,lift=seated_legs(p,seat),seat-60.
+    else:
+        out,lift=_legs(p,gesture,phase,animated)
     core=[
         box((59.,16.,36.),p["pants"],3.,(0,68.,0)),
         box((66.,58.,38.),p["body"],5.,(0,104.,0)),

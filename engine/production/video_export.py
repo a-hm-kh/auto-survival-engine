@@ -293,6 +293,7 @@ def assemble_video(
         "motion_sample_fps":min(fps,brick_motion_fps or fps) if brick else fps,"size_bytes":out.stat().st_size,"subtitle":str(subtitle_path),
         "brick_scene_profiles":[{"scene_id":s.get("scene_id"),"environment":s.get("brick_environment"),
                                  "shot":s.get("brick_shot"),"camera":s.get("camera"),"crowd":s.get("brick_crowd","off"),
+                                 "interaction":s.get("brick_interaction","none"),
                                  "traffic":s.get("brick_traffic",False)}
                                 for s in scenes if s.get("style_mode")=="brick_world"],
         "audio_tracks":{"narration":True,"music":bool(music),"effects":bool(effects)},

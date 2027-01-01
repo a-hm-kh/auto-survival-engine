@@ -86,6 +86,12 @@ SCENES={
 "76_crowd_street_motion_end":{"characters":[],"visual_type":"environment","setting":"A city street","camera":"wide","brick_environment":"rich","brick_crowd":"busy","brick_animation":True,"duration_seconds":2.0,"sample_time":1.8,"studio_backdrop":False},
 "77_crowd_visible_city":{"characters":["Mira"],"setting":"A city street","camera":"wide","composition":"front view","brick_environment":"rich","brick_crowd":"busy","studio_backdrop":False},
 "78_crowd_visible_park":{"characters":["Alex"],"setting":"A garden park","camera":"wide","composition":"front view","brick_environment":"rich","brick_crowd":"busy","studio_backdrop":False},
+"79_interaction_park_bench":{"characters":["Alex"],"setting":"A garden park","camera":"medium","composition":"left three-quarter","brick_environment":"rich","brick_interaction":"sit","brick_crowd":"auto","studio_backdrop":False},
+"80_interaction_sofa_read":{"characters":["Mira"],"setting":"A living room","camera":"medium","composition":"left three-quarter","brick_environment":"rich","brick_interaction":"read","brick_crowd":"auto","studio_backdrop":False},
+"81_interaction_office_work":{"characters":["Business Jordan glasses"],"setting":"An office","camera":"medium","composition":"left three-quarter","brick_environment":"rich","brick_interaction":"work","brick_crowd":"auto","studio_backdrop":False},
+"82_interaction_classroom_seat":{"characters":["Mira"],"setting":"A classroom","camera":"medium","composition":"left three-quarter","brick_environment":"rich","brick_interaction":"sit","brick_crowd":"auto","studio_backdrop":False},
+"83_interaction_street_phone":{"characters":["Worker Noah"],"setting":"A city street","camera":"medium","composition":"left three-quarter","brick_environment":"rich","brick_interaction":"phone","brick_crowd":"auto","studio_backdrop":False},
+"84_interaction_house_bench":{"characters":["Alex"],"setting":"A residential house","camera":"medium","composition":"left three-quarter","brick_environment":"rich","brick_interaction":"sit","brick_crowd":"auto","studio_backdrop":False},
 }
 def main():
     ap=argparse.ArgumentParser()

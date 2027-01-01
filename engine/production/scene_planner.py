@@ -125,7 +125,7 @@ def validate_scene_plan(
         # by the scene-planning model. Scene settings override blueprint settings.
         style_options={key:source.get(key,blueprint.get(key)) for key in
                        ("style_mode","style_controls","studio_backdrop","brick_world_set",
-                        "brick_animation","brick_camera_motion","brick_traffic","brick_prop","brick_environment","brick_shot","brick_crowd")
+                        "brick_animation","brick_camera_motion","brick_traffic","brick_prop","brick_environment","brick_shot","brick_crowd","brick_interaction")
                        if key in source or key in blueprint}
         resolve_style(style_options)
         if style_options.get("style_mode")=="brick_world":

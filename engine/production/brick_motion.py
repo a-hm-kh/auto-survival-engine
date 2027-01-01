@@ -7,7 +7,7 @@ from .brick_geometry import rx,ry,transform,box,cylinder
 from .brick_assets import molded,tile,CAR_LENGTH
 
 OPTIONS=("style_mode","style_controls","studio_backdrop","brick_world_set",
-         "brick_animation","brick_camera_motion","brick_traffic","brick_prop","brick_environment","brick_shot","brick_crowd")
+         "brick_animation","brick_camera_motion","brick_traffic","brick_prop","brick_environment","brick_shot","brick_crowd","brick_interaction")
 CAMERAS=("locked","pan","push_in","orbit","track")
 PROPS=("none","book","phone","briefcase")
 def options(scene):
@@ -17,6 +17,8 @@ def options(scene):
     shot_kind(scene)
     from .brick_crowd import density
     density(scene)
+    from .brick_interaction import selection
+    selection(scene)
     active=scene.get("brick_animation",False)
     traffic=scene.get("brick_traffic",False)
     cam=scene.get("brick_camera_motion","locked")
