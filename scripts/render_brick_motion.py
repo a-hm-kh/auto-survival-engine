@@ -12,20 +12,26 @@ def main():
     out=Path(sys.argv[1]);out.mkdir(parents=True,exist_ok=True)
     audio=out/"silent-test.wav"
     scenes=[
-       {"setting":"A city street","characters":["Worker Noah"],"action":"Noah walks",
-        "brick_traffic":True,"camera":"wide"},
-       {"setting":"An office","characters":["Business Jordan glasses"],"action":"Jordan carries a briefcase",
-        "brick_prop":"briefcase","brick_camera_motion":"push_in","camera":"medium"},
-       {"setting":"A garden park","characters":["Mira"],"action":"Mira waves",
-        "camera":"medium","brick_camera_motion":"locked"}
+       {"scene_id":"scene-001","setting":"A city street","characters":["Worker Noah"],
+        "action":"Noah talks to the camera","camera":"medium",
+        "narration":"Today we are visiting the city."},
+       {"scene_id":"scene-002","setting":"A city street","characters":[],
+        "visual_type":"environment","action":"Cars slowly move in a queue","camera":"wide",
+        "narration":"في المدينة يوجد ازدحام مروري خانق"},
+       {"scene_id":"scene-003","setting":"A garden park","characters":["Mira"],
+        "action":"Mira talks and waves","camera":"wide","composition":"left three-quarter",
+        "narration":"The park is a quieter place to relax."}
     ]
-    for i,s in enumerate(scenes):s.update(duration_seconds=1.5,narration=f"Motion demonstration {i+1}")
+    for scene in scenes:scene["duration_seconds"]=1.5
     with wave.open(str(audio),"wb") as f:
         f.setnchannels(1);f.setsampwidth(2);f.setframerate(16000)
         f.writeframes(b"\0\0"*72000)
     start=time.perf_counter()
     result=assemble_video({"style_mode":"brick_world","brick_animation":True,"format":"short","scenes":scenes},
                           audio,out/"brick-motion.mp4",fps=30,render_size=(720,1280))
+    assert [p["environment"] for p in result["brick_scene_profiles"]]==["rich"]*3
+    assert [p["shot"] for p in result["brick_scene_profiles"]]==["eye_level","aerial","eye_level"]
+    assert result["brick_scene_profiles"][1]["traffic"]
     result["elapsed_seconds"]=round(time.perf_counter()-start,3)
     probe=subprocess.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(out/"brick-motion.mp4")],text=True)
     result["probe"]=json.loads(probe)

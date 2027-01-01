@@ -68,6 +68,8 @@ def fit_full_body(meshes,width,scale):
     return min(scale,width*.46/max(1.,extent))
 
 def render_brick_scene(scene,output,*,width,height,time_seconds=0.):
+    from .brick_director import prepare_scene
+    scene=prepare_scene(scene)
     if width<320 or height<240 or not math.isfinite(float(time_seconds)):
         raise ValueError("invalid Brick World canvas/time")
     # Render at up to 2x and limit the working raster to 3 megapixels.

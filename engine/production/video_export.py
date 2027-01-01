@@ -225,6 +225,8 @@ def assemble_video(
     timed_blueprint=fit_scene_durations_to_audio(blueprint,audio_duration)
     scenes=[{**{key:timed_blueprint[key] for key in BRICK_OPTIONS if key in timed_blueprint},**scene}
             for scene in timed_blueprint["scenes"]]
+    from .brick_director import prepare_scene
+    scenes=[prepare_scene(s,production=True) for s in scenes]
     duration=sum(float(s["duration_seconds"]) for s in scenes)
     subtitle_path=out.with_suffix(".srt")
     _write_srt(scenes,subtitle_path)
@@ -289,5 +291,9 @@ def assemble_video(
         "output":str(out),"duration_seconds":round(duration,3),
         "resolution":f"{width}x{height}","fps":fps,"rendered_frames":rendered_frames,"submitted_frames":output_frames,
         "motion_sample_fps":min(fps,brick_motion_fps or fps) if brick else fps,"size_bytes":out.stat().st_size,"subtitle":str(subtitle_path),
+        "brick_scene_profiles":[{"scene_id":s.get("scene_id"),"environment":s.get("brick_environment"),
+                                 "shot":s.get("brick_shot"),"camera":s.get("camera"),
+                                 "traffic":s.get("brick_traffic",False)}
+                                for s in scenes if s.get("style_mode")=="brick_world"],
         "audio_tracks":{"narration":True,"music":bool(music),"effects":bool(effects)},
     }

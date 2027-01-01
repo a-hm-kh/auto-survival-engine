@@ -7,12 +7,14 @@ from .brick_geometry import rx,ry,transform,box,cylinder
 from .brick_assets import molded,tile,CAR_LENGTH
 
 OPTIONS=("style_mode","style_controls","studio_backdrop","brick_world_set",
-         "brick_animation","brick_camera_motion","brick_traffic","brick_prop","brick_environment")
+         "brick_animation","brick_camera_motion","brick_traffic","brick_prop","brick_environment","brick_shot")
 CAMERAS=("locked","pan","push_in","orbit","track")
 PROPS=("none","book","phone","briefcase")
 def options(scene):
     from .brick_enrichment import profile
     profile(scene)
+    from .brick_director import shot_kind
+    shot_kind(scene)
     active=scene.get("brick_animation",False)
     traffic=scene.get("brick_traffic",False)
     cam=scene.get("brick_camera_motion","locked")

@@ -70,7 +70,10 @@ mechanical_impact, cinematic_impact; may be empty), duration_seconds (positive n
 Action and motion must each describe a specific visible verb, subject, and result. Never write
 generic phrases such as "moves around", "things happen", or "camera moves".
 Use the same scene IDs and number of scenes as the input. Make shots varied while maintaining
-consistent character design. No markdown fences.
+consistent character design. For Brick World, character dialogue defaults to eye-level medium,
+wide or close-up shots; use overhead only for large-area establishing shots (citywide congestion,
+whole neighborhoods, broad geography), and depict the actual subject, not merely a talking figure.
+Vary left/right three-quarter and frontal views between beats. No markdown fences.
 
 TITLE: {blueprint.get('title', '')}
 FORMAT: {blueprint.get('format', '')}
@@ -122,7 +125,7 @@ def validate_scene_plan(
         # by the scene-planning model. Scene settings override blueprint settings.
         style_options={key:source.get(key,blueprint.get(key)) for key in
                        ("style_mode","style_controls","studio_backdrop","brick_world_set",
-                        "brick_animation","brick_camera_motion","brick_traffic","brick_prop","brick_environment")
+                        "brick_animation","brick_camera_motion","brick_traffic","brick_prop","brick_environment","brick_shot")
                        if key in source or key in blueprint}
         resolve_style(style_options)
         if style_options.get("style_mode")=="brick_world":
@@ -151,7 +154,8 @@ def validate_scene_plan(
     if blueprint.get("format") == "short" and total > duration_limit:
         raise ValueError("Planned Short exceeds 60 seconds. Shorten the script before planning visuals.")
     result = dict(blueprint)
-    result["scenes"] = output
+    from .brick_director import prepare_scene
+    result["scenes"] = [prepare_scene(s,production=True) for s in output]
     result["total_duration_seconds"] = round(total, 3)
     result["scene_plan_version"] = 1
     return result

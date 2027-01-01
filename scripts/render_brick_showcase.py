@@ -65,6 +65,10 @@ SCENES={
 "55_color_park_night":{"characters":["Alex"],"setting":"A garden park at night","camera":"wide","brick_environment":"rich","studio_backdrop":False},
 "56_color_house_night":{"characters":["Mira"],"setting":"A residential house at night","camera":"wide","brick_environment":"rich","studio_backdrop":False},
 "57_color_park_day":{"characters":[],"visual_type":"environment","setting":"A garden park","camera":"wide","brick_environment":"rich","studio_backdrop":False},
+"58_eye_city_dialogue":{"style_mode":"brick_world","scene_id":"scene-001","characters":["Worker Noah"],"setting":"A city street","camera":"medium","action":"Noah talks to the camera","brick_environment":"rich","studio_backdrop":False},
+"59_aerial_traffic":{"style_mode":"brick_world","characters":[],"visual_type":"environment","setting":"A city street","narration":"في المدينة يوجد ازدحام مروري خانق","camera":"wide","brick_environment":"rich","studio_backdrop":False},
+"60_eye_park_wide":{"style_mode":"brick_world","characters":["Mira"],"setting":"A garden park","camera":"wide","composition":"left three-quarter","brick_environment":"rich","studio_backdrop":False},
+"61_eye_office_close":{"style_mode":"brick_world","characters":["Business Jordan glasses"],"setting":"An office","camera":"close_up","composition":"front view","brick_environment":"rich","studio_backdrop":False},
 }
 def main():
     ap=argparse.ArgumentParser()

@@ -18,6 +18,8 @@ from .brick_terrain import continuous_floor,floor_details
 from .brick_assets import *
 from .brick_enrichment import profile as environment_profile, additions, city_fronts
 from .brick_perspective import lens,endless_ground,distance_haze
+from .brick_director import camera_pose,traffic_overview,shot_kind
+from .brick_traffic import queue_assets
 
 KINDS=("street","house","office","living_room","classroom","park")
 def world_kind(scene):
@@ -248,16 +250,19 @@ def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
         target=np.array(slots[0])+np.array((0.,164. if camera!="medium_close_up" else 140.,0.))
     elif names:
         target[0]=sum(p[0] for p in slots)/len(slots)*.70
+    rich=environment_profile(scene)=="rich"
+    overview=traffic_overview(scene,kind)
+    if rich:s,rot,target=camera_pose(scene,w,h,camera,kind,slots,target)
     screen_target=rot@target
     perspective=rich_lens(environment_profile(scene),screen_target,s,w)
     cx=w*.5-screen_target[0]*s
     close=camera in ("close_up","extreme_close_up","medium_close_up") and len(names)==1
-    floor=h*(.49 if close else .59)+screen_target[1]*s
+    floor=h*(.49 if close or rich else .59)+screen_target[1]*s
     im=world_background(w,h,mode,set_.indoor,perspective is not None)
     normal=rot@np.array((0.,1.,0.))
     def project(parts):return [transform(m,rotation=rot) for m in parts]
     ground=project(floor_details(kind,set_.ground) if perspective is not None else set_.ground)
-    objects=project(set_.objects)
+    objects=project(set_.objects+(queue_assets(mode=="night") if overview else []))
     im,ground_mask,ground_depth=floor_pass(im,ground,w,h,s,cx,floor,key,mode,normal,perspective,kind,rot)
     # Ground shadow masks are clipped to the actual visible floor. No shadow
     # is painted on the sky, and all solids are depth-tested afterwards.
@@ -280,7 +285,7 @@ def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
 
 
 @lru_cache(maxsize=1)
-def static_world_frame(kind,mode,key,w,h,s,cx,floor,rotation,traffic,environment="classic",perspective=None):
+def static_world_frame(kind,mode,key,w,h,s,cx,floor,rotation,traffic,environment="classic",perspective=None,overview=False):
     """One bounded cached camera view. Cached images/depth are never mutated."""
     rot=np.array(rotation).reshape(3,3)
     set_=build_set(kind,mode=="night",environment)
@@ -295,7 +300,7 @@ def static_world_frame(kind,mode,key,w,h,s,cx,floor,rotation,traffic,environment
     shadow=project(set_.shadow_objects)
     if shadow:ground_shadows(shadowed,shadow,normal,key,s,cx,floor,(0,0,0),mode,perspective=perspective)
     im.paste(shadowed,(0,0),ground_mask)
-    layer,depth=rasterize(project(set_.objects),w,h,s,cx,floor,0,key,mode,pixel_shader=rich_shade_pixels if perspective is not None else shade_pixels,perspective=perspective)
+    layer,depth=rasterize(project(set_.objects+(queue_assets(mode=="night") if overview else [])),w,h,s,cx,floor,0,key,mode,pixel_shader=rich_shade_pixels if perspective is not None else shade_pixels,perspective=perspective)
     pix=np.array(distance_haze(ambient_occlusion(layer,depth,s),depth,perspective,mode))
     pix[:,:,3]=np.where(depth>=gd-1e-4,pix[:,:,3],0)
     objects=Image.fromarray(pix,"RGBA")
@@ -316,12 +321,17 @@ def draw_animated_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     close=camera in ("close_up","extreme_close_up","medium_close_up") and len(names)==1
     if close:target=np.array(slots[0])+np.array((0.,164. if camera!="medium_close_up" else 140.,0.))
     elif names:target[0]=sum(p[0] for p in slots)/len(slots)*.70
+    rich=environment_profile(scene)=="rich"
+    overview=traffic_overview(scene,kind)
+    if rich:s,rot,target=camera_pose(scene,w,h,camera,kind,slots,target)
+    # A wide establishing shot cannot accidentally track a tiny narrator.
+    if rich and shot_kind(scene)=="aerial" and cam=="track":cam="locked"
     s,rot,target=camera_adjust(s,rot,target,scene,time,cam,moved[0][0] if moved else None)
     screen_target=rot@target
     perspective=rich_lens(environment_profile(scene),screen_target,s,w)
     cx=w*.5-screen_target[0]*s
-    floor=h*(.49 if close else .59)+screen_target[1]*s
-    base,mask,static,depth=static_world_frame(kind,mode,key,w,h,s,cx,floor,tuple(rot.ravel()),traffic,environment_profile(scene),perspective)
+    floor=h*(.49 if close or rich else .59)+screen_target[1]*s
+    base,mask,static,depth=static_world_frame(kind,mode,key,w,h,s,cx,floor,tuple(rot.ravel()),traffic,environment_profile(scene),perspective,overview)
     im=base.copy()
     shadowed=im.copy()
     normal=rot@np.array((0.,1.,0.))
@@ -333,7 +343,7 @@ def draw_animated_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
         dynamic.extend(actor)
         ground_shadows(shadowed,actor,normal,key,s,cx,floor,rot@np.array(slot),mode,perspective=perspective)
     if traffic:
-        dx=traffic_offset(scene,time)
+        dx=traffic_offset(scene,time)*(48./420. if overview else 1.)
         center=np.array(set_.vehicle_origin)+np.array((dx,0,0))
         car_parts=[transform(m,(dx,0,0)) for m in set_.vehicle]+rolling_details(center,dx)
         car_parts=[transform(m,rotation=rot) for m in car_parts]
