@@ -61,6 +61,10 @@ SCENES={
 "51_depth_city":{"characters":["Mira"],"setting":"A city street","camera":"wide","brick_environment":"rich","studio_backdrop":False},
 "52_depth_park":{"characters":[],"visual_type":"environment","setting":"A garden park","camera":"wide","brick_environment":"rich","studio_backdrop":False},
 "53_depth_house":{"characters":["Alex"],"setting":"A residential house at sunset","camera":"wide","brick_environment":"rich","studio_backdrop":False},
+"54_color_city_night":{"characters":["Mira","Worker Noah"],"setting":"A city street at night","camera":"wide","brick_environment":"rich","studio_backdrop":False},
+"55_color_park_night":{"characters":["Alex"],"setting":"A garden park at night","camera":"wide","brick_environment":"rich","studio_backdrop":False},
+"56_color_house_night":{"characters":["Mira"],"setting":"A residential house at night","camera":"wide","brick_environment":"rich","studio_backdrop":False},
+"57_color_park_day":{"characters":[],"visual_type":"environment","setting":"A garden park","camera":"wide","brick_environment":"rich","studio_backdrop":False},
 }
 def main():
     ap=argparse.ArgumentParser()

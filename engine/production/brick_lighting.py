@@ -43,11 +43,15 @@ def base_linear(color):
     c=hex_rgb(color)
     return np.where(c<=.04045,c/12.92,((c+.055)/1.055)**2.4)
 
-def shade_pixels(normals,base,material,key,mode):
+def shade_pixels(normals,base,material,key,mode,*,rich=False):
     """Per-pixel lighting using interpolated unit surface normals."""
     n=unit(normals)
     primary,fill,rim,half,panel=lighting_vectors(key)
     ambient,k,f,kt,ft,rt=PRESETS.get(mode,PRESETS["day"])
+    if rich and mode=="night":
+        # Neutral ambient preserves warm pigments, with cool directional light.
+        ambient,k,f=.34,.58,.22
+        kt,ft,rt=(.91,.96,1.),(.68,.82,1.),(.76,.88,1.)
     diffuse=np.maximum(dot(n,primary),0.)
     bounce=np.maximum(dot(n,fill),0.)
     back=np.maximum(dot(n,rim),0.)
@@ -69,7 +73,16 @@ def shade_pixels(normals,base,material,key,mode):
     illumination=c[None,:]*(ambient+diffuse[:,None]*k*np.array(kt)+
          bounce[:,None]*f*np.array(ft)+back[:,None]*.14*np.array(rt))
     illumination+=spec[:,None]*np.array(kt)+edge[:,None]*np.array(rt)
-    return linear_to_srgb(illumination)*255.
+    rgb=linear_to_srgb(illumination)*255.
+    if rich:
+        # Modest saturation around luminance; no distance-dependent change.
+        lum=rgb@np.array([.2126,.7152,.0722])
+        strength=1.19 if mode=="night" else 1.09
+        rgb=np.clip(lum[:,None]+strength*(rgb-lum[:,None]),0.,255.)
+    return rgb
+
+def rich_shade_pixels(normals,base,material,key,mode):
+    return shade_pixels(normals,base,material,key,mode,rich=True)
 
 def ambient_occlusion(layer,depth,scale):
     """Restrained depth-neighborhood shading, only on occupied pixels.

@@ -13,7 +13,8 @@ from PIL import Image,ImageDraw
 from .brick_geometry import transform,rx,ry,stud
 from .brick_character import model,HEIGHT
 from .character_mesh import rasterize
-from .brick_lighting import shade_pixels,ambient_occlusion,ground_shadows
+from .brick_lighting import shade_pixels,rich_shade_pixels,ambient_occlusion,ground_shadows
+from .brick_terrain import continuous_floor,floor_details
 from .brick_assets import *
 from .brick_enrichment import profile as environment_profile, additions, city_fronts
 from .brick_perspective import lens,endless_ground,distance_haze
@@ -201,12 +202,17 @@ def world_camera(width,height,camera,kind,count):
     yaw=math.radians(11)
     return scale,rx(pitch)@ry(yaw)
 
-def world_background(w,h,mode,indoor):
+def world_background(w,h,mode,indoor,rich=False):
     top,low={"day":((151,192,220),(232,237,230)),
              "dusk":((138,137,172),(247,205,159)),
              "night":((38,53,84),(113,132,160)),
              "overcast":((171,184,195),(225,231,232))}[mode]
     if indoor:top,low=((204,213,211),(229,224,212)) if mode!="night" else ((68,79,99),(119,126,137))
+    if rich and not indoor:
+        top,low={"day":((112,178,222),(209,230,234)),
+                 "dusk":((114,112,171),(247,191,132)),
+                 "night":((23,39,86),(74,111,163)),
+                 "overcast":((157,181,202),(219,231,234))}[mode]
     t=np.linspace(0,1,128)[:,None]
     p=np.round(np.array(top)*(1-t)+np.array(low)*t).astype(np.uint8)
     return Image.fromarray(p[:,None,:],"RGB").resize((w,h),Image.Resampling.BILINEAR)
@@ -214,28 +220,21 @@ def world_background(w,h,mode,indoor):
 def rich_lens(environment,target,s,w):
     return lens(target,s,w) if environment=="rich" else None
 
-def floor_pass(im,ground,w,h,s,cx,floor,key,mode,normal,perspective,kind):
-    layer,gd=rasterize(ground,w,h,s,cx,floor,0,key,mode,pixel_shader=shade_pixels,perspective=perspective)
+def floor_pass(im,ground,w,h,s,cx,floor,key,mode,normal,perspective,kind,rotation):
     if perspective is None:
+        layer,gd=rasterize(ground,w,h,s,cx,floor,0,key,mode,pixel_shader=shade_pixels)
         im.paste(layer,(0,0),layer)
         return im,layer.getchannel("A"),gd
-    color={"street":(177,184,174),"house":(177,184,174),"park":(126,157,108),
-           "office":(190,194,184),"living_room":(185,161,136),"classroom":(190,194,184)}[kind]
-    if mode=="night":color=tuple(round(v*.53) for v in color)
-    elif mode=="dusk":color=tuple(round(v*k) for v,k in zip(color,(1.,.90,.79)))
-    # The finite floor has real markings; an infinite plane sits slightly
-    # below it and covers all uncovered rays without a hard outer edge.
-    pixels,far_depth,valid=endless_ground(w,h,s,cx,floor,perspective,normal,color,im)
-    im=Image.fromarray(pixels,"RGB")
-    pix=np.array(distance_haze(layer,gd,perspective,mode))
-    # Blend distant baseplate into continuation, so its far end is invisible.
-    # Near markings stay unchanged. Only fade on rays hitting the plane.
-    depth=np.where(np.isfinite(gd),perspective[2]-gd,0.)
-    fade=np.clip((depth-perspective[3]-550.)/1000.,0.,1.)
-    pix[:,:,3]=np.where(valid,np.round(pix[:,:,3]*(1-fade)),pix[:,:,3]).astype(np.uint8)
-    im.paste(Image.fromarray(pix,"RGBA"),(0,0),Image.fromarray(pix[:,:,3],"L"))
-    mask=Image.fromarray(np.where(valid | (np.asarray(layer)[:,:,3]>0),255,0).astype(np.uint8),"L")
-    return im,mask,np.where(np.isfinite(gd),gd,far_depth-1.)
+    im,gd,valid=continuous_floor(w,h,s,cx,floor,perspective,rotation,kind,key,mode,im)
+    if ground:
+        layer,detail_depth=rasterize(ground,w,h,s,cx,floor,0,key,mode,
+                                      pixel_shader=rich_shade_pixels,perspective=perspective)
+        pix=np.array(layer)
+        visible=detail_depth>=gd-1e-3
+        pix[:,:,3]=np.where(visible,pix[:,:,3],0)
+        im.paste(Image.fromarray(pix,"RGBA"),(0,0),Image.fromarray(pix[:,:,3],"L"))
+        gd=np.maximum(gd,detail_depth)
+    return im,Image.fromarray(np.where(np.isfinite(gd),255,0).astype(np.uint8),"L"),gd
 
 def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     from .brick_motion import options
@@ -254,12 +253,12 @@ def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     cx=w*.5-screen_target[0]*s
     close=camera in ("close_up","extreme_close_up","medium_close_up") and len(names)==1
     floor=h*(.49 if close else .59)+screen_target[1]*s
-    im=world_background(w,h,mode,set_.indoor)
+    im=world_background(w,h,mode,set_.indoor,perspective is not None)
     normal=rot@np.array((0.,1.,0.))
     def project(parts):return [transform(m,rotation=rot) for m in parts]
-    ground=project(set_.ground)
+    ground=project(floor_details(kind,set_.ground) if perspective is not None else set_.ground)
     objects=project(set_.objects)
-    im,ground_mask,ground_depth=floor_pass(im,ground,w,h,s,cx,floor,key,mode,normal,perspective,kind)
+    im,ground_mask,ground_depth=floor_pass(im,ground,w,h,s,cx,floor,key,mode,normal,perspective,kind,rot)
     # Ground shadow masks are clipped to the actual visible floor. No shadow
     # is painted on the sky, and all solids are depth-tested afterwards.
     shadowed=im.copy()
@@ -272,7 +271,7 @@ def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
         objects.extend(actor)
     im.paste(shadowed,(0,0),ground_mask)
     if objects:
-        layer,depth=rasterize(objects,w,h,s,cx,floor,0,key,mode,pixel_shader=shade_pixels,perspective=perspective)
+        layer,depth=rasterize(objects,w,h,s,cx,floor,0,key,mode,pixel_shader=rich_shade_pixels if perspective is not None else shade_pixels,perspective=perspective)
         # An actual floor tile may occlude a low object; do not paint through it.
         pix=np.array(distance_haze(ambient_occlusion(layer,depth,s),depth,perspective,mode))
         pix[:,:,3]=np.where(depth>=ground_depth-1e-4,pix[:,:,3],0)
@@ -289,13 +288,14 @@ def static_world_frame(kind,mode,key,w,h,s,cx,floor,rotation,traffic,environment
     excluded={id(m) for m in set_.vehicle} if traffic else set()
     def project(parts):
         return [transform(m,rotation=rot) for m in parts if id(m) not in excluded]
-    im=world_background(w,h,mode,set_.indoor)
-    im,ground_mask,gd=floor_pass(im,project(set_.ground),w,h,s,cx,floor,key,mode,normal,perspective,kind)
+    im=world_background(w,h,mode,set_.indoor,perspective is not None)
+    im,ground_mask,gd=floor_pass(im,project(floor_details(kind,set_.ground) if perspective is not None else set_.ground),
+                                       w,h,s,cx,floor,key,mode,normal,perspective,kind,rot)
     shadowed=im.copy()
     shadow=project(set_.shadow_objects)
     if shadow:ground_shadows(shadowed,shadow,normal,key,s,cx,floor,(0,0,0),mode,perspective=perspective)
     im.paste(shadowed,(0,0),ground_mask)
-    layer,depth=rasterize(project(set_.objects),w,h,s,cx,floor,0,key,mode,pixel_shader=shade_pixels,perspective=perspective)
+    layer,depth=rasterize(project(set_.objects),w,h,s,cx,floor,0,key,mode,pixel_shader=rich_shade_pixels if perspective is not None else shade_pixels,perspective=perspective)
     pix=np.array(distance_haze(ambient_occlusion(layer,depth,s),depth,perspective,mode))
     pix[:,:,3]=np.where(depth>=gd-1e-4,pix[:,:,3],0)
     objects=Image.fromarray(pix,"RGBA")
@@ -342,7 +342,7 @@ def draw_animated_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     im.paste(shadowed,(0,0),mask)
     im.paste(static,(0,0),static)
     if dynamic:
-        layer,z=rasterize(dynamic,w,h,s,cx,floor,0,key,mode,pixel_shader=shade_pixels,perspective=perspective)
+        layer,z=rasterize(dynamic,w,h,s,cx,floor,0,key,mode,pixel_shader=rich_shade_pixels if perspective is not None else shade_pixels,perspective=perspective)
         pix=np.array(distance_haze(ambient_occlusion(layer,z,s),z,perspective,mode))
         pix[:,:,3]=np.where(z>=depth-1e-4,pix[:,:,3],0)
         im.paste(Image.fromarray(pix,"RGBA"),(0,0),Image.fromarray(pix[:,:,3],"L"))

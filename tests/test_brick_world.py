@@ -158,3 +158,40 @@ class BrickWorldTests(unittest.TestCase):
         im=Image.new("RGB",(320,480),"#eeeeee")
         ground_shadows(im,[m],rot@np.array((0.,1.,0.)),-1,1.,160,300,(0,0,0),"day",perspective=cam)
         self.assertGreater(np.count_nonzero(np.any(np.asarray(im)!=238,axis=2)),50)
+
+    def test_continuation_color_is_not_faded_with_distance(self):
+        from engine.production.brick_perspective import endless_ground,lens,distance_haze
+        from engine.production.brick_geometry import rx
+        rot=rx(math.radians(19)); target=rot@np.array((0.,180.,100.))
+        cam=lens(target,1.,320)
+        rgb,z,mask=endless_ground(320,480,1.,160-target[0],280+target[1],cam,
+                                 rot[:,1],(140,160,130),Image.new("RGB",(320,480),"#b4c8d0"))
+        self.assertGreater(np.ptp(z[mask]),1000.)
+        np.testing.assert_array_equal(np.unique(rgb[mask],axis=0),[[140,160,130]])
+        layer=Image.new("RGBA",(3,1),(32,120,68,255))
+        self.assertEqual(distance_haze(layer,np.array([[0.,-1000.,-9000.]]),cam,"day").tobytes(),layer.tobytes())
+
+    def test_analytic_floor_preserves_material_and_depth(self):
+        from engine.production.brick_terrain import continuous_floor,bands
+        from engine.production.brick_perspective import lens
+        from engine.production.brick_geometry import rx
+        rot=rx(math.radians(19)); target=rot@np.array((0.,150.,100.))
+        cam=lens(target,1.,320)
+        im,z,valid=continuous_floor(320,480,1.,160-target[0],280+target[1],cam,
+                         rot,"park",-1,"day",Image.new("RGB",(320,480),"#bad0dd"))
+        self.assertTrue(valid[-1].all())
+        self.assertGreater(np.ptp(z[valid]),1000.)
+        self.assertEqual(bands("park")[0][3],bands("park")[-1][3])
+        rgb=np.asarray(im)
+        self.assertTrue(np.any(rgb[valid,1]>rgb[valid,0]))
+        self.assertTrue(np.any(~valid))
+
+    def test_rich_night_keeps_color_and_improves_visibility(self):
+        from engine.production.brick_lighting import shade_pixels,rich_shade_pixels
+        n=np.array([[0.,0.,1.],[0.,1.,0.]])
+        old=shade_pixels(n,"#d6a83e","plastic",-1,"night")
+        new=rich_shade_pixels(n,"#d6a83e","plastic",-1,"night")
+        self.assertGreater(new.mean(),old.mean())
+        self.assertGreater(np.mean(new[:,0]-new[:,2]),np.mean(old[:,0]-old[:,2]))
+        day=rich_shade_pixels(n,"#d6a83e","plastic",-1,"day")
+        self.assertLess(new.mean(),day.mean())

@@ -37,8 +37,7 @@ def clip_triangle(p,n,camera):
              np.array([out[0][1],out[i][1],out[i+1][1]])) for i in range(1,len(out)-1)]
 
 def endless_ground(w,h,s,cx,floor,camera,normal,color,sky):
-    """Ray/plane intersection. Beyond the physical set, blend smoothly
-    toward the sky at optical infinity, not a visible baseplate edge."""
+    """Ray/plane intersection with a distance-invariant surface color."""
     tx,ty,cz,d=camera
     eye=np.array([tx,ty,cz])
     x=(np.arange(w,dtype=np.float32)[None,:]+.5-(cx+tx*s))/(s*d)
@@ -50,22 +49,10 @@ def endless_ground(w,h,s,cx,floor,camera,normal,color,sky):
     valid&=distance>0
     # Keep the raw depth in camera-space world units, shared by every pass.
     z=np.where(valid,cz-distance,-np.inf).astype(np.float32)
-    fog=np.clip((distance-1600.)/5500.,0.,1.)
-    fog=fog*fog*(3-2*fog)
-    base=np.array(color,dtype=np.float32)
     pixels=np.asarray(sky,dtype=np.float32).copy()
-    blend=base[None,None,:]*(1-fog[:,:,None])+pixels*fog[:,:,None]
-    pixels[valid]=blend[valid]
+    pixels[valid]=np.asarray(color,dtype=np.float32)
     return np.clip(pixels,0,255).astype(np.uint8),z,valid
 
 def distance_haze(layer,depth,camera,mode):
-    from PIL import Image
-    if camera is None:return layer
-    p=np.array(layer)
-    valid=(p[:,:,3]>0)&np.isfinite(depth)
-    dist=np.where(valid,camera[2]-depth,0.)
-    f=np.clip((dist-camera[3]-250.)/2400.,0.,.42)
-    color={"day":(178,199,207),"dusk":(190,171,168),
-           "night":(81,99,131),"overcast":(192,204,210)}[mode]
-    p[:,:,:3]=np.round(p[:,:,:3]*(1-f[:,:,None])+np.array(color)*f[:,:,None]).astype(np.uint8)
-    return Image.fromarray(p,"RGBA")
+    """Depth is expressed by perspective and occlusion, never by fading colors."""
+    return layer

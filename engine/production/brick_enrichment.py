@@ -67,10 +67,23 @@ def city_fronts(night):
         for y in range(370,int(h)-30,92):
             for dx in (-68,0,68):
                 out.append(tile((34,55,2),"#e2c785" if night else "#7797a6",(x+dx,y,-619)))
-    # A third row of inexpensive skyline volumes closes distant gaps.
-    for x,h,c in ((-650,860,"#a4b4bb"),(-320,940,"#9eafb9"),(60,840,"#b0bdc0"),(390,990,"#9aaeb8"),(680,720,"#a9b7b9")):
-        out.append(tile((280,h,150),c,(x,h/2,-1030)))
-        out.append(tile((290,12,160),mix(c,"#6f8594",.22),(x,h+6,-1030)))
+    # Varied deep city blocks, with facade detail even in the far rows.
+    from .brick_assets import place
+    for x,h,c,z,angle in ((-790,860,"#7295a9",-1050,.18),(-440,940,"#b58e75",-1170,-.12),
+                         (-65,840,"#82a49e",-1100,.08),(320,990,"#768fae",-1280,-.17),
+                         (690,720,"#c1a27d",-1080,.20),(1030,825,"#829e9b",-1190,-.12)):
+        parts=[tile((260,h,165),c,(0,h/2,0)),
+               tile((272,14,177),mix(c,"#536879",.25),(0,h+7,0))]
+        for yy in range(90,h-40,112):
+            for dx in (-80,0,80):
+                parts.append(tile((43,62,2),"#eaca7b" if night else "#4b798f",(dx,yy,83.8)))
+            parts.append(tile((2,62,62),"#eaca7b" if night else "#5c8596",(131,yy,0)))
+        out+=place(parts,(x,0,z),angle)
+    for x,z,h in ((-1200,-1750,1180),(-600,-1900,1450),(0,-1850,1200),(610,-1980,1380),(1240,-1800,1100)):
+        out.append(tile((510,h,240),"#7796a4",(x,h/2,z)))
+        for yy in range(150,h-50,180):
+            for dx in (-155,0,155):
+                out.append(tile((68,88,2),"#e0b96b" if night else "#557f91",(x+dx,yy,z+121)))
     return out
 
 def fountain(x,y,z):
@@ -104,6 +117,22 @@ def cabinet(x,y,z,color):
         out.append(tile((4,16,4),"#596b71",(x+s*7,y+40,z+29)))
     return out
 
+def distant_landscape(kind):
+    """Overlapping terrain and tree bands, solid colors at all distances."""
+    out=[]
+    # Broad molded hills sit partly below the ground; silhouettes overlap.
+    for x,z,rx_,h,rz_,c in (
+        (-950,-1700,830,290,430,"#719856"),(0,-1940,890,390,500,"#638d50"),
+        (980,-1710,850,320,450,"#77a05c"),(-1550,-2600,1150,480,600,"#5b884c"),
+        (100,-2900,1450,580,650,"#688f55"),(1550,-2700,1100,470,580,"#56814e")):
+        out.append(ellipsoid((x,-45,z),(rx_,h,rz_),c,"plastic",rings=10,segments=24))
+    for row,z in enumerate((-1090,-1460,-2050)):
+        for i in range(-5,6):
+            x=i*(220+row*55)+(row%2)*115
+            h=190+((i+7)*71+row*43)%150
+            out+=pine(x,-2,z+((i+6)%3)*55,h)
+    return out
+
 def additions(kind,night):
     g=[]
     def add(parts,shadow=True):g.append((parts,shadow))
@@ -119,6 +148,7 @@ def additions(kind,night):
             add(pine(x,0,z,h),False)
         for x,h in ((-510,330),(35,355),(530,320)):
             add([tile((250,h,160),"#b8b5a0",(x,h/2,-820))],False)
+        add(distant_landscape(kind),False)
         for x,z in ((-110,-276),(280,-306)):
             add([molded((54,43,6),"#e6d6b9",(x,329,z+4),2.),
                  tile((42,31,2),"#7899a7",(x,329,z+8))],False)
@@ -131,6 +161,7 @@ def additions(kind,night):
         add(bin_(314,-2,12))
         for x,z,h in ((-550,-780,330),(-300,-710,280),(-60,-900,340),(230,-760,300),(510,-810,350)):
             add(pine(x,-2,z,h),False)
+        add(distant_landscape(kind),False)
     else:
         add(clock(0,330,-272),False)
         if kind=="office":
