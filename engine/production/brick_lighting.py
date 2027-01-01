@@ -129,7 +129,7 @@ def _project_mask(im,meshes,normal,key,scale,cx,floor,origin,mode,contact=False,
             from .brick_perspective import screen_points,clip_triangle
             for ids in m.triangles:
                 for tri,_ in clip_triangle(p[ids],m.normals[ids],perspective):
-                    items.append((screen_points(tri,scale,cx,floor,perspective),((0,1,2),)))
+                    items.append((screen_points(tri,scale,cx,floor,perspective),np.array([[0,1,2]],dtype=np.int32)))
     if not items:return
     allp=np.concatenate([p for p,_ in items])
     blur=max(.7,scale*(1.15 if contact else 4.2 if mode=="overcast" else 3.2))

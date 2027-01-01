@@ -235,7 +235,7 @@ def floor_pass(im,ground,w,h,s,cx,floor,key,mode,normal,perspective,kind):
     pix[:,:,3]=np.where(valid,np.round(pix[:,:,3]*(1-fade)),pix[:,:,3]).astype(np.uint8)
     im.paste(Image.fromarray(pix,"RGBA"),(0,0),Image.fromarray(pix[:,:,3],"L"))
     mask=Image.fromarray(np.where(valid | (np.asarray(layer)[:,:,3]>0),255,0).astype(np.uint8),"L")
-    return im,mask,np.maximum(gd,far_depth-1.)
+    return im,mask,np.where(np.isfinite(gd),gd,far_depth-1.)
 
 def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     from .brick_motion import options

@@ -146,3 +146,15 @@ class BrickWorldTests(unittest.TestCase):
         self.assertTrue(np.isfinite(z[-1]).all())
         self.assertTrue(np.any(~mask))
         self.assertEqual(rgb.shape,(480,320,3))
+
+    def test_perspective_ground_shadow_draws_clipped_triangles(self):
+        from engine.production.brick_perspective import lens
+        from engine.production.brick_lighting import ground_shadows
+        from engine.production.brick_geometry import rx,transform
+        rot=rx(math.radians(19))
+        target=rot@np.array((0.,50.,0.))
+        cam=lens(target,1.,320)
+        m=transform(box((30,60,30),"#ad7755",3.,(0,30,0)),rotation=rot)
+        im=Image.new("RGB",(320,480),"#eeeeee")
+        ground_shadows(im,[m],rot@np.array((0.,1.,0.)),-1,1.,160,300,(0,0,0),"day",perspective=cam)
+        self.assertGreater(np.count_nonzero(np.any(np.asarray(im)!=238,axis=2)),50)
