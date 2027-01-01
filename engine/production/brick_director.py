@@ -73,6 +73,7 @@ def camera_pose(scene,width,height,camera,kind,slots,target):
             target=np.mean(np.asarray(slots),axis=0)
             target[1]+=164. if camera in CLOSE else 142.
     composition=str(scene.get("composition","")).lower()
+    composition=re.sub(r"light(?:ing)? from the (left|right)","",composition)
     if shot!="aerial":
         if "front view" in composition or "straight on" in composition:yaw=0.
         elif "from the left" in composition or "left three-quarter" in composition:yaw=-25.

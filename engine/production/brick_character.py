@@ -25,7 +25,7 @@ def identity(name):
             "uniform":"work" if "worker" in str(name).lower() else "business" if "business" in str(name).lower() else "casual",
             "glasses":"glasses" in str(name).lower()}
 
-def arm_pose(sign,gesture="rest",phase=0.):
+def arm_pose(sign,gesture="rest",phase=0.,*,animated=False):
     # Rigid shoulder and elbow share the same hinge plane.
     plane=0.; shoulder=sign*8.; elbow=sign*8.
     if sign==1 and gesture=="wave":
@@ -34,6 +34,11 @@ def arm_pose(sign,gesture="rest",phase=0.):
         plane=-math.pi/2;shoulder=sign*72.;elbow=sign*12.
     elif gesture=="talk":
         plane=-sign*math.pi/3;shoulder=sign*35.;elbow=sign*48.
+        if animated:
+            # Restrained alternating conversation gestures, same rigid anchors.
+            beat=math.tau*phase*.85+(0. if sign==1 else math.pi*.72)
+            shoulder+=sign*5.*math.sin(beat)
+            elbow+=sign*10.*math.sin(beat+.7)
     elif gesture=="carry" and sign==1:
         plane=-math.pi/2;shoulder=sign*25.;elbow=sign*42.
     elif gesture=="walk":
@@ -45,8 +50,8 @@ def arm_pose(sign,gesture="rest",phase=0.):
     w=e+lower@np.array((0.,-24.,0.))
     return a,e,w,rot,lower,abs(elbow)
 
-def _arm(sign,gesture,phase,p,prop="none"):
-    a,e,w,upper,lower,_=arm_pose(sign,gesture,phase)
+def _arm(sign,gesture,phase,p,prop="none",animated=False):
+    a,e,w,upper,lower,_=arm_pose(sign,gesture,phase,animated=animated)
     body=p["body"]; hand=p["head"]
     out=[
        # Axle occupies the shoulder socket and extends inside the torso.
@@ -142,6 +147,6 @@ def model(name,mood="happy",gesture="rest",phase=0.,*,animated=False,prop="none"
                         "plastic",basis=rz(-.13),rings=12,segments=24))
     core+=_face(mood,phase,gesture,p["glasses"])+_garment(p)
     for sign in (-1,1):
-        core+=_arm(sign,gesture,phase,p,prop)
+        core+=_arm(sign,gesture,phase,p,prop,animated)
     out.extend(transform(m,(0,lift,0)) for m in core)
     return out

@@ -53,3 +53,15 @@ class BrickDirectorTests(unittest.TestCase):
             # Identical camera/environment, small local AO differences allowed.
             self.assertLess(np.mean(np.abs(x-y)),5.)
         static_world_frame.cache_clear()
+
+    def test_dialogue_hinges_move_without_changing_lengths(self):
+        from engine.production.brick_character import arm_pose
+        a,e,w,_,_,_=arm_pose(1,"talk",0.,animated=True)
+        b,f,q,_,_,_=arm_pose(1,"talk",.3,animated=True)
+        np.testing.assert_array_equal(a,b)
+        self.assertGreater(np.linalg.norm(w-q),1.)
+        for root,elbow,wrist in ((a,e,w),(b,f,q)):
+            self.assertAlmostEqual(np.linalg.norm(elbow-root),26.)
+            self.assertAlmostEqual(np.linalg.norm(wrist-elbow),24.)
+        old=arm_pose(1,"talk",0.)
+        np.testing.assert_array_equal(old[2],arm_pose(1,"talk",.3)[2])
