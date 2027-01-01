@@ -64,3 +64,52 @@ class BrickMotionTests(unittest.TestCase):
             self.assertEqual(static_world_frame.cache_info().misses,1)
             self.assertGreaterEqual(static_world_frame.cache_info().hits,1)
         static_world_frame.cache_clear()
+
+    def test_full_rate_default_and_global_integer_clock(self):
+        from engine.production.video_export import output_frame_plan
+        a={"style_mode":"brick_world","brick_animation":True,"characters":["Mira"],
+           "action":"Mira waves","duration_seconds":1.05}
+        schedule,moving=production_frame_schedule(a,1.05,30)
+        self.assertTrue(moving)
+        self.assertEqual(len(schedule),32)
+        b={**a,"duration_seconds":.95}
+        plan=list(output_frame_plan([a,b],30))
+        self.assertEqual(len(plan),60)
+        self.assertEqual(len(set(plan)),60)
+        self.assertEqual(plan[32][0],1)
+        self.assertAlmostEqual(plan[32][1],32/30-1.05)
+        self.assertEqual(len(list(output_frame_plan([a,b],60))),120)
+        self.assertLess(len(set(output_frame_plan([a,b],30,10))),60)
+
+    def test_real_uniform_export_at_30_and_60_fps(self):
+        import shutil,subprocess,json,wave
+        from unittest.mock import patch
+        from engine.production.video_export import assemble_video
+        if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+            self.skipTest("FFmpeg and FFprobe required")
+        with tempfile.TemporaryDirectory() as tmp:
+            audio=Path(tmp)/"test.wav"
+            with wave.open(str(audio),"wb") as f:
+                f.setnchannels(1);f.setsampwidth(2);f.setframerate(16000)
+                f.writeframes(b"\x00\x00"*8000)
+            scene={"duration_seconds":.5,"narration":"test","characters":["Mira"],
+                   "action":"Mira waves"}
+            blueprint={"style_mode":"brick_world","brick_animation":True,"scenes":[scene]}
+            def frame(scene,path,*,width,height,time_seconds):
+                from PIL import Image,ImageDraw
+                im=Image.new("RGB",(width,height),"#eeeee0")
+                x=int(time_seconds*400)
+                ImageDraw.Draw(im).rectangle((x,60,x+50,150),fill="#cc3322")
+                im.save(path)
+                return path
+            for fps in (30,60):
+                out=Path(tmp)/f"{fps}.mp4"
+                with patch("engine.production.video_export.render_scene_png",side_effect=frame):
+                    result=assemble_video(blueprint,audio,out,fps=fps,render_size=(320,320))
+                self.assertEqual(result["rendered_frames"],fps//2)
+                self.assertEqual(result["submitted_frames"],fps//2)
+                probe=json.loads(subprocess.check_output(["ffprobe","-v","error","-select_streams","v:0",
+                    "-show_entries","stream=avg_frame_rate,nb_frames","-of","json",str(out)],text=True))
+                stream=probe["streams"][0]
+                self.assertEqual(stream["avg_frame_rate"],f"{fps}/1")
+                self.assertEqual(int(stream["nb_frames"]),fps//2)

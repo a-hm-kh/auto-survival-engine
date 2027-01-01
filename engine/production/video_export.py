@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any
+from PIL import Image
 
 from .raster_renderer import render_scene_png
 from .cartoon_renderer import scene_has_cartoon_motion
@@ -37,7 +38,7 @@ def scene_frame_schedule(duration: float, fps: int) -> list[tuple[float, float]]
     return schedule
 
 
-def production_frame_schedule(scene,duration,fps,brick_motion_fps=12):
+def production_frame_schedule(scene,duration,fps,brick_motion_fps=None):
     if scene.get("style_mode")=="brick_world" and scene.get("visual_type","illustration") in {"illustration","stickman","environment"}:
         from .brick_renderer import performance
         from .brick_motion import animated as brick_animated,options
@@ -45,8 +46,43 @@ def production_frame_schedule(scene,duration,fps,brick_motion_fps=12):
         active=options(scene)[0]
         moving=brick_animated(scene,gesture) if active else scene_has_cartoon_motion(scene)
         if not moving:return [(0.,duration)],False
-        return scene_frame_schedule(duration,min(fps,brick_motion_fps) if active else fps),True
+        return scene_frame_schedule(duration,min(fps,brick_motion_fps or fps) if active else fps),True
     return scene_frame_schedule(duration,fps),scene_has_cartoon_motion(scene)
+
+
+def output_frame_plan(scenes,fps,brick_motion_fps=None):
+    """Sample a single integer output clock, never round each shot separately.
+
+    Yield (scene index, local sample time). Repeated keys reuse the rendered
+    frame; full-rate animated shots sample every output tick.
+    """
+    if type(fps) is not int or not 1<=fps<=60:
+        raise ValueError("Invalid fps")
+    if brick_motion_fps is not None and (type(brick_motion_fps) is not int or not 1<=brick_motion_fps<=60):
+        raise ValueError("Invalid brick motion fps")
+    ends=[]; starts=[]; moving=[]
+    total=0.
+    for scene in scenes:
+        duration=float(scene["duration_seconds"])
+        if not math.isfinite(duration) or duration<=0:
+            raise ValueError("Invalid scene duration")
+        starts.append(total)
+        total+=duration
+        ends.append(total)
+        _,motion=production_frame_schedule(scene,duration,fps,brick_motion_fps)
+        moving.append(motion)
+    index=0
+    for tick in range(math.ceil(total*fps-1e-9)):
+        timestamp=tick/fps
+        while index+1<len(scenes) and timestamp>=ends[index]-1e-9:
+            index+=1
+        local=max(0.,timestamp-starts[index])
+        if not moving[index]:local=0.
+        elif (scenes[index].get("style_mode")=="brick_world" and
+              scenes[index].get("brick_animation") is True and
+              brick_motion_fps is not None and brick_motion_fps<fps):
+            local=math.floor(local*brick_motion_fps+1e-9)/brick_motion_fps
+        yield index,local
 
 
 def fit_scene_durations_to_audio(blueprint: dict[str, Any], audio_duration: float) -> dict[str, Any]:
@@ -155,7 +191,7 @@ def assemble_video(
     effects_gain: float = 0.12,
     ffmpeg: str = "ffmpeg",
     render_size: tuple[int,int] | None = None,
-    brick_motion_fps: int = 12,
+    brick_motion_fps: int | None = None,
 ) -> dict[str, Any]:
     scenes=blueprint.get("scenes",[])
     if not scenes:
@@ -175,9 +211,9 @@ def assemble_video(
     if fmt not in {"short","long"}:
         raise ValueError("video format must be short or long")
     width,height=(1080,1920) if fmt=="short" else (1920,1080)
-    if fps<1 or fps>60:
+    if type(fps) is not int or not 1<=fps<=60:
         raise ValueError("Invalid fps")
-    if type(brick_motion_fps) is not int or not 1<=brick_motion_fps<=30:
+    if brick_motion_fps is not None and (type(brick_motion_fps) is not int or not 1<=brick_motion_fps<=60):
         raise ValueError("Invalid brick motion fps")
     if render_size is not None:
         if len(render_size)!=2 or any(type(v) is not int or v%2 or not 320<=v<=1920 for v in render_size):
@@ -192,25 +228,18 @@ def assemble_video(
     duration=sum(float(s["duration_seconds"]) for s in scenes)
     subtitle_path=out.with_suffix(".srt")
     _write_srt(scenes,subtitle_path)
+    # Stream a uniform raw RGB clock directly into FFmpeg. PNG concat inputs
+    # commonly inherit a 25Hz time base and quantize requested 30/60Hz timing.
+    # Keep only one rendered image on disk, and one frame in RAM.
+    brick=any(s.get("style_mode")=="brick_world" for s in scenes)
+    rendered_frames=0
+    output_frames=0
     with tempfile.TemporaryDirectory(prefix="auto-survival-") as temp:
-        work=Path(temp)
-        concat=work/"scenes.txt"
-        entries=[]
-        rendered_frames=0
-        for index,scene in enumerate(scenes):
-            scene_duration = float(scene["duration_seconds"])
-            schedule,animated=production_frame_schedule(scene,scene_duration,fps,brick_motion_fps)
-            for frame_index, (local_time, frame_duration) in enumerate(schedule):
-                frame = work / f"scene-{index:04d}-frame-{frame_index:05d}.png"
-                render_scene_png(scene, frame, width=width, height=height,
-                                 time_seconds=local_time if animated else 0.0)
-                rendered_frames+=1
-                escaped = str(frame).replace("\\", "/").replace("'", "'\\''")
-                entries.append(f"file '{escaped}'\nduration {_seconds(frame_duration)}\n")
-        # Concat demuxer uses the final image once more to honor the last duration.
-        entries.append(entries[-1].split("\nduration",1)[0]+"\n")
-        concat.write_text("".join(entries),encoding="utf-8")
-        command=[ffmpeg,"-y","-f","concat","-safe","0","-i",str(concat),"-i",str(narration)]
+        frame=Path(temp)/"frame.png"
+        log=Path(temp)/"encoder.log"
+        command=[ffmpeg,"-y","-hide_banner","-loglevel","error",
+                 "-f","rawvideo","-pixel_format","rgb24","-video_size",f"{width}x{height}",
+                 "-framerate",str(fps),"-i","pipe:0","-i",str(narration)]
         if music:
             command += ["-stream_loop","-1","-i",str(music)]
         if effects:
@@ -221,17 +250,44 @@ def assemble_video(
         )
         command += [
             "-filter_complex",graph,"-map","0:v:0","-map",label,
-            "-t",_seconds(duration),"-r",str(fps),"-vf","fps="+str(fps),
-            "-c:v","libx264","-preset","veryfast","-crf","23","-pix_fmt","yuv420p",
-            "-c:a","aac","-b:a","192k","-movflags","+faststart",str(out),
+            "-t",_seconds(duration),"-r",str(fps),
+            "-c:v","libx264","-preset","veryfast","-crf","18" if brick else "23",
+            "-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-movflags","+faststart",str(out),
         ]
-        completed=subprocess.run(command,capture_output=True,text=True,check=False)
-        if completed.returncode:
-            raise RuntimeError("FFmpeg export failed: "+completed.stderr[-2500:])
+        with log.open("wb") as errors:
+            proc=subprocess.Popen(command,stdin=subprocess.PIPE,stdout=subprocess.DEVNULL,stderr=errors)
+            previous=None
+            data=None
+            try:
+                for index,local in output_frame_plan(scenes,fps,brick_motion_fps):
+                    key=(index,local)
+                    if key!=previous:
+                        render_scene_png(scenes[index],frame,width=width,height=height,time_seconds=local)
+                        with Image.open(frame) as im:
+                            data=im.convert("RGB").tobytes()
+                        previous=key
+                        rendered_frames+=1
+                    proc.stdin.write(data)
+                    output_frames+=1
+                proc.stdin.close()
+                result=proc.wait()
+            except BrokenPipeError:
+                proc.stdin.close()
+                result=proc.wait()
+                if not result:
+                    raise RuntimeError("Encoder closed before all frames were written")
+            except BaseException:
+                proc.kill()
+                proc.wait()
+                proc.stdin.close()
+                raise
+        if result:
+            raise RuntimeError("FFmpeg export failed: "+log.read_text(encoding="utf8",errors="replace")[-2500:])
     if not out.is_file() or out.stat().st_size==0:
         raise RuntimeError("FFmpeg did not create a valid output file")
     return {
         "output":str(out),"duration_seconds":round(duration,3),
-        "resolution":f"{width}x{height}","fps":fps,"rendered_frames":rendered_frames,"size_bytes":out.stat().st_size,"subtitle":str(subtitle_path),
+        "resolution":f"{width}x{height}","fps":fps,"rendered_frames":rendered_frames,"submitted_frames":output_frames,
+        "motion_sample_fps":min(fps,brick_motion_fps or fps) if brick else fps,"size_bytes":out.stat().st_size,"subtitle":str(subtitle_path),
         "audio_tracks":{"narration":True,"music":bool(music),"effects":bool(effects)},
     }
