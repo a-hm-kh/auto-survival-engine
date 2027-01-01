@@ -73,6 +73,8 @@ SCENES={
 "63_metric_city_aerial":{"characters":[],"visual_type":"environment","setting":"A city street","narration":"There is heavy traffic in the city","camera":"wide","brick_environment":"rich","studio_backdrop":False},
 "64_metric_residential":{"characters":["Alex"],"setting":"A residential house","camera":"wide","brick_environment":"rich","studio_backdrop":False},
 "65_metric_park":{"characters":["Mira","Alex"],"setting":"A garden park","camera":"wide","brick_environment":"rich","studio_backdrop":False},
+"66_aerial_neighborhood":{"characters":[],"visual_type":"environment","setting":"A city street","narration":"The entire city is growing","camera":"wide","brick_environment":"rich","studio_backdrop":False},
+"67_aerial_neighborhood_night":{"characters":[],"visual_type":"environment","setting":"A city street at night","narration":"There is heavy traffic in the city","camera":"wide","brick_environment":"rich","studio_backdrop":False},
 }
 def main():
     ap=argparse.ArgumentParser()

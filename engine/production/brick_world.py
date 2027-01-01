@@ -16,10 +16,10 @@ from .character_mesh import rasterize
 from .brick_lighting import shade_pixels,rich_shade_pixels,ambient_occlusion,ground_shadows
 from .brick_terrain import continuous_floor,floor_details
 from .brick_assets import *
-from .brick_enrichment import profile as environment_profile, additions, city_fronts
+from .brick_enrichment import profile as environment_profile, additions, city_fronts, foreground_details
 from .brick_perspective import lens,endless_ground,distance_haze
 from .brick_director import camera_pose,traffic_overview,shot_kind
-from .brick_traffic import queue_assets
+from .brick_traffic import queue_assets,aerial_city_assets
 from .brick_scale import affine,road_anchor,road_z,FRONT_LANE,ROAD_MAX,ROAD_MIN
 
 KINDS=("street","house","office","living_room","classroom","park")
@@ -214,6 +214,10 @@ def build_set(kind,night=False,environment="classic"):
         result.vehicle_origin=(result.vehicle_origin[0],-4.,FRONT_LANE)
         result.slots=tuple(road_anchor(slot) for slot in result.slots)
         result.target=road_anchor(result.target)
+    if rich:
+        foreground=foreground_details(kind)
+        result.objects.extend(foreground)
+        result.shadow_objects.extend(foreground)
     return result
 
 def actor_slots(set_,count):
@@ -297,7 +301,9 @@ def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     normal=rot@np.array((0.,1.,0.))
     def project(parts):return [transform(m,rotation=rot) for m in parts]
     ground=project(floor_details(kind,set_.ground) if perspective is not None else set_.ground)
-    objects=project(set_.objects+(queue_assets(mode=="night") if overview else []))
+    city_aerial=rich and kind=="street" and shot_kind(scene)=="aerial"
+    objects=project(set_.objects+(queue_assets(mode=="night") if overview else [])+
+                    (aerial_city_assets(mode=="night") if city_aerial else []))
     im,ground_mask,ground_depth=floor_pass(im,ground,w,h,s,cx,floor,key,mode,normal,perspective,kind,rot)
     # Ground shadow masks are clipped to the actual visible floor. No shadow
     # is painted on the sky, and all solids are depth-tested afterwards.
@@ -320,7 +326,7 @@ def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
 
 
 @lru_cache(maxsize=1)
-def static_world_frame(kind,mode,key,w,h,s,cx,floor,rotation,traffic,environment="classic",perspective=None,overview=False):
+def static_world_frame(kind,mode,key,w,h,s,cx,floor,rotation,traffic,environment="classic",perspective=None,overview=False,city_aerial=False):
     """One bounded cached camera view. Cached images/depth are never mutated."""
     rot=np.array(rotation).reshape(3,3)
     set_=build_set(kind,mode=="night",environment)
@@ -335,7 +341,8 @@ def static_world_frame(kind,mode,key,w,h,s,cx,floor,rotation,traffic,environment
     shadow=project(set_.shadow_objects)
     if shadow:ground_shadows(shadowed,shadow,normal,key,s,cx,floor,(0,0,0),mode,perspective=perspective)
     im.paste(shadowed,(0,0),ground_mask)
-    layer,depth=rasterize(project(set_.objects+(queue_assets(mode=="night") if overview else [])),w,h,s,cx,floor,0,key,mode,pixel_shader=rich_shade_pixels if perspective is not None else shade_pixels,perspective=perspective)
+    layer,depth=rasterize(project(set_.objects+(queue_assets(mode=="night") if overview else [])+
+                                         (aerial_city_assets(mode=="night") if city_aerial else [])),w,h,s,cx,floor,0,key,mode,pixel_shader=rich_shade_pixels if perspective is not None else shade_pixels,perspective=perspective)
     pix=np.array(distance_haze(ambient_occlusion(layer,depth,s),depth,perspective,mode))
     pix[:,:,3]=np.where(depth>=gd-1e-4,pix[:,:,3],0)
     objects=Image.fromarray(pix,"RGBA")
@@ -366,7 +373,7 @@ def draw_animated_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     perspective=rich_lens(environment_profile(scene),screen_target,s,w)
     cx=w*.5-screen_target[0]*s
     floor=h*(.49 if close or rich else .59)+screen_target[1]*s
-    base,mask,static,depth=static_world_frame(kind,mode,key,w,h,s,cx,floor,tuple(rot.ravel()),traffic,environment_profile(scene),perspective,overview)
+    base,mask,static,depth=static_world_frame(kind,mode,key,w,h,s,cx,floor,tuple(rot.ravel()),traffic,environment_profile(scene),perspective,overview,rich and kind=="street" and shot_kind(scene)=="aerial")
     im=base.copy()
     shadowed=im.copy()
     normal=rot@np.array((0.,1.,0.))

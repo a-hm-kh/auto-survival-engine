@@ -65,3 +65,41 @@ class BrickDirectorTests(unittest.TestCase):
             self.assertAlmostEqual(np.linalg.norm(wrist-elbow),24.)
         old=arm_pose(1,"talk",0.)
         np.testing.assert_array_equal(old[2],arm_pose(1,"talk",.3)[2])
+
+    def test_aerial_neighborhood_is_metric_and_clear_of_main_road(self):
+        from engine.production.brick_traffic import AERIAL_BLOCKS,aerial_city_assets
+        from engine.production.brick_scale import bounds,metres,ROAD_MAX
+        from engine.production.brick_enrichment import foreground_details
+        from engine.production.brick_world import build_set,actor_slots
+        self.assertGreaterEqual(len(AERIAL_BLOCKS),8)
+        for x,z,width,depth,height,c in AERIAL_BLOCKS:
+            self.assertGreater(z-depth/2,ROAD_MAX+400)
+            self.assertGreater(metres(width),4.)
+            self.assertGreater(metres(depth),3.)
+        for i,(x,z,width,depth,h,c) in enumerate(AERIAL_BLOCKS):
+            for x2,z2,w2,d2,h2,c2 in AERIAL_BLOCKS[i+1:]:
+                self.assertTrue(abs(x-x2)>=(width+w2)/2 or abs(z-z2)>=(depth+d2)/2)
+        lo,hi=bounds(aerial_city_assets())
+        self.assertGreater(lo[2],ROAD_MAX+400)
+        self.assertGreater(hi[2],2000.)
+        self.assertTrue(np.isfinite(hi).all())
+        for kind in ("street","house","park"):
+            lo,hi=bounds(foreground_details(kind))
+            slots=actor_slots(build_set(kind,False,"rich"),6)
+            self.assertGreater(lo[2],max(s[2] for s in slots)+30.)
+            self.assertLess(hi[1],55.)
+
+    def test_aerial_blocks_project_into_foreground_not_main_road(self):
+        from engine.production.brick_traffic import AERIAL_BLOCKS
+        from engine.production.brick_perspective import lens,screen_points
+        w,h=540,960
+        scale,rot,target=camera_pose({"brick_shot":"aerial"},w,h,"wide","street",[],(0,0,0))
+        target=rot@target
+        camera=lens(target,scale,w,focal_ratio=3.)
+        cx=w*.5-target[0]*scale; floor=h*.49+target[1]*scale
+        street=screen_points(np.array([[0.,-4.,-80.]])@rot.T,scale,cx,floor,camera)[0]
+        points=np.array([[x,0.,z] for x,z,*_ in AERIAL_BLOCKS])
+        projected=screen_points(points@rot.T,scale,cx,floor,camera)
+        self.assertTrue(np.all(projected[:,1]>street[1]+70.))
+        self.assertTrue(np.any((projected[:,0]>0)&(projected[:,0]<w)&
+                               (projected[:,1]>h*.70)&(projected[:,1]<h)))

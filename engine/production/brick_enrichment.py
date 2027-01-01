@@ -181,3 +181,12 @@ def additions(kind,night):
             add(cabinet(0,.6,-230,"#a9b7a4"))
             add(book((-25,85.1,-229),"#d6aa54")+book((21,85.1,-229),"#698e9e"),False)
     return g
+
+
+def foreground_details(kind):
+    """Low planted accents outside the cast's movement corridor."""
+    if kind=="park":
+        return planter(-245,-.4,385,True)+planter(245,-.4,395,True)
+    if kind in ("street","house"):
+        return planter(-245,.7,660,True)+planter(245,.7,670,True)
+    return []
