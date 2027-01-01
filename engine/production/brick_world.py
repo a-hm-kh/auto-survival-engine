@@ -15,6 +15,7 @@ from .brick_character import model,HEIGHT
 from .character_mesh import rasterize
 from .brick_lighting import shade_pixels,ambient_occlusion,ground_shadows
 from .brick_assets import *
+from .brick_enrichment import profile as environment_profile, additions, city_fronts
 
 KINDS=("street","house","office","living_room","classroom","park")
 def world_kind(scene):
@@ -71,12 +72,14 @@ def street_ground():
             out.append(stud(x,.7,z,"#b9b8a8",3.))
     return out
 
-def outdoor(kind,night):
+def outdoor(kind,night,rich=False):
     if kind=="street":
         ground=street_ground()
         buildings=[]
         for x,c,s in ((-392,"#c3a58c",2),(0,"#b1c7c4",2),(392,"#c19b83",1)):
             buildings+=building(320,s,c,(x,0,-456),"shop",night)
+        if rich:
+            buildings=city_fronts(night)
         car_parts=car((120,-4,-79),"#bf6350")
         objects=buildings+car_parts
         small=lamp((-278,0,190),night)+bench((270,0,260))+tree((-410,0,220))
@@ -162,9 +165,17 @@ def molded_plant(center):
             ellipsoid((x-12,y+88,z),(14,24,10),"#6a9a69","plastic",rings=9,segments=14),
             ellipsoid((x+15,y+103,z),(15,24,11),"#86a96d","plastic",rings=9,segments=14)]
 
-@lru_cache(maxsize=12)
-def build_set(kind,night=False):
-    return indoor(kind,night) if kind in ("office","living_room","classroom") else outdoor(kind,night)
+@lru_cache(maxsize=24)
+def build_set(kind,night=False,environment="classic"):
+    environment_profile({"brick_environment":environment})
+    rich=environment=="rich"
+    result=indoor(kind,night) if kind in ("office","living_room","classroom") else outdoor(kind,night,rich)
+    if rich:
+        result.shadow_objects=list(result.shadow_objects)
+        for parts,shadow in additions(kind,night):
+            result.objects.extend(parts)
+            if shadow:result.shadow_objects.extend(parts)
+    return result
 
 def actor_slots(set_,count):
     if not count:return []
@@ -203,7 +214,7 @@ def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     from .brick_motion import options
     if options(scene)[0]:
         return draw_animated_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind)
-    set_=build_set(kind,mode=="night")
+    set_=build_set(kind,mode=="night",environment_profile(scene))
     s,rot=world_camera(w,h,camera,kind,len(names))
     slots=actor_slots(set_,len(names))
     target=np.array(set_.target,dtype=float)
@@ -243,10 +254,10 @@ def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
 
 
 @lru_cache(maxsize=1)
-def static_world_frame(kind,mode,key,w,h,s,cx,floor,rotation,traffic):
+def static_world_frame(kind,mode,key,w,h,s,cx,floor,rotation,traffic,environment="classic"):
     """One bounded cached camera view. Cached images/depth are never mutated."""
     rot=np.array(rotation).reshape(3,3)
-    set_=build_set(kind,mode=="night")
+    set_=build_set(kind,mode=="night",environment)
     normal=rot@np.array((0.,1.,0.))
     excluded={id(m) for m in set_.vehicle} if traffic else set()
     def project(parts):
@@ -268,7 +279,7 @@ def static_world_frame(kind,mode,key,w,h,s,cx,floor,rotation,traffic):
 def draw_animated_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     from .brick_motion import options,gesture_for,walking_slot,camera_adjust,traffic_offset,rolling_details
     _,cam,traffic,prop=options(scene)
-    set_=build_set(kind,mode=="night")
+    set_=build_set(kind,mode=="night",environment_profile(scene))
     if traffic and not set_.vehicle:
         raise ValueError("brick_traffic requires a road scene")
     gesture=gesture_for(scene,gesture)
@@ -284,7 +295,7 @@ def draw_animated_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     screen_target=rot@target
     cx=w*.5-screen_target[0]*s
     floor=h*(.49 if close else .59)+screen_target[1]*s
-    base,mask,static,depth=static_world_frame(kind,mode,key,w,h,s,cx,floor,tuple(rot.ravel()),traffic)
+    base,mask,static,depth=static_world_frame(kind,mode,key,w,h,s,cx,floor,tuple(rot.ravel()),traffic,environment_profile(scene))
     im=base.copy()
     shadowed=im.copy()
     normal=rot@np.array((0.,1.,0.))

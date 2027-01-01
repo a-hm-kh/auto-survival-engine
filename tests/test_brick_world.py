@@ -79,3 +79,40 @@ class BrickWorldTests(unittest.TestCase):
         c,_=world_camera(540,960,"close_up","office",1)
         d,_=world_camera(540,960,"extreme_close_up","office",1)
         self.assertTrue(a<b<c<d)
+
+    def test_rich_world_geometry_and_clear_corridors(self):
+        from engine.production.brick_enrichment import additions
+        for kind in ("street","house","office","living_room","classroom","park"):
+            old=build_set(kind)
+            before=len(old.objects)
+            rich=build_set(kind,False,"rich")
+            self.assertGreater(len(rich.objects),before+15,kind)
+            self.assertEqual(len(old.objects),before)
+            self.assertEqual(old.slots,rich.slots)
+            self.assertEqual(old.vehicle_origin,rich.vehicle_origin)
+            self.assertTrue(all(np.isfinite(m.vertices).all() for m in rich.objects))
+            for parts,_ in additions(kind,False):
+                v=np.concatenate([m.vertices for m in parts])
+                if kind in ("street","house"):
+                    self.assertTrue(v[:,2].max()<=-260 or v[:,2].min()>=100,kind)
+                else:
+                    self.assertLess(v[:,2].max(),100,kind)
+
+    def test_rich_world_cache_and_profile(self):
+        from engine.production.brick_enrichment import profile
+        self.assertEqual(profile({}),"classic")
+        with self.assertRaises(ValueError):profile({"brick_environment":"bad"})
+        self.assertIsNot(build_set("park"),build_set("park",False,"rich"))
+        self.assertIs(build_set("park",False,"rich"),build_set("park",False,"rich"))
+
+    def test_rich_park_render_changes_actual_pixels(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            frames=[]
+            for mode in ("classic","rich"):
+                path=render_scene_png({"style_mode":"brick_world","setting":"A garden park",
+                    "characters":["Mira"],"camera":"wide","brick_environment":mode},
+                    Path(tmp)/(mode+".png"),width=320,height=480)
+                with Image.open(path) as im:
+                    self.assertEqual(im.size,(320,480))
+                    frames.append(np.asarray(im).copy())
+            self.assertGreater(np.count_nonzero(np.any(frames[0]!=frames[1],axis=-1)),1500)

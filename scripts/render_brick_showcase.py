@@ -48,6 +48,16 @@ SCENES={
 "39_world_house_detail":{"characters":["Mira","Alex"],"setting":"A residential house","camera":"medium","studio_backdrop":False},
 "40_world_city_portrait":{"characters":["Worker Noah"],"setting":"A city street","camera":"medium_close_up","studio_backdrop":False},
 "38_world_class_group":{"characters":["Mira","Alex","Worker Noah","Business Jordan glasses"],"setting":"A classroom","camera":"wide","studio_backdrop":False},
+"41_rich_city":{"setting":"A modern city street","camera":"wide","characters":["Mira"],"brick_environment":"rich","studio_backdrop":False},
+"42_rich_city_dialogue":{"setting":"A busy city street","camera":"medium","characters":["Mira","Worker Noah"],"brick_environment":"rich","studio_backdrop":False},
+"43_rich_residential":{"setting":"A residential house","camera":"wide","characters":["Alex"],"brick_environment":"rich","studio_backdrop":False},
+"44_rich_office":{"setting":"An office","camera":"medium","characters":["Business Jordan glasses"],"brick_environment":"rich","studio_backdrop":False},
+"45_rich_living_room":{"setting":"A living room","camera":"medium","characters":["Mira","Alex"],"brick_environment":"rich","studio_backdrop":False},
+"46_rich_classroom":{"setting":"A classroom","camera":"wide","characters":["Mira"],"brick_environment":"rich","studio_backdrop":False},
+"47_rich_park":{"setting":"A garden park","camera":"medium","characters":["Alex","Mira"],"brick_environment":"rich","studio_backdrop":False},
+"48_rich_city_night":{"setting":"A city street at night","camera":"wide","characters":["Worker Noah"],"brick_environment":"rich","studio_backdrop":False},
+"49_rich_park_wide":{"setting":"A garden park","camera":"wide","characters":[],"brick_environment":"rich","studio_backdrop":False,"visual_type":"environment"},
+"50_rich_office_close":{"setting":"An office","camera":"close_up","characters":["Business Jordan glasses"],"brick_environment":"rich","studio_backdrop":False},
 }
 def main():
     ap=argparse.ArgumentParser()
