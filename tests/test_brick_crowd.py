@@ -1,0 +1,62 @@
+import math
+import unittest
+import tempfile
+from pathlib import Path
+import numpy as np
+from engine.production.brick_crowd import density,footprint,clear_rect,obstacle_bounds,walking,lite_walker,ordinary_vehicles
+from engine.production.brick_world import build_set,actor_slots,world_population
+from engine.production.brick_scale import bounds,ROAD_MIN,ROAD_MAX,BACK_LANE
+from engine.production.brick_character import model
+from engine.production.brick_director import prepare_scene
+from engine.production.raster_renderer import render_scene_png
+
+class BrickCrowdTests(unittest.TestCase):
+    def test_crowd_profile_and_deterministic_clearance(self):
+        self.assertEqual(density({}),"off")
+        self.assertEqual(prepare_scene({"style_mode":"brick_world"},production=True)["brick_crowd"],"auto")
+        with self.assertRaises(ValueError):density({"brick_crowd":"unknown"})
+        for kind in ("street","house","park","office","living_room","classroom"):
+            set_=build_set(kind,False,"rich")
+            slots=tuple(actor_slots(set_,1))
+            people=world_population(kind,False,"rich",slots,"busy")
+            self.assertTrue(people,kind)
+            self.assertEqual(people,world_population(kind,False,"rich",slots,"busy"))
+            self.assertLessEqual(sum(p.travel>0 for p in people),1)
+            reserved=list(obstacle_bounds(set_.objects))
+            reserved.extend((x-130,x+130,z-72,z+72) for x,y,z in slots)
+            for person in people:
+                rect=footprint(person)
+                self.assertTrue(clear_rect(rect,np.asarray(reserved).reshape(-1,4)),kind)
+                reserved.append(rect)
+                if kind in ("street","house"):
+                    self.assertTrue(rect[3]<ROAD_MIN or rect[2]>ROAD_MAX)
+            self.assertFalse(world_population(kind,False,"rich",slots,"off"))
+
+    def test_walker_stays_grounded_and_uses_same_physical_scale(self):
+        from engine.production.brick_crowd import Person
+        p=Person("Lina",(0.,.7,500.),math.pi/2,36.)
+        for time in np.linspace(0,2,9):
+            meshes,slot=walking(p,float(time),2.)
+            lo,hi=bounds(meshes)
+            self.assertAlmostEqual(lo[1],.7,places=6)
+            self.assertTrue(190<hi[1]-lo[1]<215)
+            self.assertLessEqual(abs(slot[0]),36.)
+        self.assertLess(sum(len(m.triangles) for m in lite_walker("Lina",.2)),
+                        sum(len(m.triangles) for m in model("Lina","happy","walk",.2,animated=True)))
+
+    def test_ordinary_traffic_stays_in_opposite_lane(self):
+        lo,hi=bounds(ordinary_vehicles("street"))
+        self.assertAlmostEqual(lo[1],-4.)
+        self.assertGreater(lo[2],ROAD_MIN)
+        self.assertLess(hi[2],BACK_LANE+180.)
+        self.assertFalse(ordinary_vehicles("park"))
+
+    def test_actual_population_changes_rendered_image(self):
+        scene={"style_mode":"brick_world","brick_environment":"rich","setting":"A garden park",
+               "characters":["Mira"],"camera":"wide"}
+        with tempfile.TemporaryDirectory() as tmp:
+            a=render_scene_png(scene,Path(tmp)/"empty.png",width=320,height=480)
+            b=render_scene_png({**scene,"brick_crowd":"busy"},Path(tmp)/"busy.png",width=320,height=480)
+            from PIL import Image
+            x=np.array(Image.open(a));y=np.array(Image.open(b))
+            self.assertGreater(np.count_nonzero(np.any(x!=y,axis=-1)),500)

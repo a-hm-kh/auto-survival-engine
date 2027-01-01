@@ -38,6 +38,8 @@ def prepare_scene(scene,*,production=False):
     if production or result.get("brick_animation") is True:
         result.setdefault("brick_environment","rich")
     if result.get("brick_environment")!="rich":return result
+    if production:
+        result.setdefault("brick_crowd","auto")
     shot=shot_kind(result)
     result["brick_shot"]=shot
     if shot=="aerial" and overview_kind(result)=="traffic":

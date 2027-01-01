@@ -20,6 +20,7 @@ from .brick_enrichment import profile as environment_profile, additions, city_fr
 from .brick_perspective import lens,endless_ground,distance_haze
 from .brick_director import camera_pose,traffic_overview,shot_kind
 from .brick_traffic import queue_assets,aerial_city_assets
+from .brick_crowd import density,plan as plan_crowd,stationary,walking,ordinary_vehicles
 from .brick_scale import affine,road_anchor,road_z,FRONT_LANE,ROAD_MAX,ROAD_MIN
 
 KINDS=("street","house","office","living_room","classroom","park")
@@ -277,6 +278,13 @@ def floor_pass(im,ground,w,h,s,cx,floor,key,mode,normal,perspective,kind,rotatio
         gd=np.maximum(gd,detail_depth)
     return im,Image.fromarray(np.where(np.isfinite(gd),255,0).astype(np.uint8),"L"),gd
 
+@lru_cache(maxsize=32)
+def world_population(kind,night,environment,slots,value,overview=False,city_aerial=False):
+    if environment!="rich" or value=="off":return ()
+    set_=build_set(kind,night,environment)
+    extras=(queue_assets(night) if overview else [])+(aerial_city_assets(night) if city_aerial else [])
+    return plan_crowd(kind,set_.objects+extras,list(slots),value)
+
 def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     from .brick_motion import options
     if options(scene)[0]:
@@ -302,8 +310,10 @@ def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     def project(parts):return [transform(m,rotation=rot) for m in parts]
     ground=project(floor_details(kind,set_.ground) if perspective is not None else set_.ground)
     city_aerial=rich and kind=="street" and shot_kind(scene)=="aerial"
+    crowd=world_population(kind,mode=="night",environment_profile(scene),tuple(slots),density(scene),overview,city_aerial)
+    extra=list(ordinary_vehicles(kind)) if rich and density(scene)!="off" and not overview else []
     objects=project(set_.objects+(queue_assets(mode=="night") if overview else [])+
-                    (aerial_city_assets(mode=="night") if city_aerial else []))
+                    (aerial_city_assets(mode=="night") if city_aerial else [])+extra)
     im,ground_mask,ground_depth=floor_pass(im,ground,w,h,s,cx,floor,key,mode,normal,perspective,kind,rot)
     # Ground shadow masks are clipped to the actual visible floor. No shadow
     # is painted on the sky, and all solids are depth-tested afterwards.
@@ -315,6 +325,11 @@ def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
         actor=project(actor)
         ground_shadows(shadowed,actor,normal,key,s,cx,floor,rot@np.array(slot),mode,perspective=perspective)
         objects.extend(actor)
+    if extra:ground_shadows(shadowed,project(extra),normal,key,s,cx,floor,rot@np.array((0.,-4.,0.)),mode,perspective=perspective)
+    for person in crowd:
+        parts=project(stationary(person))
+        objects.extend(parts)
+        ground_shadows(shadowed,parts,normal,key,s,cx,floor,rot@np.array(person.slot),mode,perspective=perspective)
     im.paste(shadowed,(0,0),ground_mask)
     if objects:
         layer,depth=rasterize(objects,w,h,s,cx,floor,0,key,mode,pixel_shader=rich_shade_pixels if perspective is not None else shade_pixels,perspective=perspective)
@@ -326,7 +341,7 @@ def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
 
 
 @lru_cache(maxsize=1)
-def static_world_frame(kind,mode,key,w,h,s,cx,floor,rotation,traffic,environment="classic",perspective=None,overview=False,city_aerial=False):
+def static_world_frame(kind,mode,key,w,h,s,cx,floor,rotation,traffic,environment="classic",perspective=None,overview=False,city_aerial=False,crowd=(),extra_cars=False):
     """One bounded cached camera view. Cached images/depth are never mutated."""
     rot=np.array(rotation).reshape(3,3)
     set_=build_set(kind,mode=="night",environment)
@@ -340,9 +355,16 @@ def static_world_frame(kind,mode,key,w,h,s,cx,floor,rotation,traffic,environment
     shadowed=im.copy()
     shadow=project(set_.shadow_objects)
     if shadow:ground_shadows(shadowed,shadow,normal,key,s,cx,floor,(0,0,0),mode,perspective=perspective)
+    extra=list(ordinary_vehicles(kind)) if extra_cars else []
+    if extra:ground_shadows(shadowed,project(extra),normal,key,s,cx,floor,rot@np.array((0.,-4.,0.)),mode,perspective=perspective)
+    cast=[]
+    for person in crowd:
+        parts=project(stationary(person))
+        cast.extend(parts)
+        ground_shadows(shadowed,parts,normal,key,s,cx,floor,rot@np.array(person.slot),mode,perspective=perspective)
     im.paste(shadowed,(0,0),ground_mask)
     layer,depth=rasterize(project(set_.objects+(queue_assets(mode=="night") if overview else [])+
-                                         (aerial_city_assets(mode=="night") if city_aerial else [])),w,h,s,cx,floor,0,key,mode,pixel_shader=rich_shade_pixels if perspective is not None else shade_pixels,perspective=perspective)
+                                         (aerial_city_assets(mode=="night") if city_aerial else [])+extra)+cast,w,h,s,cx,floor,0,key,mode,pixel_shader=rich_shade_pixels if perspective is not None else shade_pixels,perspective=perspective)
     pix=np.array(distance_haze(ambient_occlusion(layer,depth,s),depth,perspective,mode))
     pix[:,:,3]=np.where(depth>=gd-1e-4,pix[:,:,3],0)
     objects=Image.fromarray(pix,"RGBA")
@@ -373,7 +395,10 @@ def draw_animated_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     perspective=rich_lens(environment_profile(scene),screen_target,s,w)
     cx=w*.5-screen_target[0]*s
     floor=h*(.49 if close or rich else .59)+screen_target[1]*s
-    base,mask,static,depth=static_world_frame(kind,mode,key,w,h,s,cx,floor,tuple(rot.ravel()),traffic,environment_profile(scene),perspective,overview,rich and kind=="street" and shot_kind(scene)=="aerial")
+    city_aerial=rich and kind=="street" and shot_kind(scene)=="aerial"
+    crowd=world_population(kind,mode=="night",environment_profile(scene),tuple(slots),density(scene),overview,city_aerial)
+    fixed=tuple(person for person in crowd if not person.travel)
+    base,mask,static,depth=static_world_frame(kind,mode,key,w,h,s,cx,floor,tuple(rot.ravel()),traffic,environment_profile(scene),perspective,overview,city_aerial,fixed,rich and density(scene)!="off" and not overview)
     im=base.copy()
     shadowed=im.copy()
     normal=rot@np.array((0.,1.,0.))
@@ -384,6 +409,12 @@ def draw_animated_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
         actor=[transform(m,rotation=rot) for m in actor]
         dynamic.extend(actor)
         ground_shadows(shadowed,actor,normal,key,s,cx,floor,rot@np.array(slot),mode,perspective=perspective)
+    for person in crowd:
+        if not person.travel:continue
+        parts,slot=walking(person,time,float(scene.get("duration_seconds",3.)))
+        parts=[transform(m,rotation=rot) for m in parts]
+        dynamic.extend(parts)
+        ground_shadows(shadowed,parts,normal,key,s,cx,floor,rot@np.array(slot),mode,perspective=perspective)
     if traffic:
         dx=traffic_offset(scene,time)*(48./420. if overview else 1.)
         center=np.array(set_.vehicle_origin)+np.array((dx,0,0))

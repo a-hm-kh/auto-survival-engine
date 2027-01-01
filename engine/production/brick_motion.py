@@ -7,7 +7,7 @@ from .brick_geometry import rx,ry,transform,box,cylinder
 from .brick_assets import molded,tile,CAR_LENGTH
 
 OPTIONS=("style_mode","style_controls","studio_backdrop","brick_world_set",
-         "brick_animation","brick_camera_motion","brick_traffic","brick_prop","brick_environment","brick_shot")
+         "brick_animation","brick_camera_motion","brick_traffic","brick_prop","brick_environment","brick_shot","brick_crowd")
 CAMERAS=("locked","pan","push_in","orbit","track")
 PROPS=("none","book","phone","briefcase")
 def options(scene):
@@ -15,6 +15,8 @@ def options(scene):
     profile(scene)
     from .brick_director import shot_kind
     shot_kind(scene)
+    from .brick_crowd import density
+    density(scene)
     active=scene.get("brick_animation",False)
     traffic=scene.get("brick_traffic",False)
     cam=scene.get("brick_camera_motion","locked")
@@ -33,8 +35,11 @@ def gesture_for(scene,default):
 
 def animated(scene,gesture):
     active,cam,traffic,prop=options(scene)
+    from .brick_crowd import density
     return active and (cam!="locked" or traffic or gesture in ("wave","talk","walk","carry")
-                       or bool(scene.get("characters")))
+                       or bool(scene.get("characters")) or
+                       (scene.get("brick_environment")=="rich" and density(scene)!="off" and
+                        scene.get("studio_backdrop") is not True))
 
 def progress(scene,time):
     duration=float(scene.get("duration_seconds",3.))

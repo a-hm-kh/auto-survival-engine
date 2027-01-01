@@ -31,6 +31,7 @@ def main():
                           audio,out/"brick-motion.mp4",fps=30,render_size=(720,1280))
     assert [p["environment"] for p in result["brick_scene_profiles"]]==["rich"]*3
     assert [p["shot"] for p in result["brick_scene_profiles"]]==["eye_level","aerial","eye_level"]
+    assert [p["crowd"] for p in result["brick_scene_profiles"]]==["auto"]*3
     assert result["brick_scene_profiles"][1]["traffic"]
     result["elapsed_seconds"]=round(time.perf_counter()-start,3)
     probe=subprocess.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(out/"brick-motion.mp4")],text=True)

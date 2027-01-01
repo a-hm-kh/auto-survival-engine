@@ -75,6 +75,13 @@ SCENES={
 "65_metric_park":{"characters":["Mira","Alex"],"setting":"A garden park","camera":"wide","brick_environment":"rich","studio_backdrop":False},
 "66_aerial_neighborhood":{"characters":[],"visual_type":"environment","setting":"A city street","narration":"The entire city is growing","camera":"wide","brick_environment":"rich","studio_backdrop":False},
 "67_aerial_neighborhood_night":{"characters":[],"visual_type":"environment","setting":"A city street at night","narration":"There is heavy traffic in the city","camera":"wide","brick_environment":"rich","studio_backdrop":False},
+"68_crowd_city":{"setting":"A city street","camera":"wide","characters":["Mira"],"brick_environment":"rich","brick_crowd":"busy","studio_backdrop":False},
+"69_crowd_park":{"setting":"A garden park","camera":"wide","characters":["Mira","Alex"],"brick_environment":"rich","brick_crowd":"busy","studio_backdrop":False},
+"70_crowd_office":{"setting":"An office","camera":"wide","characters":["Business Jordan glasses"],"brick_environment":"rich","brick_crowd":"busy","studio_backdrop":False},
+"71_crowd_school":{"setting":"A classroom","camera":"wide","characters":["Mira"],"brick_environment":"rich","brick_crowd":"busy","studio_backdrop":False},
+"72_crowd_house":{"setting":"A residential house","camera":"wide","characters":["Alex"],"brick_environment":"rich","brick_crowd":"busy","studio_backdrop":False},
+"73_crowd_city_night":{"setting":"A city street at night","camera":"wide","characters":["Worker Noah"],"brick_environment":"rich","brick_crowd":"busy","studio_backdrop":False},
+"74_crowd_aerial":{"setting":"A city street","camera":"wide","characters":[],"brick_environment":"rich","brick_crowd":"busy","studio_backdrop":False,"visual_type":"environment","narration":"There is heavy traffic in the city"},
 }
 def main():
     ap=argparse.ArgumentParser()
