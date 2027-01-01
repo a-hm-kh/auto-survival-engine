@@ -20,7 +20,7 @@ from .brick_enrichment import profile as environment_profile, additions, city_fr
 from .brick_perspective import lens,endless_ground,distance_haze
 from .brick_director import camera_pose,traffic_overview,shot_kind
 from .brick_traffic import queue_assets,aerial_city_assets
-from .brick_crowd import density,plan as plan_crowd,stationary,walking,ordinary_vehicles
+from .brick_crowd import density,plan as plan_crowd,stationary,walking,ordinary_vehicles,parked_vehicles,secondary_traffic_meshes
 from .brick_scale import affine,road_anchor,road_z,FRONT_LANE,ROAD_MAX,ROAD_MIN
 
 KINDS=("street","house","office","living_room","classroom","park")
@@ -341,7 +341,7 @@ def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
 
 
 @lru_cache(maxsize=1)
-def static_world_frame(kind,mode,key,w,h,s,cx,floor,rotation,traffic,environment="classic",perspective=None,overview=False,city_aerial=False,crowd=(),extra_cars=False):
+def static_world_frame(kind,mode,key,w,h,s,cx,floor,rotation,traffic,environment="classic",perspective=None,overview=False,city_aerial=False,crowd=(),extra_cars=False,moving_extra=False):
     """One bounded cached camera view. Cached images/depth are never mutated."""
     rot=np.array(rotation).reshape(3,3)
     set_=build_set(kind,mode=="night",environment)
@@ -355,7 +355,7 @@ def static_world_frame(kind,mode,key,w,h,s,cx,floor,rotation,traffic,environment
     shadowed=im.copy()
     shadow=project(set_.shadow_objects)
     if shadow:ground_shadows(shadowed,shadow,normal,key,s,cx,floor,(0,0,0),mode,perspective=perspective)
-    extra=list(ordinary_vehicles(kind)) if extra_cars else []
+    extra=list(parked_vehicles(kind) if moving_extra else ordinary_vehicles(kind)) if extra_cars else []
     if extra:ground_shadows(shadowed,project(extra),normal,key,s,cx,floor,rot@np.array((0.,-4.,0.)),mode,perspective=perspective)
     cast=[]
     for person in crowd:
@@ -398,7 +398,9 @@ def draw_animated_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     city_aerial=rich and kind=="street" and shot_kind(scene)=="aerial"
     crowd=world_population(kind,mode=="night",environment_profile(scene),tuple(slots),density(scene),overview,city_aerial)
     fixed=tuple(person for person in crowd if not person.travel)
-    base,mask,static,depth=static_world_frame(kind,mode,key,w,h,s,cx,floor,tuple(rot.ravel()),traffic,environment_profile(scene),perspective,overview,city_aerial,fixed,rich and density(scene)!="off" and not overview)
+    extra_cars=rich and density(scene)!="off" and not overview and kind in ("street","house")
+    # Keep one stopped vehicle in the static layer; animate the other.
+    base,mask,static,depth=static_world_frame(kind,mode,key,w,h,s,cx,floor,tuple(rot.ravel()),traffic,environment_profile(scene),perspective,overview,city_aerial,fixed,extra_cars,extra_cars)
     im=base.copy()
     shadowed=im.copy()
     normal=rot@np.array((0.,1.,0.))
@@ -415,6 +417,10 @@ def draw_animated_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
         parts=[transform(m,rotation=rot) for m in parts]
         dynamic.extend(parts)
         ground_shadows(shadowed,parts,normal,key,s,cx,floor,rot@np.array(slot),mode,perspective=perspective)
+    if extra_cars:
+        parts=[transform(m,rotation=rot) for m in secondary_traffic_meshes(kind,time,float(scene.get("duration_seconds",3.)))]
+        dynamic.extend(parts)
+        if parts:ground_shadows(shadowed,parts,normal,key,s,cx,floor,rot@np.array((0.,-4.,0.)),mode,perspective=perspective)
     if traffic:
         dx=traffic_offset(scene,time)*(48./420. if overview else 1.)
         center=np.array(set_.vehicle_origin)+np.array((dx,0,0))

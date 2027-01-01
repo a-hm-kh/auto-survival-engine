@@ -60,3 +60,56 @@ class BrickCrowdTests(unittest.TestCase):
             from PIL import Image
             x=np.array(Image.open(a));y=np.array(Image.open(b))
             self.assertGreater(np.count_nonzero(np.any(x!=y,axis=-1)),500)
+
+    def test_secondary_car_swept_path_clear_and_forward(self):
+        from engine.production.brick_crowd import secondary_traffic,parked_vehicles,secondary_traffic_meshes
+        for kind in ("street","house"):
+            parked_lo,parked_hi=bounds(parked_vehicles(kind))
+            centers=[]
+            for time in np.linspace(0,2,11):
+                parts,center,dx=secondary_traffic(kind,float(time),2.)
+                lo,hi=bounds(parts)
+                self.assertGreater(lo[0]-parked_hi[0],300.)
+                self.assertGreater(lo[2],ROAD_MIN)
+                self.assertLess(hi[2],BACK_LANE+180.)
+                self.assertAlmostEqual(lo[1],-4.)
+                self.assertGreater(len(secondary_traffic_meshes(kind,float(time),2.)),len(parts))
+                centers.append(center[0])
+            self.assertTrue(all(a>b for a,b in zip(centers,centers[1:])))
+            self.assertAlmostEqual(centers[0]-centers[-1],140.)
+        self.assertEqual(secondary_traffic("park",0.,1.),((),None,0.))
+
+    def test_reverse_walker_faces_direction_of_travel(self):
+        from engine.production.brick_crowd import Person
+        p=Person("Lina",(180.,.6,100.),-math.pi/2,36.,-1)
+        a,first=walking(p,0.,2.)
+        b,last=walking(p,2.,2.)
+        self.assertGreater(first[0],last[0])
+        self.assertAlmostEqual(first[0]-last[0],72.)
+        self.assertAlmostEqual(bounds(a)[0][1],.6)
+        self.assertAlmostEqual(bounds(b)[0][1],.6)
+
+    def test_animated_crowd_without_main_cast_uses_uniform_clock(self):
+        from engine.production.video_export import production_frame_schedule
+        scene={"style_mode":"brick_world","brick_animation":True,"brick_environment":"rich",
+               "brick_crowd":"auto","visual_type":"environment","setting":"A city street",
+               "characters":[]}
+        schedule,active=production_frame_schedule(scene,1.,30)
+        self.assertTrue(active)
+        self.assertEqual(len(schedule),30)
+
+    def test_actual_ordinary_traffic_frames_change_and_reuse_background(self):
+        from engine.production.brick_world import static_world_frame
+        from PIL import Image
+        static_world_frame.cache_clear()
+        scene={"style_mode":"brick_world","brick_environment":"rich","brick_animation":True,
+               "brick_crowd":"busy","setting":"A city street","characters":[],
+               "visual_type":"environment","camera":"wide","duration_seconds":2.}
+        with tempfile.TemporaryDirectory() as tmp:
+            a=render_scene_png(scene,Path(tmp)/"a.png",width=320,height=480,time_seconds=0.)
+            b=render_scene_png(scene,Path(tmp)/"b.png",width=320,height=480,time_seconds=1.8)
+            x=np.asarray(Image.open(a));y=np.asarray(Image.open(b))
+            self.assertGreater(np.count_nonzero(np.any(x!=y,axis=-1)),100)
+            self.assertEqual(static_world_frame.cache_info().misses,1)
+            self.assertGreaterEqual(static_world_frame.cache_info().hits,1)
+        static_world_frame.cache_clear()

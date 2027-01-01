@@ -35,6 +35,7 @@ class Person:
     slot:tuple
     angle:float
     travel:float=0.
+    direction:int=1
 
 def obstacle_bounds(meshes):
     boxes=[]
@@ -87,7 +88,11 @@ def plan(kind,meshes,main_slots,value):
             obstacles_now=np.vstack((obstacles,np.asarray(reservations).reshape(-1,4)))
             if clear_rect(footprint(candidate),obstacles_now):
                 travel=36.;angle=math.pi/2
-        person=Person(NAMES[(len(people)+1 if travel else len(people)+4)%len(NAMES)],slot,angle,travel)
+        # Walk toward the frame centre from the chosen side; don't walk
+        # backwards. Keep the entire reserved corridor independent of direction.
+        direction=-1 if travel and x>0 else 1
+        if travel:angle=direction*math.pi/2
+        person=Person(NAMES[(len(people)+1 if travel else len(people)+4)%len(NAMES)],slot,angle,travel,direction)
         if not clear_rect(footprint(person),np.vstack((obstacles,np.asarray(reservations).reshape(-1,4)))):continue
         people.append(person)
         reservations.append(footprint(person))
@@ -132,18 +137,43 @@ def walking(person,time,duration):
     # Bound path continuously to shot duration; no wrap or teleport.
     f=min(1.,max(0.,time/max(duration,.001)))
     x,y,z=person.slot
-    dx=person.travel*(2*f-1)
-    # Approximately one stride per 70 units of path.
-    phase=(dx+person.travel)/70.
+    dx=person.direction*person.travel*(2*f-1)
+    # Phase measures travelled distance, not signed world displacement.
+    phase=(person.travel*2*f)/70.
     slot=(x+dx,y,z)
     return place(lite_walker(person.name,phase),slot,person.angle),slot
 
 @lru_cache(maxsize=4)
-def ordinary_vehicles(kind):
-    """Second lane traffic in ordinary shots, outside the main car's lane.
-    These stationary vehicles represent queued/temporarily stopped traffic.
-    """
+def ordinary_vehicle_groups(kind):
+    """Individual rigid vehicles in the reverse lane, facing -x."""
     if kind not in ("street","house"):return ()
     colors=("#447e9c","#c5a34a") if kind=="street" else ("#758f77","#aa7056")
-    return tuple(car((-470.,-4.,BACK_LANE),colors[0],math.pi,metric=True)+
-                 car((500.,-4.,BACK_LANE),colors[1],math.pi,metric=True))
+    return tuple(tuple(car((x,-4.,BACK_LANE),color,math.pi,metric=True))
+                 for x,color in zip((-470.,500.),colors))
+
+def ordinary_vehicles(kind):
+    return tuple(m for group in ordinary_vehicle_groups(kind) for m in group)
+
+def parked_vehicles(kind):
+    groups=ordinary_vehicle_groups(kind)
+    return groups[0] if groups else ()
+
+def secondary_traffic(kind,time,duration):
+    """The right-hand car moves along -x without approaching the stopped car.
+
+    Cap displacement at 140 units (~1.23 m), or 110 units/s on short shots.
+    Start/end positions are bounded and continuous, with no wraparound.
+    """
+    groups=ordinary_vehicle_groups(kind)
+    if not groups:return (),None,0.
+    duration=max(.001,float(duration))
+    length=min(140.,110.*duration)
+    elapsed=min(duration,max(0.,float(time)))
+    dx=length*(.5-elapsed/duration)
+    return tuple(transform(m,(dx,0.,0.)) for m in groups[1]),(500.+dx,-4.,BACK_LANE),dx
+
+def secondary_traffic_meshes(kind,time,duration):
+    parts,center,dx=secondary_traffic(kind,time,duration)
+    if center is None:return ()
+    from .brick_motion import rolling_details
+    return parts+tuple(rolling_details(center,dx,metric=True))

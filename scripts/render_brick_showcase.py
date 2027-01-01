@@ -82,6 +82,8 @@ SCENES={
 "72_crowd_house":{"setting":"A residential house","camera":"wide","characters":["Alex"],"brick_environment":"rich","brick_crowd":"busy","studio_backdrop":False},
 "73_crowd_city_night":{"setting":"A city street at night","camera":"wide","characters":["Worker Noah"],"brick_environment":"rich","brick_crowd":"busy","studio_backdrop":False},
 "74_crowd_aerial":{"setting":"A city street","camera":"wide","characters":[],"brick_environment":"rich","brick_crowd":"busy","studio_backdrop":False,"visual_type":"environment","narration":"There is heavy traffic in the city"},
+"75_crowd_street_motion_start":{"characters":[],"visual_type":"environment","setting":"A city street","camera":"wide","brick_environment":"rich","brick_crowd":"busy","brick_animation":True,"duration_seconds":2.0,"sample_time":0.0,"studio_backdrop":False},
+"76_crowd_street_motion_end":{"characters":[],"visual_type":"environment","setting":"A city street","camera":"wide","brick_environment":"rich","brick_crowd":"busy","brick_animation":True,"duration_seconds":2.0,"sample_time":1.8,"studio_backdrop":False},
 }
 def main():
     ap=argparse.ArgumentParser()
