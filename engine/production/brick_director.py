@@ -87,3 +87,16 @@ def camera_pose(scene,width,height,camera,kind,slots,target):
             if match:yaw=(0.,-22.,22.)[(int(match.group(1))-1)%3]
     scale=min(width/span,height/(span*.80))
     return scale,rx(math.radians(pitch))@ry(math.radians(yaw)),target
+
+
+def vertical_anchor(scene,camera,rich,close=False):
+    """Vertical lens shift, not camera tilt: preserve physical eye height.
+
+    Only population-enabled wide horizontal shots use the new composition;
+    archived stills, aerial views, and close-ups keep their existing framing.
+    """
+    if not rich:return .49 if close else .59
+    if (not close and camera=="wide" and shot_kind(scene)=="eye_level"
+            and scene.get("brick_crowd","off")!="off"):
+        return .59
+    return .49

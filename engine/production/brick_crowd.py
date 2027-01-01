@@ -57,19 +57,22 @@ def clear_rect(rect,obstacles):
     return not np.any((obstacles[:,0]<x1)&(obstacles[:,1]>x0)&
                       (obstacles[:,2]<z1)&(obstacles[:,3]>z0))
 
-def candidate_slots(kind):
+def candidate_slots(kind,main_slots=(),aerial=False):
+    """Prefer visible lateral pockets, then use deeper rows for density."""
+    center=float(np.mean([p[0] for p in main_slots])) if main_slots else 0.
+    offsets=(-230.,230.,-300.,300.,-165.,165.,-380.,380.,0.,-520.,520.,-750.,750.)
+    xs=tuple(center+x for x in offsets)
     if kind in ("street","house"):
-        # Across-road sidewalk and the near pedestrian area. No jaywalking.
-        return [(x,.7,z) for z in (-520.,-500.,485.,560.,750.,835.)
-                for x in (-230.,170.,-420.,375.,-610.,610.,0.,-810.,820.)]
+        # Across-road figures are often hidden by cars at eye level.
+        # Fill the near sidewalk first, with ground-plane depth variation.
+        rows=(-520.,-500.,385.,435.,500.,560.,750.,835.) if aerial else (385.,435.,500.,-520.,560.,-500.,750.,835.)
+        return [(x,.7,z) for z in rows for x in xs]
     if kind=="park":
-        # The main paved path and grass in front are separate depth layers.
-        return [(x,.6 if z<=255 else -.4,z) for z in (100.,215.,310.,470.,570.)
-                for x in (-220.,180.,-360.,340.,-500.,500.,0.)]
-    return [(x,.6,z) for z in (35.,95.,325.,390.,465.)
-            for x in (-210.,205.,-350.,350.,0.,-460.,460.)]
+        return [(x,.6 if z<=255 else -.4,z) for z in (85.,155.,215.,310.,470.,570.)
+                for x in xs]
+    return [(x,.6,z) for z in (95.,35.,170.,325.,390.,465.) for x in xs]
 
-def plan(kind,meshes,main_slots,value):
+def plan(kind,meshes,main_slots,value,*,aerial=False):
     limit=population_limit(kind,value)
     if not limit:return ()
     obstacles=obstacle_bounds(meshes)
@@ -77,13 +80,21 @@ def plan(kind,meshes,main_slots,value):
     # envelopes rather than only checking the starting anchor.
     reservations=[(x-130.,x+130.,z-72.,z+72.) for x,y,z in main_slots]
     people=[];walking=False
-    for slot in candidate_slots(kind):
+    for slot in candidate_slots(kind,main_slots,aerial):
         if len(people)>=limit:break
         x,y,z=slot
         if kind in ("street","house") and not (z+RADIUS<ROAD_MIN or z-RADIUS>ROAD_MAX):continue
+        # Keep foreground extras off the main actor's projected centre.
+        # Physical swept reservations still apply to every candidate.
+        if not aerial and main_slots and any(
+            z>mz+80. and abs(x-mx)<175. for mx,my,mz in main_slots):
+            continue
         angle=(-.48,.38,-.85,.70)[len(people)%4]
         travel=0.
-        if kind in ("street","house","park") and not walking and (abs(x)<500.):
+        # Reserve walking only in a useful visible pocket, not an
+        # offscreen street corner. A second pass may leave people stationary.
+        if kind in ("street","house","park") and not walking and abs(x)<420. and (
+            kind=="park" or z>ROAD_MAX):
             candidate=Person(NAMES[1],slot,math.pi/2,36.)
             obstacles_now=np.vstack((obstacles,np.asarray(reservations).reshape(-1,4)))
             if clear_rect(footprint(candidate),obstacles_now):

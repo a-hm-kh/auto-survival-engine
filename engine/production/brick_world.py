@@ -18,7 +18,7 @@ from .brick_terrain import continuous_floor,floor_details
 from .brick_assets import *
 from .brick_enrichment import profile as environment_profile, additions, city_fronts, foreground_details
 from .brick_perspective import lens,endless_ground,distance_haze
-from .brick_director import camera_pose,traffic_overview,shot_kind
+from .brick_director import camera_pose,traffic_overview,shot_kind,vertical_anchor
 from .brick_traffic import queue_assets,aerial_city_assets
 from .brick_crowd import density,plan as plan_crowd,stationary,walking,ordinary_vehicles,parked_vehicles,secondary_traffic_meshes
 from .brick_scale import affine,road_anchor,road_z,FRONT_LANE,ROAD_MAX,ROAD_MIN
@@ -283,7 +283,7 @@ def world_population(kind,night,environment,slots,value,overview=False,city_aeri
     if environment!="rich" or value=="off":return ()
     set_=build_set(kind,night,environment)
     extras=(queue_assets(night) if overview else [])+(aerial_city_assets(night) if city_aerial else [])
-    return plan_crowd(kind,set_.objects+extras,list(slots),value)
+    return plan_crowd(kind,set_.objects+extras,list(slots),value,aerial=city_aerial)
 
 def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     from .brick_motion import options
@@ -304,7 +304,7 @@ def draw_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     perspective=rich_lens(environment_profile(scene),screen_target,s,w)
     cx=w*.5-screen_target[0]*s
     close=camera in ("close_up","extreme_close_up","medium_close_up") and len(names)==1
-    floor=h*(.49 if close or rich else .59)+screen_target[1]*s
+    floor=h*vertical_anchor(scene,camera,rich,close)+screen_target[1]*s
     im=world_background(w,h,mode,set_.indoor,perspective is not None)
     normal=rot@np.array((0.,1.,0.))
     def project(parts):return [transform(m,rotation=rot) for m in parts]
@@ -394,7 +394,7 @@ def draw_animated_world(scene,w,h,names,mood,gesture,time,mode,key,camera,kind):
     screen_target=rot@target
     perspective=rich_lens(environment_profile(scene),screen_target,s,w)
     cx=w*.5-screen_target[0]*s
-    floor=h*(.49 if close or rich else .59)+screen_target[1]*s
+    floor=h*vertical_anchor(scene,camera,rich,close)+screen_target[1]*s
     city_aerial=rich and kind=="street" and shot_kind(scene)=="aerial"
     crowd=world_population(kind,mode=="night",environment_profile(scene),tuple(slots),density(scene),overview,city_aerial)
     fixed=tuple(person for person in crowd if not person.travel)

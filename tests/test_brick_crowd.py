@@ -113,3 +113,30 @@ class BrickCrowdTests(unittest.TestCase):
             self.assertEqual(static_world_frame.cache_info().misses,1)
             self.assertGreaterEqual(static_world_frame.cache_info().hits,1)
         static_world_frame.cache_clear()
+
+    def test_eye_level_prefers_near_sidewalk_and_keeps_actor_clear(self):
+        from engine.production.brick_crowd import candidate_slots
+        main=tuple(actor_slots(build_set("street",False,"rich"),1))
+        slots=candidate_slots("street",main)
+        self.assertTrue(all(p[2]>ROAD_MAX for p in slots[:13]))
+        self.assertTrue(all(p[2]<ROAD_MIN for p in candidate_slots("street",main,True)[:13]))
+        for kind in ("street","house"):
+            set_=build_set(kind,False,"rich")
+            anchors=tuple(actor_slots(set_,1))
+            people=world_population(kind,False,"rich",anchors,"busy")
+            self.assertTrue(any(p.slot[2]>ROAD_MAX and abs(p.slot[0]-anchors[0][0])<=380.
+                                for p in people),kind)
+            for p in people:
+                for x,y,z in anchors:
+                    if p.slot[2]>z+80.:
+                        self.assertGreaterEqual(abs(p.slot[0]-x),175.)
+
+    def test_population_wide_composition_preserves_eye_level_and_legacy(self):
+        from engine.production.brick_director import vertical_anchor,camera_pose
+        scene={"brick_crowd":"busy","brick_shot":"eye_level","camera":"wide"}
+        self.assertEqual(vertical_anchor(scene,"wide",True),.59)
+        self.assertEqual(vertical_anchor({"brick_crowd":"off"},"wide",True),.49)
+        self.assertEqual(vertical_anchor({**scene,"brick_shot":"aerial"},"wide",True),.49)
+        self.assertEqual(vertical_anchor(scene,"medium",True),.49)
+        _,r,_=camera_pose(scene,540,960,"wide","street",[(0.,.7,385.)],(0,0,0))
+        self.assertAlmostEqual(r[1,1],1.)

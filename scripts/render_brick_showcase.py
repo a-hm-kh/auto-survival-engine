@@ -84,6 +84,8 @@ SCENES={
 "74_crowd_aerial":{"setting":"A city street","camera":"wide","characters":[],"brick_environment":"rich","brick_crowd":"busy","studio_backdrop":False,"visual_type":"environment","narration":"There is heavy traffic in the city"},
 "75_crowd_street_motion_start":{"characters":[],"visual_type":"environment","setting":"A city street","camera":"wide","brick_environment":"rich","brick_crowd":"busy","brick_animation":True,"duration_seconds":2.0,"sample_time":0.0,"studio_backdrop":False},
 "76_crowd_street_motion_end":{"characters":[],"visual_type":"environment","setting":"A city street","camera":"wide","brick_environment":"rich","brick_crowd":"busy","brick_animation":True,"duration_seconds":2.0,"sample_time":1.8,"studio_backdrop":False},
+"77_crowd_visible_city":{"characters":["Mira"],"setting":"A city street","camera":"wide","composition":"front view","brick_environment":"rich","brick_crowd":"busy","studio_backdrop":False},
+"78_crowd_visible_park":{"characters":["Alex"],"setting":"A garden park","camera":"wide","composition":"front view","brick_environment":"rich","brick_crowd":"busy","studio_backdrop":False},
 }
 def main():
     ap=argparse.ArgumentParser()
@@ -96,7 +98,7 @@ def main():
     for key,scene in SCENES.items():
         start=time.perf_counter()
         render_scene_png({"style_mode":"brick_world","studio_backdrop":True,**scene},
-                         args.output_dir/(key+".png"),width=args.width,height=args.height,time_seconds=.22)
+                         args.output_dir/(key+".png"),width=args.width,height=args.height,time_seconds=float(scene.get("sample_time",.22)))
         report[key]=round(time.perf_counter()-start,3)
         print(key,report[key],flush=True)
     (args.output_dir/"render_times.json").write_text(json.dumps(report,indent=2),encoding="utf8")
